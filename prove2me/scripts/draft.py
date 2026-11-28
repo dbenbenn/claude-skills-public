@@ -850,8 +850,17 @@ def main():
     todo = {k for k, w in bad if w not in MS}              # items (and the proposal-level keys)
     ms_todo = {k for k, w in bad if w in MS}                # milestones, tracked separately so an
     pid = st['id']                                          # item edit never re-posts its milestone
+    live_kind = {it['id']: it.get('kind') for it in (live_d or {}).get('items') or []}
     for k, want in items.items():
         if k in todo:
+            if live_kind.get(ids0.get(k)) == 'reference' and want.get('kind') != 'reference':
+                # a published bundle or statement sits in the proposal as a reference item; POSTing the
+                # edited payload creates a second, duplicate draft item instead of editing it (AES-GCM B,
+                # 2026-11-29: two duplicates of a published bundle). Patch the published theorem instead.
+                print('   REFUSED %s: published (reference item %s); change its patchable fields with '
+                      'PATCH /theorems/:id (natural_language_statement, theorem_title, source, tags), then '
+                      're-run' % (k, ids0.get(k)))
+                continue
             r = do('POST', '/mission-proposals/%s/items' % pid, want, k)
             if go:
                 st['items'][k] = r.get('id') or st['items'].get(k); save()
