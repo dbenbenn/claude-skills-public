@@ -171,6 +171,12 @@ def test_missions_route_and_requests(server, tmp_path, monkeypatch):
     (home / 'missions.json').write_text('{"missions": [{"key": "gm"}], "updated": 5}')
     assert json.loads(get(base, '/missions.json')[1])['missions'][0]['key'] == 'gm'
 
+    assert get(base, '/decisions/gm.json')[0] == 404
+    assert get(base, '/decisions/..%2Fmissions.json')[0] == 404
+    (home / 'decisions').mkdir()
+    (home / 'decisions' / 'gm.json').write_text('{"open": 2, "rows": []}')
+    assert json.loads(get(base, '/decisions/gm.json')[1])['open'] == 2
+
     s, r = post(base, '/request', {'action': 'start', 'key': 'gm'})
     assert s == 202 and r['queued'].endswith('-gm')
     files = list((home / 'requests').iterdir())

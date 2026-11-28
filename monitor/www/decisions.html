@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Open decisions</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/theme.css">
+<style>
+main{max-width:860px}
+.nav a{margin-right:14px}
+.sub{color:var(--text-secondary);font-size:14px;margin:4px 0 12px}
+.item{border-top:1px solid var(--grid);padding:10px 0 4px}
+.item h2{font-size:15px;margin:0 0 2px}
+.item .it{color:var(--text-secondary);font-size:13px;margin:0 0 6px}
+.row{border:1px solid var(--grid);border-radius:8px;padding:8px 10px;margin:8px 0;background:var(--surface-1)}
+.row .rid{font-weight:600;font-size:13px}
+.row .lab{display:block;font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.04em;color:var(--text-muted);margin-top:6px}
+.row .txt{font-size:14px;line-height:1.45;overflow-wrap:anywhere;white-space:pre-line}
+.row .prop{border-left:3px solid var(--series-1);padding-left:8px}
+.row .none{color:var(--alarm)}
+.row details{margin-top:6px;font-size:13px}
+.row details summary{cursor:pointer;color:var(--text-secondary)}
+.row details.find{margin-top:0}.row details.find summary{list-style:none;color:inherit}.row details.find[open] summary{display:none}
+code{font-size:12.5px}
+.empty{color:var(--text-secondary)}
+</style>
+</head><body><main>
+<nav class="nav"><a href="/#t-missions">← Missions</a></nav>
+<h1 id="title">Open decisions</h1>
+<p class="sub" id="sub">Loading…</p>
+<div id="rows"></div>
+<script>
+// The gap-review rows of one mission that wait for dbenbenn's decision: MONITOR_HOME/decisions/<key>.json,
+// written by the mission tracker from the repo's DECISIONS.md (rows whose `decided:` line is empty).
+// Read-only: decisions are recorded in DECISIONS.md itself (or told to Claude).
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
+// the light markdown the audit lines use: **bold** and `code`
+const md = s => esc(s).replace(/`([^`]+)`/g, '<code>$1</code>').replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>').replace(/^- /gm, '');
+const key = new URLSearchParams(location.search).get('key') || '';
+
+function draw(D){
+  document.title = 'Open decisions · ' + D.title;
+  document.getElementById('title').textContent = D.title;
+  const items = [];
+  for (const r of D.rows) {
+    let it = items.find(x => x.item === r.item);
+    if (!it) items.push(it = {item: r.item, title: r.title, rows: []});
+    it.rows.push(r);
+  }
+  const proposed = D.rows.filter(r => r.proposed).length;
+  document.getElementById('sub').innerHTML =
+    `<b>${D.open}</b> of ${D.total} gap-review findings undecided, on ${items.length} item${items.length === 1 ? '' : 's'}` +
+    ` (${proposed} with Claude's proposal). From <code>${esc((D.repo || '').replace(/^\/home\/[^/]+/, '~'))}/DECISIONS.md</code>,` +
+    ` as of ${esc(new Date(D.updated * 1000).toLocaleString())}. To decide, tell Claude (e.g. “accept the proposals”, or per row).`;
+  document.getElementById('rows').innerHTML = items.length ? items.map(it => `<section class="item">
+      <h2><code>${esc(it.item)}</code></h2>${it.title ? `<p class="it">${md(it.title)}</p>` : ''}
+      ${it.rows.map(r => `<div class="row">
+        <span class="rid">${esc(r.id)}</span>
+        <span class="lab">Proposed</span><div class="txt prop">${r.proposed ? md(r.proposed) : '<span class="none">no proposal yet</span>'}</div>
+        <span class="lab">Finding</span><details class="find"><summary><span class="txt">${md(r.auditor.length > 160 ? r.auditor.slice(0, 160) + '…' : r.auditor) || '<i>(no auditor line)</i>'}</span></summary>
+          ${r.auditor.length > 160 ? `<div class="txt">${md(r.auditor)}</div>` : ''}</details>
+        ${r.claim || r.previously ? `<details><summary>Source claim${r.previously ? ' and earlier decision' : ''}</summary>
+          ${r.claim ? `<div class="txt">${md(r.claim)}</div>` : ''}${r.previously ? `<span class="lab">Previously decided</span><div class="txt">${md(r.previously)}</div>` : ''}</details>` : ''}
+      </div>`).join('')}
+    </section>`).join('') : '<p class="empty">Nothing to decide.</p>';
+}
+
+(async () => {
+  try {
+    const r = await fetch('/decisions/' + encodeURIComponent(key) + '.json?' + Date.now());
+    if (!r.ok) throw new Error(r.status === 404 ? 'no decisions file for “' + key + '”' : 'HTTP ' + r.status);
+    draw(await r.json());
+  } catch (e) { document.getElementById('sub').textContent = 'Could not load: ' + e.message; }
+})();
+</script>
+</main></body></html>

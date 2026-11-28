@@ -209,6 +209,8 @@ function missionCard(m){
   const err = m.check_error ? `<p class="mres bad">Last API check failed: ${esc(m.check_error)}</p>` : '';
   const alerts = (m.alerts || []).map(a => `<p class="mres bad"><b>${esc(a)}</b></p>`).join('');
   const sr = m.submit_retry || {};
+  // open gap-review rows (DECISIONS.md in the repo), listed on their own page (dbenbenn 2026-11-28)
+  const dec = m.decisions && m.decisions.open ? `<p class="mres"><a href="/page/decisions.html?key=${encodeURIComponent(m.key)}">${m.decisions.open} open decision${m.decisions.open === 1 ? '' : 's'}</a> of ${m.decisions.total} in the gap review</p>` : '';
   const subRun = sr.running ? `<p class="mres">Submit run <code>${esc(sr.unit || '')}</code> going since ${esc(fmtAt(sr.started))} · <a href="/#h-${esc(sr.section)}">live progress</a></p>` : '';
   return `<article class="ms" id="m-${esc(m.key)}">
     <div class="mhead"><span class="mt">${esc(m.title)}</span><span class="badge ${wcls}">${esc(wtxt)}</span>
@@ -217,7 +219,7 @@ function missionCard(m){
         ${sr.offered ? `<button class="btn primary" data-key="${esc(m.key)}" data-act="submit" data-label="${esc(sr.label)}"${busy ? ' disabled' : ''}>${busy && click.action === 'submit' ? 'Starting…' : esc(sr.label)}</button>` : ''}
         ${start ? `<button class="btn primary" data-key="${esc(m.key)}" data-act="start" data-step="${esc(start.title)}"${busy ? ' disabled' : ''}>${busy && click.action === 'start' ? 'Starting…' : esc(startLabel)}</button>` : ''}
       </span></div>
-    ${alerts}${subRun}
+    ${alerts}${dec}${subRun}
     <ol class="msteps">${steps}</ol>
     ${tasks}${res}${err}
     <p class="meta">${m.links.map(l => `<a href="${esc(l.url)}" target="_blank" rel="noopener">${esc(l.label)}</a>`).join(' · ')}

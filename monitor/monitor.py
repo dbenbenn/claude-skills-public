@@ -723,6 +723,22 @@ def agent_file(path, query):
     return 200, body, AG.FILES[parts[2]] + '; charset=utf-8', {'X-Start': 0, 'X-End': len(body), 'X-Size': size}
 
 
+DECISION_KEY = re.compile(r'^[a-z0-9][a-z0-9-]{0,40}$')
+
+
+def decisions_file(path):
+    """(status, body) for /decisions/<key>.json: the open gap-review rows of a mission, as the mission
+    tracker writes them to MONITOR_HOME/decisions/<key>.json (read by www/decisions.html)."""
+    parts = path.strip('/').split('/')
+    key = parts[1][:-len('.json')] if len(parts) == 2 and parts[1].endswith('.json') else ''
+    if not DECISION_KEY.match(key):
+        return 404, b'{"error": "not found"}'
+    try:
+        return 200, open(os.path.join(State.home, 'decisions', key + '.json'), 'rb').read()
+    except OSError:
+        return 404, b'{"error": "not found"}'
+
+
 def inbox_file(path):
     """(status, body, content type) for /inbox/<n>/<file>: file <file> of the n-th directory in
     inboxes.json, read-only: a plain visible name, no symlink, inside that directory, capped."""
@@ -854,6 +870,8 @@ class Handler(BaseHTTPRequestHandler):
                 body = publish_jobs_body()
             elif path.startswith('/agent/'):
                 code, body, ctype, extra = agent_file(path, query)
+            elif path.startswith('/decisions/'):
+                code, body = decisions_file(path)
             elif path.startswith('/inbox/'):
                 code, body, ctype = inbox_file(path)
             else:
