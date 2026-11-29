@@ -559,6 +559,8 @@ class Runner:
     def _result(self, item, rec, action):
         st = self.st(item)
         kind = V.classify(rec.get('status'), rec.get('error_message') or rec.get('error'))
+        if kind == 'refused' and self._adopt_existing(item, rec, action):
+            return
         dec = V.decide(kind, st['history'], item.split(':', 1)[0])
         st['history'][kind] = st['history'].get(kind, 0) + 1
         st.pop('job', None)
@@ -594,6 +596,30 @@ class Runner:
                    'raise_heartbeats': 'NEEDS A PERSON: heartbeat timeout'}.get(dec, dec)
             self.log(item, action, '%s %s  -> %s' % (rec.get('status'), st['last'][:200], why))
         self.save()
+
+    def _adopt_existing(self, item, rec, action):
+        """A bundle or statement post refused because its name 'already exists': when the live item
+        under that name has exactly our text (an earlier post of ours published it meanwhile, q483
+        2026-11-29), adopt it as reconcile would; True when adopted. Other text still stops."""
+        msg = rec.get('error_message') or rec.get('error') or ''
+        k = item.split(':', 1)[0]
+        if k not in ('bundle', 'statement') or 'already exists' not in msg:
+            return False
+        f = self.info(item)
+        try:
+            live = self.api.existing(k, f['name'])
+            text = open(f['file'], encoding='utf-8').read()
+        except Exception:
+            return False
+        if not live or not same_as_ours(k, live, text):
+            return False
+        st = self.st(item)
+        st.pop('job', None)
+        st.update(state='live', id=live['id'])
+        st['history']['accepted'] = st['history'].get('accepted', 0) + 1
+        self.log(item, action, 'adopt %s (the post was refused as "already exists"; the live item is ours)' % live['id'])
+        self.save()
+        return True
 
     def _raise_heartbeats(self, item):
         """Add `set_option maxHeartbeats N` after a bundle's or piece's imports, unless it already sets

@@ -1184,3 +1184,45 @@ def test_a_refused_post_over_the_parser_cap_says_platform_block(split):
     assert st['bundle:XB001']['state'] == 'stop'
     log = (d / 'PROGRESS.log').read_text()
     assert 'PLATFORM BLOCK' in log, log
+
+
+def test_already_exists_with_our_text_is_adopted(split):
+    """q483 (2026-11-29): a statement post failed 'A theorem with name ... already exists' because an
+    earlier post of the same item had published it meanwhile; split_run stopped it for a person, and
+    everything importing it waited until a --reset let reconcile adopt it. Adopt it at once."""
+    d, cfg = split
+
+    class Dup(FakeApi):
+        def job(self, jid):
+            kind, name = self.jobs[jid]
+            if name == 'A.low_s2' and name not in self.published:
+                self.published[name] = 'id-first-post'          # the first post went through
+                return {'status': 'FAILED', 'error_message': 'A theorem with name "A.low_s2" already exists'}
+            return FakeApi.job(self, jid)
+
+    api = Dup()
+    r, summary = run(cfg, api)
+    st = json.loads((d / 'run_state.json').read_text())
+    assert st['statement:A.low']['state'] == 'live' and st['statement:A.low']['id'] == 'id-first-post'
+    assert st['piece:A.low']['state'] == 'live'             # its importers went ahead
+    assert not summary['stopped']
+    assert 'A.low_s2  publish  adopt id-first-post' in (d / 'PROGRESS.log').read_text()
+
+
+def test_already_exists_with_other_text_still_stops(split):
+    d, cfg = split
+
+    class Dup(FakeApi):
+        def job(self, jid):
+            kind, name = self.jobs[jid]
+            if name == 'A.low_s2':
+                self.foreign[name] = {'id': 'theirs', 'author': 'someone', 'preamble': 'import Mathlib',
+                                      'formal_statement': 'theorem A.low_s2 : False := by sorry'}
+                return {'status': 'FAILED', 'error_message': 'A theorem with name "A.low_s2" already exists'}
+            return FakeApi.job(self, jid)
+
+    api = Dup()
+    r, summary = run(cfg, api)
+    st = json.loads((d / 'run_state.json').read_text())
+    assert st['statement:A.low']['state'] == 'stop'
+    assert 'statement:A.low' in summary['stopped']
