@@ -324,3 +324,12 @@ def test_copy_published_copies_the_module_system_server_and_private_oleans(tmp_p
         assert (olean / 'Definitions' / ('Def_X' + ext)).read_bytes() == b'x' + ext.encode()
     assert (olean / 'Definitions' / 'Def_Y.olean').exists()
     assert not (olean / 'Definitions' / 'Def_Y.olean.server').exists()
+
+
+def test_published_closure_follows_public_imports(tmp_path):
+    # q500: the same walk in carve_measure (copy_published), for `public import` lines
+    import carve_measure as M
+    (tmp_path / 'Definitions').mkdir()
+    (tmp_path / 'Definitions' / 'Def_A.lean').write_text('module\npublic import Definitions.Def_B\n')
+    (tmp_path / 'Definitions' / 'Def_B.lean').write_text('module\npublic import Mathlib\n')
+    assert M.published_closure(str(tmp_path), ['Definitions.Def_A']) == ['Definitions.Def_A', 'Definitions.Def_B']

@@ -40,6 +40,7 @@ import os
 import re
 
 from . import workspace as wslib
+from .leantext import import_names
 
 IMPORT = re.compile(r'^import[ \t]+(\S+)', re.M)
 META_NAME = 'native_meta.json'
@@ -76,8 +77,9 @@ def module_file(ws, module):
 
 
 def imports_of(path):
+    """The modules `path` imports, module-system forms included (`public import`, `meta import`: q500)."""
     with open(path, encoding='utf-8', errors='replace') as f:
-        return list(dict.fromkeys(IMPORT.findall(f.read())))
+        return list(dict.fromkeys(import_names(f.read())))
 
 
 def closure(ws, prefix, roots):

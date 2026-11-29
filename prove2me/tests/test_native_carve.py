@@ -783,3 +783,17 @@ def test_native_times_reach_native_prep_and_make_it_stale(nat):
     nat.log.write_text('')
     r = run(nat, '--stop-after', 'extdefs')
     assert r.returncode == 0 and '== stale: extdefs' in r.stdout, r.stdout
+
+
+def test_published_modules_follows_module_system_public_imports(tmp_path):
+    # q500 (2026-11-29): Def_AesGcmDebian_PlacedObj is a module-format bundle whose imports are
+    # `public import Definitions.Def_Arm64_Object_Reloc`; the walk read only `import` lines, so
+    # extra_olean_modules lacked Reloc and every measured file failed on its missing .olean
+    from p2mlib import nativecarve as N
+    (tmp_path / 'Definitions').mkdir()
+    (tmp_path / 'Definitions' / 'Def_A.lean').write_text(
+        'module\n\npublic import Definitions.Def_B\nmeta import Definitions.Def_C\n')
+    (tmp_path / 'Definitions' / 'Def_B.lean').write_text('module\npublic import Mathlib\n')
+    (tmp_path / 'Definitions' / 'Def_C.lean').write_text('import Mathlib\n')
+    assert N.published_modules(str(tmp_path), ['Definitions.Def_A']) == [
+        'Definitions.Def_A', 'Definitions.Def_B', 'Definitions.Def_C']

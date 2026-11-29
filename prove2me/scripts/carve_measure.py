@@ -132,10 +132,9 @@ def published_closure(ws, mods):
         out.add(m)
         p = os.path.join(ws, *m.split('.')) + '.lean'
         if os.path.exists(p):
-            for line in open(p, encoding='utf-8', errors='replace'):
-                mm = re.match(r'import\s+((?:Definitions|Theorems)\.\S+)', line)
-                if mm:
-                    todo.append(mm.group(1))
+            from p2mlib.leantext import import_names   # `public import` too (q500)
+            todo += [x for x in import_names(open(p, encoding='utf-8', errors='replace').read())
+                     if x.startswith(('Definitions.', 'Theorems.'))]
     return sorted(out)
 
 
