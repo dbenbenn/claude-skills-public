@@ -423,3 +423,19 @@ def test_olean_ok_refuses_empty_cut_and_zero_filled_files(tmp_path):
         p.write_bytes(body)
         assert not LI.olean_ok(str(p)), name
     assert not LI.olean_ok(str(tmp_path / 'Missing.olean'))
+
+
+@pytest.mark.lean
+def test_idents_on_a_long_unified_chain_is_not_quadratic():
+    # q499: the info trees of a long term-mode chain hold a fresh copy of each step's unified implicit
+    # arguments; `constsOf`/`instKeysOf` deduplicated by pointer, so every copy was walked in full
+    # (HeadChain: 500 s against 8 s to elaborate; LoopChain timed out the carver's 3000 s). The
+    # fixture took 145 s; deduplicated structurally it takes about 2 s.
+    import time
+    t = time.monotonic()
+    data = LI.raw(os.path.join(FIX, 'DeepChain.lean'), idents=True, module='DeepChain', no_decls=True,
+                  timeout=900)
+    took = time.monotonic() - t
+    deep = [c for c in data['commands'] if c.get('names') == ['deep']][0]
+    assert 'HAppend List List List' in deep['inst_keys']
+    assert took < 40, took

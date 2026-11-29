@@ -349,8 +349,10 @@ structure Facts where
   keys : Std.HashSet String := {}
   declares : NameSet := {}      -- what its declaration names bind (an anonymous instance's name too)
 
-/-- Every constant of `e`, each shared subterm visited once. -/
-unsafe def constsOf (e : Expr) (acc : PtrSet Expr × NameSet) : PtrSet Expr × NameSet :=
+/-- Every constant of `e`, each subterm visited once, structurally: the info trees of a long term-mode
+chain hold a fresh copy of each step's unified implicit arguments, so a pointer set never hit and every
+copy was walked in full (q499: 500 s on a 190-step chain that elaborates in 8 s). -/
+unsafe def constsOf (e : Expr) (acc : Std.HashSet Expr × NameSet) : Std.HashSet Expr × NameSet :=
   if acc.1.contains e then acc else
   let acc := (acc.1.insert e, acc.2)
   match e with
@@ -362,9 +364,9 @@ unsafe def constsOf (e : Expr) (acc : PtrSet Expr × NameSet) : PtrSet Expr × N
   | _ => acc
 
 /-- The instance problems of `e` (see `inst_keys`): every application of an instance, each
-shared subterm visited once. -/
-unsafe def instKeysOf (env : Environment) (e : Expr) (acc : PtrSet Expr × Std.HashSet String) :
-    PtrSet Expr × Std.HashSet String :=
+subterm visited once (structurally, as in `constsOf`). -/
+unsafe def instKeysOf (env : Environment) (e : Expr) (acc : Std.HashSet Expr × Std.HashSet String) :
+    Std.HashSet Expr × Std.HashSet String :=
   if acc.1.contains e then acc else
   let acc := (acc.1.insert e, acc.2)
   match e with
@@ -393,9 +395,9 @@ unsafe def instKeysOf (env : Environment) (e : Expr) (acc : PtrSet Expr × Std.H
 term elaborated inside its range. -/
 unsafe def factsOf (env : Environment) (toks : Array (Nat × Nat)) (lo hi vs : Nat) (trees : Array InfoTree) : IO Facts := do
   let st ← IO.mkRef ({} : Facts)
-  let vis ← IO.mkRef (mkPtrSet (α := Expr) 1024)
-  let kvis ← IO.mkRef (mkPtrSet (α := Expr) 1024)
-  let svis ← IO.mkRef (mkPtrSet (α := Expr) 64)
+  let vis ← IO.mkRef (({} : Std.HashSet Expr))
+  let kvis ← IO.mkRef (({} : Std.HashSet Expr))
+  let svis ← IO.mkRef (({} : Std.HashSet Expr))
   let rec go (ctx? : Option ContextInfo) (t : InfoTree) : IO Unit := do
     match t with
     | .context pci t => go (pci.mergeIntoOuter? ctx?) t
