@@ -55,8 +55,12 @@ size first from the record: a 102KB solution had been accepted, so a 70KB one is
 **Proof submissions time out the same way** ("Verification timed out after 300s"). Measure CPU seconds
 under synchronous elaboration, as `prune_solution.py --check` does; parallel wall time hides the cost
 (q196: 52 s wall, 126 s CPU). Since late October 77–103 s passed first time and 108–142 s timed out at
-least twice (oaiq-078, q159, q196, q209); the 66 s and 81 s timeouts of 2026-10-09/10 predate them. So over 100 s, split into published cuts before the first
-submission (dbenbenn 2026-11-08, also carvepipeline `PIECE_CAP`); under it, submit as is. Briefs set
+least twice (oaiq-078, q159, q196, q209); the 66 s and 81 s timeouts of 2026-10-09/10 predate them. So 100 s became
+the limit (dbenbenn 2026-11-08, carvepipeline `PIECE_CAP`). Since 2026-11-29 it is the default of a limit learned from
+the verifier outcome log (`verifier_limits.py show --bands`), and the October data is old and unlogged: under the
+learned limit, submit as is; a little over it (two 10 s bands, today up to 130 s) submit once as a probe and log the
+verdict (`verifier_limits.py record`, printed by `--check`; the carver probes by itself); further over, split into
+published cuts before the first submission (dbenbenn 2026-11-29). Briefs set
 provers and packagers no time target, and each partly optimized version is submitted as it appears
 (dbenbenn, 2026-10-18). Memory is a
 separate limit (about 7 GiB peak, `PIECE_RSS_LIMIT`), and `--check` reports both. A file near both lines

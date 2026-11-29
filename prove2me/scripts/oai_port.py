@@ -34,7 +34,8 @@ declarations; rename OpenAI's copy of the target `<name>_oai`; core rewrites, co
 the StdSimplex shim and patches; prepend the compatibility block; append `theorem solution : type_of% @T_oai := @T_oai`;
 then (unless --no-check) compile the verifier's form (the statement imported, `theorem _check`),
 -j1, and write OUT_DIR/result.json {secs (CPU), wall, errors, axioms, unknown, bytes, dropped}.
-Rule: under 100 s CPU passes the 300 s verifier (PIECE_CAP; verifier-failures.md, "Proof submissions time out").
+Rule: under the learned time limit (verifierlimits piece_secs, default PIECE_CAP 100 s CPU) passes the 300 s verifier;
+a little over it is submitted once as a probe and its verdict logged (verifier-failures.md, "Proof submissions time out").
 """
 import json
 import os

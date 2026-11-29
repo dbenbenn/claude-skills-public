@@ -138,6 +138,8 @@ PIECE_CAP = 100         # a piece (resubmittable) is excused below this; dbenben
                         # 2026-10-29): verifier data: 94-103 s passed, 118-126 s timed out 3x (oaiq-078), whole-file
                         # 119 s and 126 s 2x (q209, q196), 192 s 3x (oaiq-031); 125 s and 162 s passed on a retry
                         # (oaiq-047, -085). Independent of PIECE_RSS_LIMIT: a piece over either is split
+                        # (unlogged October data). Since 2026-11-29 the default of the learned piece_secs, with time
+                        # probes just over it (time_probes; dbenbenn: try it as is and update the data)
 
 
 def fits_memory(rec, limit=PIECE_RSS_LIMIT):
@@ -2334,7 +2336,7 @@ class Pipeline:
             return ''
         cfg, plan, times, _, _ = got
         limit = max(cfg.get('budget', 55) * LIMIT_FACTOR, self.piece_cap())
-        accepted = set(self.p.get('accept_over') or ())
+        accepted = self.accepted_items(times, plan)
         trying = {'piece:' + n for n in self.trying_pieces(times, plan)}
         fast = sorted(x for x in items if (times.get(x) or {}).get('ok') and (fits_memory(times[x], self.rss_limit()) or x in trying) and
                       ((times[x].get('secs') or 0) <= limit or (x in accepted and times[x]['secs'] <= ACCEPT_CAP)))
@@ -2597,7 +2599,7 @@ class Pipeline:
         if self.overlap():
             return self.calibrate_frozen_part(cfg, plan, times, fz, times_path)
         res = calibration(plan, times, cfg.get('time_scale', 1.5), cfg.get('budget', 55), fz,
-                          accepted=self.p.get('accept_over') or (), rss_limit=self.rss_limit(), piece_cap=self.piece_cap())
+                          accepted=self.accepted_items(times, plan), rss_limit=self.rss_limit(), piece_cap=self.piece_cap())
         lines = self.calibrate_head(cfg, res) + self.chain_warnings(plan, times, res, fz)
         self.closure_check(cfg, plan, times, fz, lines)
         log = os.path.join(self.d, 'logs', 'calibrate.log')
@@ -2943,6 +2945,35 @@ class Pipeline:
                 limit, ', '.join('%s %d MiB' % (n, rec[n]['rss_mib']) for n in got)), file=sys.stderr, flush=True)
         return set(rec)
 
+    def time_probes(self, times, plan):
+        """Pieces measured over the learned time limit (piece_cap) but within its probe reach (verifierlimits.probe_pick:
+        two 10 s bands), that fit the memory limit, sent once as they are so the verifier's answer moves the limit; at
+        most verifierlimits.PROBES_PER_HOUR an hour across all carves, the fastest first. dbenbenn 2026-11-29: the
+        100 s cap rests on October timeouts (PIECE_CAP), with no logged try above it since; probe rather than split.
+        Own timeouts split a probe like any piece (server_split_wanted). Once picked a piece stays picked
+        (pipeline_state `time_probes`). Off with pipeline.json `time_probes` false or a person's `piece_cap`."""
+        rec = self.state.setdefault('time_probes', {})
+        if self.p.get('time_probes', True) is False or self.p.get('piece_cap'):
+            return set(rec)
+        d = getattr(self, 'd', None)
+        cap, rss, live = self.piece_cap(), self.rss_limit(), live_pieces(d) if d else set()
+        cands = [(n, v['secs']) for n in plan.get('pieces') or {} for v in [times.get('piece:' + n)]
+                 if v and v.get('ok') and (v.get('secs') or 0) > cap and fits_memory(v, rss) and n not in live
+                 and n not in rec]
+        got = VL.probe_pick('piece_secs', cap, cands, os.path.basename(os.path.abspath(d or '.')), already=rec)
+        for n in got:
+            rec[n] = {'secs': dict(cands)[n], 'limit': cap, 'at': _now()}
+        if got:
+            print('time probes (over the learned %.0f s limit, sent as they are): %s' % (
+                cap, ', '.join('%s %.0f s' % (n, rec[n]['secs']) for n in got)), file=sys.stderr, flush=True)
+        return set(rec)
+
+    def accepted_items(self, times=None, plan=None):
+        """Items calibration excuses below ACCEPT_CAP: pipeline.json `accept_over` and, given `times` and `plan`, the
+        time probes."""
+        out = set(self.p.get('accept_over') or ())
+        return out | {'piece:' + n for n in self.time_probes(times, plan)} if times and plan else out
+
     def near_memory_tries(self, plan, times, memory_over, tried):
         """The pieces of calibration's `memory_over` a split no longer helps, little over the limit: at most
         NEAR_MEMORY_FRACTION (pipeline.json `try_near_memory`) over it, importing at most TRY_UNSPLIT_IMPORTS
@@ -3086,7 +3117,7 @@ class Pipeline:
         live = live_pieces(self.d)              # in flight too: a verdict may still make it live
         part = dict(plan, bundles=[], stubs={})
         res = calibration(part, times, cfg.get('time_scale', 1.5), cfg.get('budget', 55), live,
-                          accepted=self.p.get('accept_over') or (), rss_limit=self.rss_limit(), piece_cap=self.piece_cap())
+                          accepted=self.accepted_items(times, plan), rss_limit=self.rss_limit(), piece_cap=self.piece_cap())
         # pipeline.json `try_over_memory`: sent whatever their peak; a memory kill splits them (server_split_wanted)
         trying = self.trying_pieces(times, plan)
         res['memory_over'] = [m for m in res['memory_over'] if m[0].split(':', 1)[1] not in trying]

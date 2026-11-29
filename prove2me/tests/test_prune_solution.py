@@ -82,12 +82,32 @@ def test_check_reports_cpu_and_peak_memory_and_warns_over_the_verifier_limits(mo
     _check_run(monkeypatch, tmp_path, 40.0, 6800)
     out = capsys.readouterr().out
     assert 'compiles clean' in out and '40 s CPU' in out and '6800 MiB' in out and 'SPLIT' not in out
-    _check_run(monkeypatch, tmp_path, CP.PIECE_CAP + 19.0, 6800)
+    # dbenbenn 2026-11-29: a little over (the probe reach) is submitted once as it is and its verdict logged
+    _check_run(monkeypatch, tmp_path, CP.PIECE_CAP + 18.0, 6800)
     out = capsys.readouterr().out
-    assert 'SPLIT' in out and 'time' in out
+    assert 'PROBE' in out and 'time' in out and 'SPLIT' not in out
+    assert 'verifier_limits.py record piece:Sol VERDICT --secs %d' % (CP.PIECE_CAP + 18) in out
+    _check_run(monkeypatch, tmp_path, CP.PIECE_CAP + 50.0, 6800)
+    out = capsys.readouterr().out
+    assert 'SPLIT' in out and 'time' in out and 'PROBE' not in out
     _check_run(monkeypatch, tmp_path, 40.0, CP.PIECE_RSS_LIMIT + 50)
     out = capsys.readouterr().out
+    assert 'PROBE' in out and 'memory' in out
+    _check_run(monkeypatch, tmp_path, 40.0, CP.PIECE_RSS_LIMIT + 500)
+    out = capsys.readouterr().out
     assert 'SPLIT' in out and 'memory' in out
+
+
+def test_record_logs_a_hand_submitted_verdict_on_the_time_limit(monkeypatch, tmp_path, capsys):
+    import importlib.util
+    from p2mlib import verifierlimits as VL
+    spec = importlib.util.spec_from_file_location('vlcli', os.path.join(os.path.dirname(P.__file__), 'verifier_limits.py'))
+    cli = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(cli)
+    cli.main(['record', 'piece:Sol', 'own_timeout', '--secs', '118', '--rss', '5000'])
+    rows = VL.load()
+    assert rows[-1]['item'] == 'piece:Sol' and rows[-1]['outcome'] == 'own_timeout' and rows[-1]['m']['secs'] == 118
+    assert any(lo == 110 and f == 1 for lo, hi, n, f, share in VL.bands('piece_secs'))
 
 
 def test_check_compiles_as_a_module_writing_the_olean(monkeypatch, tmp_path):

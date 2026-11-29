@@ -1190,8 +1190,11 @@ What made it work:
 - **Read each stub as Lean prints it** (`#check @stub`): `∫ x, f x + C` integrates the `+ C` too
   (q199; lean-pitfalls.md, "A binder term swallows the `+` after it").
 - **State the stubs so that each could be a published statement** (bundle definitions only). Then a
-  solution that `prune_solution.py --check` marks SPLIT (over 100 s CPU or the verifier's memory) splits at
-  its stubs before its first submission: publish the shared definitions as a bundle and the stubs that
+  solution that `prune_solution.py --check` marks SPLIT (past the probe reach of a learned verifier limit:
+  today over 130 s CPU, or memory) splits at its stubs before its first submission. One it marks PROBE (a
+  little over a limit: today 100–130 s) is submitted once as it is and its verdict logged with
+  `verifier_limits.py record` (the line it prints), and split only if it fails (dbenbenn 2026-11-29: the 100 s
+  limit rests on October timeouts, with no logged try above it since). To split: publish the shared definitions as a bundle and the stubs that
   partition the time as statements, and assemble each piece with `--target` and `--published` for the
   others (q167: 9 pieces of 11–42 s; q200: 8 of 8–31 s; all accepted first time). If the Parts' times
   already sum past 100 s, plan the cut before assembling.
@@ -1452,7 +1455,7 @@ Failures that no local build reproduces. The detail and the case behind each is 
 | `WA` "does not match the target type", `CoeT` typeclass timeout | A raw `Classical.choose (Classical.choose_spec …)` in a binder type. Name it with `let` after the colon. |
 | `WA` "failed to synthesize CoeT (∀ {H : Type ?u.4} …) x (∀ {H : Type ?u.3} …)", printed types identical | A universe-polymorphic statement with a heavy type: the verifier's plain type comparison fails and its `CoeT` fallback runs out of `typeclass` budget (opus-kadison, oaiq-039). Never resubmit unchanged: the local check (`localcheck`, since 19c7a63) runs that fallback; state it monomorphically if every importer is, or `carve.py fold` it into its importers' pieces. |
 | "unknown universe level", or `SORRY` on a declaration above the real fault | The verifier runs with `autoImplicit` off and `lake env lean` does not. Hoist every `universe` line to the top of an assembled file. |
-| "FAILED: Compilation timed out after 300s", "Verification timed out after 300s" | The item itself is slow. Over 100 s CPU locally (`prune_solution.py --check`), split before submitting; under it, retry unchanged and split after about two real timeouts. An 84 s piece timed out once and was accepted unchanged on the retry (bc214, 2026-11-16); prepare the split while the retry runs. |
+| "FAILED: Compilation timed out after 300s", "Verification timed out after 300s" | The item itself is slow. Past the learned limit's probe reach (`prune_solution.py --check` says SPLIT), split before submitting; a PROBE is submitted once as is and its verdict logged (`verifier_limits.py record`); under the limit, retry unchanged and split after about two real timeouts. An 84 s piece timed out once and was accepted unchanged on the retry (bc214, 2026-11-16); prepare the split while the retry runs. |
 | `WA` "stuck at solving universe constraint `max ?a ?v =?= max ?b ?v`" | A universe that occurs only under `max` in a statement with heavy binders (oaiq-124). The local check reports it since 2442579; fold the statement, or restate it with every universe bare. |
 | `SORRY` on a carved piece whose local `#print axioms` is clean | The server could not elaborate it (an unknown identifier, say). Compile the *submitted* source against the published bundles before resubmitting (oaiq-120). |
 | "Module compilation timed out" | A cold worker building imported bundles. Retry unchanged, never split, unless an imported *statement* module takes over about 90 s locally (`lean -o`): then every importer fails, and the statement needs restating (its large sides as `abbrev`s in a bundle). If it repeats, time the item *with its .olean* (`prune_solution.py --check` does since 2026-11-17; a plain `lean` does not): writing it can cost several times the elaboration when the file states lemmas with huge elaborated types. q348: 30 s plain, 140 s with the .olean, 15+ timeouts; moving those lemmas into bundles, one per bundle, made the piece 17 s. |

@@ -3004,6 +3004,32 @@ def test_a_piece_just_over_the_learned_memory_limit_is_sent_as_a_probe(env, monk
     assert [(x['limit'], x['item']) for x in probes] == [('piece_rss', 'P0')]
 
 
+def test_a_piece_just_over_the_learned_time_limit_is_sent_as_a_probe(env, monkeypatch):
+    # dbenbenn 2026-11-29: PIECE_CAP rests on October timeouts with no logged try above it; a piece within two 10 s
+    # bands over it goes as it is, a few an hour, instead of being split (own timeouts still split it)
+    monkeypatch.setenv('P2M_PROBES_PER_HOUR', '3')
+    _overlap_carve(env, monkeypatch, pieces={'P0': (10, CP.PIECE_CAP + 18), 'P1': (40, 30)},
+                   seq=[{}] * 6 + [{'piece:P0': _t(40), 'piece:lemma_P0': _t(5)}])
+    r = run(env, *ARGS_NEW, '--no-stream-bundles', '--publish')
+    assert r.returncode == 0, r.stdout + r.stderr
+    split = [c['argv'] for c in calls(env) if c.get('tool') == 'carve' and c['argv'][0] == 'split-piece']
+    assert split == []
+    st = json.load(open(env.dir / 'pipeline_state.json'))
+    assert st['time_probes']['P0']['secs'] == CP.PIECE_CAP + 18
+    probes = [json.loads(l) for l in open(os.environ['P2M_VERIFIER_PROBES'])]
+    assert [(x['limit'], x['item']) for x in probes] == [('piece_secs', 'P0')]
+
+
+def test_a_piece_far_over_the_time_limit_is_still_split(env, monkeypatch):
+    monkeypatch.setenv('P2M_PROBES_PER_HOUR', '3')
+    _overlap_carve(env, monkeypatch, pieces={'P0': (10, CP.PIECE_CAP + 60), 'P1': (40, 30)},
+                   seq=[{}] * 6 + [{'piece:P0': _t(40), 'piece:lemma_P0': _t(5)}])
+    r = run(env, *ARGS_NEW, '--no-stream-bundles', '--publish')
+    assert r.returncode == 0, r.stdout + r.stderr
+    split = [c['argv'] for c in calls(env) if c.get('tool') == 'carve' and c['argv'][0] == 'split-piece']
+    assert len(split) == 1 and not json.load(open(env.dir / 'pipeline_state.json')).get('time_probes')
+
+
 def test_a_person_s_memory_limit_turns_the_probes_off(env, monkeypatch):
     monkeypatch.setenv('P2M_PROBES_PER_HOUR', '3')
     _overlap_carve(env, monkeypatch, pieces={'P0': (10, 40), 'P1': (40, 30)},

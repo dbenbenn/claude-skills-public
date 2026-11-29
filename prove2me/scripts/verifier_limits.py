@@ -4,6 +4,10 @@
 Usage:
   verifier_limits.py show [--bands]          each learned limit beside its default, and why
   verifier_limits.py backfill DIR... [--dry] add a finished carve's outcomes (publish/PROGRESS.log + times.json)
+  verifier_limits.py record ITEM OUTCOME [--secs S] [--rss MIB] [--carve NAME]
+                                             log one verdict of a solution submitted by hand (ITEM 'piece:NAME' for
+                                             a proof; OUTCOME ok, own_timeout, memory, cold or dep_oom), e.g. a
+                                             PROBE from prune_solution.py --check
 
 The log is shared by every carve on the machine: P2M_VERIFIER_LOG, default
 ~/.local/state/p2m/verifier-outcomes.jsonl. splitrun appends to it as results come in; backfill is for carves
@@ -46,6 +50,14 @@ def backfill(args):
                                             ', '.join('%s %d' % x for x in sorted(c.items()))))
 
 
+def record(args):
+    if ':' not in args.item:
+        sys.exit('ITEM is kind:name, e.g. piece:MySolution')
+    m = {k: v for k, v in (('secs', args.secs), ('rss_mib', args.rss)) if v}
+    VL.record(args.carve, args.item, args.outcome, m)
+    print('logged %s %s %s' % (args.item, args.outcome, m))
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest='cmd', required=True)
@@ -57,6 +69,13 @@ def main(argv=None):
     b.add_argument('--carve', help='carve name in the log (default: the directory name)')
     b.add_argument('--dry', action='store_true')
     b.set_defaults(fn=backfill)
+    r = sub.add_parser('record')
+    r.add_argument('item')
+    r.add_argument('outcome', choices=VL.OUTCOMES)
+    r.add_argument('--secs', type=float, help='local CPU seconds (prune_solution.py --check)')
+    r.add_argument('--rss', type=float, help='local peak MiB')
+    r.add_argument('--carve', default='by-hand', help='name in the log (default by-hand)')
+    r.set_defaults(fn=record)
     args = ap.parse_args(argv)
     args.fn(args)
 

@@ -25,7 +25,8 @@ lowers it by itself, and with no data it is the default. A person's setting (pip
 **Probes** (probe_pick): an item over a learned limit, but within `reach` bands of it, may be sent anyway as a
 probe, at most PROBES_PER_HOUR per limit across all carves (`P2M_VERIFIER_PROBES`, beside the log). Its outcome
 lands in the log like any other and moves the limit. Only resubmittable items (pieces) are probed
-automatically: a published bundle or statement freezes the carve's shape, so for the closure limits a person
+automatically, for memory and, since 2026-11-29, time (carvepipeline time_probes); a solution submitted by hand logs
+its verdict with `scripts/verifier_limits.py record` (prune_solution.py --check prints the line): a published bundle or statement freezes the carve's shape, so for the closure limits a person
 decides (publish the heaviest few early: openai-ports.md, "Closure chains").
 """
 import json

@@ -26,8 +26,10 @@ usage:
 
     --check  elaborate the pruned file with `lake env lean -DautoImplicit=false -DElab.async=false` (run
              from $P2M_WORKSPACE) BEFORE writing it; the destination is replaced only if it compiles.
-             Prints its CPU seconds and peak memory, and SPLIT when either is over the verifier's
-             (carvepipeline PIECE_CAP, PIECE_RSS_LIMIT).
+             Prints its CPU seconds and peak memory against the verifier limits learned from the outcome
+             log (verifierlimits piece_secs, piece_rss; defaults carvepipeline PIECE_CAP, PIECE_RSS_LIMIT):
+             PROBE when a little over one (within its probe reach: submit it once as it is and record the
+             verdict with verifier_limits.py record), SPLIT when further over.
              The verifier has autoImplicit off, and `lake env lean` ignores the lakefile's
              leanOptions, so without the flag an out-of-scope `universe u` passes here
     --dry    report what would go, write nothing
@@ -300,6 +302,7 @@ def main():
         # writing the .olean, as the verifier's does (q348: 30 s as a plain compile, 140 s with the .olean)
         from p2mlib import localcheck
         from p2mlib.carvepipeline import PIECE_CAP, PIECE_RSS_LIMIT
+        from p2mlib import verifierlimits as VL
         with localcheck.as_module(cand) as mod_args:
             rc, output, cpu, rss = localcheck.run_lean(['lake', 'env', 'lean', *localcheck.VERIFIER_FLAGS,
                                                         *mod_args], ws)
@@ -323,12 +326,24 @@ def main():
             print('WHOLE MATHLIB: the file imports all of Mathlib (~6.4 GB of the %d MiB limit on its own). '
                   'Import the Mathlib modules the development uses instead, before splitting for memory or time.'
                   % PIECE_RSS_LIMIT)
-        if cpu > PIECE_CAP:
-            print('SPLIT before submitting: over the verifier\'s time (%.0f s CPU > %d s; q196, q209: 119-126 s '
-                  'timed out twice). verifier-failures.md, "Proof submissions time out".' % (cpu, PIECE_CAP))
-        if rss > PIECE_RSS_LIMIT:
-            print('SPLIT before submitting: over the verifier\'s memory (peak %d MiB > %d MiB; q153).'
-                  % (rss, PIECE_RSS_LIMIT))
+        # learned limits (dbenbenn 2026-11-29: the 100 s cap rests on October timeouts, with no logged try above it;
+        # a solution a little over is submitted as it is and its verdict logged, so the limit follows the verifier)
+        name = os.path.splitext(os.path.basename(dest))[0]
+        rec = 'verifier_limits.py record piece:%s VERDICT --secs %.0f --rss %d' % (name, cpu, rss)
+        for lim, val, what, unit, why in (
+                ('piece_secs', cpu, 'time', 's CPU', 'October: 118-126 s timed out (oaiq-078, q196, q209)'),
+                ('piece_rss', rss, 'memory', 'MiB peak', 'q153')):
+            cap = float(VL.value(lim, PIECE_CAP if lim == 'piece_secs' else PIECE_RSS_LIMIT))
+            if val <= cap:
+                continue
+            if val <= VL.SPECS[lim].above(cap):
+                print('PROBE: a little over the verifier\'s learned %s limit (%.0f %s > %.0f; %s). Submit it once '
+                      'as it is; then log the verdict (ok, own_timeout or memory): %s. Split if it fails.'
+                      % (what, val, unit, cap, why, rec))
+            else:
+                print('SPLIT before submitting: over the verifier\'s learned %s limit (%.0f %s > %.0f, past the '
+                      'probe reach %.0f; %s). verifier-failures.md, "Proof submissions time out".'
+                      % (what, val, unit, cap, VL.SPECS[lim].above(cap), why))
     finally:
         if cand and os.path.exists(cand):
             os.remove(cand)

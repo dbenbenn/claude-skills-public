@@ -7,9 +7,12 @@ search, the single-file route, the module port and Mathlib drift, the carver, th
 `carve_pipeline.py` driver, measuring, slow failures, publishing, after publishing, retrying.
 
 **Timing rule for this whole file:** verifier-failures.md, "Proof submissions time out". The
-verifier's limit is about 100–110 s of local CPU under synchronous elaboration. `PIECE_CAP` is
-100 s: a solution over 100 s is split before its first submission, one under it is submitted as
-is. Memory is a separate limit, about 7 GiB peak (`PIECE_RSS_LIMIT`).
+limits are learned from the verifier outcome log (`verifier_limits.py show --bands`); `PIECE_CAP`
+(100 s of local CPU under synchronous elaboration) is the time default, and as of 2026-11-29 no try
+above it is logged. Under the learned limit, submit as is; a little over it (two 10 s bands: today
+up to 130 s) submit once as a *probe* and log the verdict (`prune_solution.py --check` prints the
+`verifier_limits.py record` line; the carver does it itself); further over, split before the first
+submission. Memory is a separate limit, learned the same way (default `PIECE_RSS_LIMIT`).
 
 OpenAI's Mathlib is d13f23b; ours is 0df444a. The published OAI goals were generated from
 openai/math at `adc7f12`.
@@ -36,8 +39,8 @@ openai/math at `adc7f12`.
   (restart-safe: each goal's state is rebuilt from its log). Every route renames the target `_oai`
   because the verifier compiles a solution without its target in scope (verifier-failures.md, "A
   solution must not redeclare the target's name"); without it submissions came back WA.
-- **Submit it as it is; don't optimize first.** Under 100 s of local CPU, submit unchanged. Over it the
-  timing rule says carve first, but `oai_submit.py` still sends such a file once: a file at or over
+- **Submit it as it is; don't optimize first.** Under the learned time limit (100 s today), or within its
+  probe reach, submit unchanged (log a probe's verdict). Further over it the timing rule says carve first, but `oai_submit.py` still sends such a file once: a file at or over
   `RETRY_UNDER` (90 s) gets one attempt, a faster one an unchanged retry. A port that times out
   twice is carved.
 
@@ -838,7 +841,10 @@ carve primitives by hand with a hand-written config; that is what native mode wr
   for memory or time, or more than 25% for closures, since cold retries are cheap. Pieces just over the
   memory limit (two 100 MiB bands) go as *probes*, at most 3 an hour across all carves
   (`pipeline_state.json` `memory_probes`; off with pipeline.json `memory_probes: false` or a person's
-  `piece_rss_limit`). A memory kill splits a probe as before. Closure limits are not probed automatically,
+  `piece_rss_limit`). A memory kill splits a probe as before. Pieces just over the time limit (two 10 s
+  bands) are probed the same way (`time_probes`; off with `time_probes: false` or a person's `piece_cap`;
+  own timeouts split them; dbenbenn 2026-11-29), and a solution submitted by hand logs its verdict with
+  `verifier_limits.py record`. Closure limits are not probed automatically,
   because a published bundle freezes the shape: a person decides to publish the heaviest few early. Run
   `verifier_limits.py show --bands` before a big carve. On 2026-11-29 the backfill of 45 carves (18.5k
   outcomes) gave piece memory 7,500 MiB, piece time 100 s, closures 9,404 s and 2.01 GB.
@@ -851,7 +857,8 @@ carve primitives by hand with a hand-written config; that is what native mode wr
   estimate. Outside the pipeline the manual rule is the same: measure everything (`carve_measure.py`),
   and if any bundle or statement is over 80 s (`BUNDLE_OWN_LIMIT`), multiply `time_scale` by the worst measured/planned ratio
   and plan again, or `carve.py split` from the times.
-- **Pieces are judged by `PIECE_CAP`.** A piece measured under 100 s never counts as slow: it is a
+- **Pieces are judged by the learned time limit** (default `PIECE_CAP`, 100 s). A piece measured under it never
+  counts as slow, and one within its probe reach may go as a time probe: it is a
   resubmittable proof, so submit it as is. Bundles and statements freeze at publish and keep the strict
   limit. When only pieces are over, re-planning does not help (it re-splits bundles but has never shrunk
   a piece): force the heavy lemmas the piece keeps into statements (`forced` in pipeline.json; a private
