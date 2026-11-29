@@ -226,6 +226,15 @@ register clauses, length quirks of an internal loop, segment lemmas of a long fu
 milestones: provers publish them as auxiliary statements when a proof needs them. (dbenbenn liked
 this as a first take, 2026-11-25; refine it with the next mission.)
 
+**A program milestone exists only to help prove the goal** (dbenbenn, 2026-11-29; unlike a paper's
+milestones, which are also the paper's own claims). So state each one in a form its callers can
+use at the call: the caller's entry state as it really is (registers left by earlier code, not
+just memory), and a conclusion about the return (frame restored, return value, the memory the
+caller reads next). AES-GCM C's milestones were `ct_subroutine_ok`, which needs entry states equal
+outside memory and says nothing about the return, so no caller could import them (q496 FINDING;
+restated as the continuation-passing relational contract `CallCT`). Check this for every
+milestone before Submit: write the caller's proof step against the callee's statement.
+
 ## Non-vacuity
 
 Every hypothesis of the judgments must be satisfiable together, proved as a published statement and
