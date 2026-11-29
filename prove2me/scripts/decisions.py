@@ -223,8 +223,11 @@ def build(mdir):
             out.append('### %s\n' % rid)
             if rid in claims:
                 out.append('- claim: %s\n' % claims[rid])
+            # a changed audit reopens the proposal too: row ids are the auditor's numbering, and a re-run
+            # renumbers claims, so an old proposal (and a script that decides from it) lands on an
+            # unrelated row (AES-GCM C, 2026-11-29: nine old QF answers on the new brief's rows)
             out.append('- auditor: %s\n- proposed: %s\n- decided: %s\n' % (
-                text, prev.get('proposed', ''), decided))
+                text, prev.get('proposed', '') if same else '', decided))
             if previously:
                 out.append('- previously: %s\n' % previously)
             out.append('\n')
