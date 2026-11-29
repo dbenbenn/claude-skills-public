@@ -101,6 +101,10 @@ def closure(ws, prefix, roots):
         for x in imports_of(p):
             if under(x):
                 visit(x, m)
+            elif x.startswith('Solutions.'):
+                # q500: a project module outside the folder is neither carved nor publishable
+                raise NativeError('%s imports %s, outside the prefix %s: no carved piece could import it; '
+                                  'move or copy it under the folder (--folder)' % (m, x, prefix))
             else:
                 ext.add(x)
         order.append(m)

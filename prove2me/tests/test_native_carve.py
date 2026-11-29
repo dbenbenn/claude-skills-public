@@ -797,3 +797,17 @@ def test_published_modules_follows_module_system_public_imports(tmp_path):
     (tmp_path / 'Definitions' / 'Def_C.lean').write_text('import Mathlib\n')
     assert N.published_modules(str(tmp_path), ['Definitions.Def_A']) == [
         'Definitions.Def_A', 'Definitions.Def_B', 'Definitions.Def_C']
+
+
+def test_closure_refuses_an_unpublishable_import_outside_the_prefix(tmp_path):
+    # q500 (2026-11-29): the closure of Solutions.AesGcmDebianKdec imported Solutions.AesGcmDebianFw.*;
+    # those modules were taken as external (like Mathlib), so the measured pieces imported Solutions
+    # modules no verifier has and failed on missing .olean files. Only Mathlib, Definitions.*,
+    # Theorems.* (and Lean core) can be outside the prefix.
+    ws = tmp_path / 'ws'
+    (ws / 'Solutions' / 'A').mkdir(parents=True)
+    (ws / 'Solutions' / 'B').mkdir(parents=True)
+    (ws / 'Solutions' / 'A' / 'Main.lean').write_text('import Mathlib\nimport Solutions.B.Lib\n')
+    (ws / 'Solutions' / 'B' / 'Lib.lean').write_text('import Mathlib\n')
+    with pytest.raises(N.NativeError, match='Solutions.B.Lib'):
+        N.closure(str(ws), 'Solutions.A', ['Solutions.A.Main'])
