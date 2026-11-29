@@ -299,3 +299,28 @@ def test_a_piece_that_was_not_generated_is_skipped_not_a_crash(tmp_path, monkeyp
     assert m.run_all(kinds=['piece'])
     assert seen == ['piece:Q']
     assert 'not generated, skipped: P' in capsys.readouterr().out
+
+
+# ------------------------------------------------------------- module-format published bundles
+
+def test_copy_published_copies_the_module_system_server_and_private_oleans(tmp_path):
+    # q500 (2026-11-29): a published bundle in Lean's module format (`module`, `public import`) has
+    # `.olean.server` and `.olean.private` beside its `.olean`; an importer compiled against the carve's
+    # olean dir failed "failed to open file …/Def_X.olean.server" because only .olean/.ilean were copied
+    import carve_measure as M
+    ws = tmp_path / 'ws'
+    (ws / 'Definitions').mkdir(parents=True)
+    (ws / 'Definitions' / 'Def_X.lean').write_text('module\npublic import Mathlib\n')
+    wb = ws / '.lake' / 'build' / 'lib' / 'lean' / 'Definitions'
+    wb.mkdir(parents=True)
+    for ext in ('.olean', '.ilean', '.olean.server', '.olean.private'):
+        (wb / ('Def_X' + ext)).write_bytes(b'x' + ext.encode())
+    (ws / 'Definitions' / 'Def_Y.lean').write_text('import Mathlib\n')
+    for ext in ('.olean', '.ilean'):
+        (wb / ('Def_Y' + ext)).write_bytes(b'y')
+    olean = tmp_path / 'olean'
+    M.copy_published(str(ws), str(olean), ['Definitions.Def_X', 'Definitions.Def_Y'])
+    for ext in ('.olean', '.ilean', '.olean.server', '.olean.private'):
+        assert (olean / 'Definitions' / ('Def_X' + ext)).read_bytes() == b'x' + ext.encode()
+    assert (olean / 'Definitions' / 'Def_Y.olean').exists()
+    assert not (olean / 'Definitions' / 'Def_Y.olean.server').exists()

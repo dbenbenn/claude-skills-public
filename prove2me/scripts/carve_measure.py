@@ -150,6 +150,12 @@ def copy_published(ws, olean, mods):
                 sys.exit('%s is not built in the workspace (fetch_theorems.py, then lake build %s)' % (src, m))
             os.makedirs(os.path.dirname(dst), exist_ok=True)
             shutil.copy(src, dst)
+        # a module-format bundle (`module`, `public import`) also has these; an importer opens them (q500)
+        for ext in ('.olean.server', '.olean.private'):
+            src, dst = os.path.join(wb, *m.split('.')) + ext, os.path.join(olean, *m.split('.')) + ext
+            if os.path.exists(src):
+                os.makedirs(os.path.dirname(dst), exist_ok=True)
+                shutil.copy(src, dst)
 
 
 
