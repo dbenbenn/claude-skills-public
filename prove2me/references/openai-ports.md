@@ -540,7 +540,8 @@ its target `<name>_oai`.
 - **Shallow bundles: `"chunker": "schedule"`.** Bands over modules follow the module DAG (163 levels on
   Erdős 3); declaration-level list scheduling gives about 16 for the same material. Depth is what a cold
   verifier pays: a 92-level bundle chain left the first Erdős 3 split's deepest bundles unpublishable
-  ("Module compilation timed out").
+  ("Module compilation timed out"). That was October; a 34-level chain went through in November (see
+  "Closure chains" below), and nothing deeper than that has been tried since.
 - **Mixed bundles: `"chunker": "closure"`.** `schedule` puts declarations with unrelated dependencies side
   by side, so an importer pays for chains it never uses (q149: bundle D228 brought 1.64 GB of .olean for
   members needing 0.05 GB). `closure` groups declarations by what they depend on (`closure_slack`, default
@@ -1044,6 +1045,16 @@ Profile before forcing or splitting anything.
   correlation, not a platform-stated limit; `carve_measure.py` warns over 0.7 GB. A goal piece that must
   import the whole development (several GB) is blocked by the platform, not by drift: say so in RESUME
   rather than retrying.
+  **These ceilings may be out of date (GRHLean (⋆) carve, 2026-11-28 night, p2m-standalone/grh-lean-topdown/
+  star-carve).** All 380 bundles, 502 statements and 502 pieces went live in about 12 h (`schedule` chunker, 34
+  levels). The deepest bundle, GRHLeanT379, imports 372 bundles: 14,578 s planned, 9,356 s measured local -j1,
+  1.82 GB of .olean. It published on its first try, 9 min after submission. 301 bundles summed over the 1,000 s
+  closure stop and 169 items were over 0.7 GB, and all of them published. 42 bundles hit one or two cold
+  timeouts, spread evenly over the depths (a success took a median of 3 min at levels 0–9 and 9–10 min from
+  level 10 up). So the verifier evidently no longer builds the whole closure cold inside an item's 300 s. A
+  platform change since q257 (2026-11-11) is the likely cause; we haven't confirmed it with the admins. Until a
+  second carve agrees, read the chain and bytes warnings as history: publish the heaviest few early and re-plan
+  only if they keep failing. `closure_stop` still defaults to "heavy"; pass "off" when the plan is otherwise sound.
 - **The CoeT WA: "failed to synthesize CoeT … timeout at `typeclass` (20000)"** (opus-kadison, oaiq-039,
   q129). For some polymorphic statements the verifier's plain type comparison fails and its `CoeT`
   fallback times out on a heavy type. The local check runs that fallback (19c7a63), so carve_measure

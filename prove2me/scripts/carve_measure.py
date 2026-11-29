@@ -360,7 +360,8 @@ class Measure:
                                                ' %d MiB' % r['rss_mib'] if r.get('rss_mib') else ''), flush=True)
             if attempt == 0 and r.get('closure_bytes', 0) > CLOSURE_WARN_BYTES:
                 print('  WARNING import closure %s over the %.1f GB soft limit: %s (%d modules); '
-                      'q149/oaiq-106 bundles over ~0.74 GB timed out publishing (report only)' % (
+                      'q149/oaiq-106 bundles over ~0.74 GB timed out publishing, but GRHLean (2026-11-28) published 169 '
+                      'items over 0.7 GB, up to 1.82 GB (report only)' % (
                           gb(r['closure_bytes']), CLOSURE_WARN_BYTES / 1e9, item,
                           r.get('closure_modules', 0)), flush=True)
             if not (r['ok'] and edges):

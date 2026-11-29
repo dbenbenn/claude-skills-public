@@ -340,7 +340,8 @@ def print_chains(g, P, cfg):
     """The heaviest bundle import chains of plan P, each with its verdict against the server's 300 s."""
     rows = C.chain_report(g, P)
     print('heaviest bundle import chains (planned s; what importing brings, and what its members need; '
-          'a cold verifier worker builds the whole chain within the item\'s %d s):' % C.SERVER_COLD)
+          'until 2026-11 a cold verifier worker seemed to build the whole chain within the item\'s %d s; '
+          'the GRHLean (⋆) carve, 2026-11-28, published chains to 14,578 s):' % C.SERVER_COLD)
     for r in rows:
         print('  %7.1f s  %s (%d bundles; members need %.1f s): %s' % (
             r['chain'], r['bundle'], r['bundles'], r['needs'], C.chain_verdict(r['chain'])))
@@ -349,7 +350,8 @@ def print_chains(g, P, cfg):
     if rows and rows[0]['chain'] > C.CHAIN_WARN:
         print('WARNING: chains over %d s planned; q154\'s measured chains ran 1.5x its plan (369 s planned, 576 s '
               'measured) and cold-worker retries cleared up to ~340 s local (q172). calibrate re-checks them '
-              'measured; re-plan before publish_early if they stay far over' % C.CHAIN_WARN)
+              'measured. Since 2026-11-28 (GRHLean: 380 bundles, chains to 14,578 s planned, all live) this may be '
+              'out of date: publish a few of the heaviest early and re-plan only if they keep timing out' % C.CHAIN_WARN)
 
 
 def print_entries(g, P, cost, top=10):

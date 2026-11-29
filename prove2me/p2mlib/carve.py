@@ -2112,12 +2112,16 @@ def chain_verdict(secs):
     imported bundles' .olean builds them all inside the item's 300 s ("Module compilation timed out
     after 300s"): q154's plan said 369 s and its measured chains ran 1.5x the plan, up to 576 s local;
     E004 (3 s of its own, 244 s of chain) took 9 tries. Retries on warm workers cleared chains up to
-    about 340 s local (q172), so this warns, never stops."""
+    about 340 s local (q172), so this warns, never stops. That model may be out of date: in the GRHLean (⋆)
+    carve (2026-11-28) all 380 bundles went live, the deepest (373-bundle chain, 14,578 s planned, 9,356 s
+    measured local, 1.82 GB of .olean) on its first try in 9 min; 42 bundles hit one or two cold timeouts,
+    uncorrelated with depth (openai-ports.md, "Closure chains")."""
     if secs <= CHAIN_WARN:
         return 'fits'
     if secs <= SERVER_COLD:
         return 'WARN over %d s: expect cold-worker retries' % CHAIN_WARN
-    return 'WARN over the %d s cold build: many retries; re-plan before publish_early if you can' % SERVER_COLD
+    return ('WARN over the %d s cold build (pre-2026-11-28 data; GRHLean chains to 14,578 s went live): '
+            'watch the retry rate in publish_early before re-planning' % SERVER_COLD)
 
 
 def chain_report(g, plan, top=5):
