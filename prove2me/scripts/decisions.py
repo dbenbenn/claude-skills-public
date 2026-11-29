@@ -93,7 +93,7 @@ def _findings(cov):
         bare = verdict
         while re.search(r'\([^()]*\)', bare):
             bare = re.sub(r'\([^()]*\)', '', bare)
-        for i in re.findall(r'\b([CHD]\d+[a-z]?)\b', bare):
+        for i in re.findall(r'\b([CHDX]\d+[a-z]?)\b', bare):
             if i not in ids:
                 ids.append(i)
         lines = txt.split('\n')

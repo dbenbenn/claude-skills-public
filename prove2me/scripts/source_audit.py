@@ -127,8 +127,20 @@ def stage(mdir, name, page_spec=None, force=False):
         sys.exit('%s: no quoted sentence (milestone description or source_quote)' % name)
     from p2mlib.staging import fresh_dir, render_pages
     d = fresh_dir(ROOT, slug(mdir, name))
-    shutil.copy(os.path.join(HERE, 'source-audit-bundle-brief.md' if T.get('bundle') else 'source-audit-brief.md'),
-                os.path.join(d, 'brief.md'))
+    # a machine-code mission (mission.py PROGRAM = dict(property=..., companion=...), prove2me-program)
+    # gets the program brief: claims tagged by kind, only the mission's property and the caller
+    # interface judged, plus caller / result / public-secret / degenerate-input checks; no
+    # DIRECTNESS or STRENGTH line, and code is never UNQUOTED (dbenbenn 2026-11-29, after AES-GCM C's
+    # 155 rows, almost all functional content or unquoted code)
+    prog = getattr(M, 'PROGRAM', None)
+    if T.get('bundle'):
+        brief = open(os.path.join(HERE, 'source-audit-bundle-brief.md'), encoding='utf-8').read()
+        if prog:
+            brief += open(os.path.join(HERE, 'source-audit-program-bundle-addendum.md'), encoding='utf-8').read()
+        open(os.path.join(d, 'brief.md'), 'w', encoding='utf-8').write(brief)
+    else:
+        shutil.copy(os.path.join(HERE, 'source-audit-program-brief.md' if prog else 'source-audit-brief.md'),
+                    os.path.join(d, 'brief.md'))
     # the item's own page, the mission's context pages, and the item's own context pages -- where
     # the notions its sentence uses are defined (Γ ∉ EG's auditor could not see EG's definition)
     # a cited result: `page` is the citing paper's page and `audit_pages` the cited paper's; the
@@ -176,6 +188,9 @@ def stage(mdir, name, page_spec=None, force=False):
             for q in quote:
                 f.write('> %s\n\n' % ' '.join(q.split()))
         f.write('Page images of %s are in this directory.\n' % ', '.join(map(str, want if parts else sorted(set(want)))))
+        if prog:
+            f.write('\n## This mission\n\nThe property this mission states: %s.\n\nThe program\'s other '
+                    'properties are stated elsewhere: %s.\n' % (prog['property'], prog['companion']))
         if citing_pdf:
             f.write('\n## Which paper is which\n\nThe sentences quoted above are from the *citing paper*, '
                     '%s, p. %s; its page images are the files `citing-page-*.png`.\n\nThe result under '
@@ -206,6 +221,11 @@ def reveal(mdir, name):
         print('Continue with PHASE 2 of brief.md: readback.md, context.md and note.md are now in your\n'
               'directory. Compare them with claims.md, write coverage.md exactly as Phase 2 specifies, and\n'
               'reply in at most five lines. Do not change claims.md.')
+        return
+    if getattr(draft.load(mdir), 'PROGRAM', None):
+        print('Continue with PHASE 2 of brief.md: readback.md is now in your directory. Compare it with\n'
+              'claims.md, write coverage.md exactly as Phase 2 specifies (the claims of the mission\'s\n'
+              'kinds, the checks, the VERDICT line), and reply in at most six lines. Do not change claims.md.')
         return
     print('Continue with PHASE 2 of brief.md: readback.md is now in your directory. Compare it with\n'
           'claims.md, write coverage.md (with near-misses and the VERDICT, DIRECTNESS and STRENGTH\n'

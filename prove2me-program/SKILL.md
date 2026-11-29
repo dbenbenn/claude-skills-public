@@ -227,6 +227,20 @@ accordingly:
 - **A quoted code line goes in a code span inside the quotation marks**, “`cmp $input_ptr, ...`”.
   Perlasm registers, shell variables and Perl sigils start with `$`, and the platform's KaTeX pairs
   two of them into inline math (AES-GCM B's InputNoWrap note rendered as garbled math, 2026-11-29).
+- **Use the program brief: set `PROGRAM` in mission.py** (dbenbenn 2026-11-29: "DIRECTNESS, quotes,
+  etc were more relevant for formalize-a-paper; we should try to get less false positive findings").
+  `PROGRAM = dict(property='<what the mission states>', companion='<where the other properties are
+  stated>')` makes `source_audit.py` use `source-audit-program-brief.md`, and the bundle audit gets
+  `source-audit-program-bundle-addendum.md`. Claims are tagged PROPERTY / INTERFACE / FUNCTIONAL /
+  DESIGN / SOURCE-TEXT; only the first two get verdicts, and four checks replace DIRECTNESS and
+  STRENGTH: can each caller meet the precondition, does the post give each caller what it uses
+  next, is anything public that the program keeps secret, what happens on degenerate inputs.
+  Trial on AES-GCM C (readbacks/program-brief-trial/): enc-128 kernel 13 rows to 3, update 17 to 2,
+  `CRYPTO_memcmp` 4 to 2; the surviving rows were caller questions, plus one false positive (make the
+  secret verdict public) that the brief now rules out. **Give each item its callers' pages as
+  `context_pages`**: the kernel's auditor saw no caller, so it could not settle its one question.
+  The `companion` text is trusted: if it claims more than the companion mission states (that every
+  function returns, when one is only a hook there), the audit stays silent about the gap.
 - Recurring dispositions, already decided: DIRECTNESS "about the compiled code, not the C
   function" is inherent (dismiss); constant-time claims are out of scope (the model has values, not
   time; say so in Formalization scope); exact limbs vs value mod p, keep the value.
