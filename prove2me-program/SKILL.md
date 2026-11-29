@@ -75,6 +75,12 @@ The bundle must hold the shipped code, and that is checked mechanically:
 - **GCC branch-protection objects** carry `.note.gnu.property`; upstream rejects it. Build the
   patched exporter with `arm64-semantics-p2m/tools/rust-obj2lean/build.sh` (skips `SHT_NOTE`;
   offered upstream as issue #6 — PRs there are limited to collaborators).
+- **`.data.rel.ro` is read-only** in the patched exporter (second patch, 2026-11-29): the object
+  marks it writable only for the loader's relocations, and `PT_GNU_RELRO` protects it before any
+  code runs. Unpatched exports (AES-GCM Debian's `PlacedObj`) give such a table, e.g. a `static
+  const` method table of function pointers, to the contracts as writable memory; say so in the
+  Formalization scope. The tests need `CFLAGS='-D_GNU_SOURCE -std=gnu11'` for the unicorn
+  dev-dependency under Nix's gcc; two sandboxed-build tests fail offline before and after.
 - **Prefer a single-block `PlacedLib`**: link the objects into one text block. A `MultiPlacedLib`
   gives hooks per block, and a hooked extern called from another block then has no usable hook;
   the libsodium multi-block export was unusable for that reason. DeepMind's x25519 object is
