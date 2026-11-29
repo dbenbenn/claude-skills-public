@@ -22,8 +22,8 @@ Missions so far, each with its repo (RESUME.md, ITEMS.md, DECISIONS.md, `checks/
 | AES-GCM pilot | Debian OpenSSL 3.5.9 `libcrypto.a` assembly objects | `~/claude/aes-gcm-pilot` |
 
 Shared packages: the AArch64 semantics (`~/claude/arm64-semantics-p2m`, 56 `Def_Arm64_*` bundles,
-namespace `Arm64`, public) and libc contracts plus link sanity (`~/claude/p2m-standalone/arm64-libc`:
-`Def_Musl_StringContracts`, `Def_Musl_ExternHooks`, `Def_Libc_ExplicitBzero`, `Def_Link_LinkOk`).
+namespace `Arm64`, public) and libc contracts plus link sanity and the address bound (`~/claude/p2m-standalone/arm64-libc`:
+`Def_Musl_StringContracts`, `Def_Musl_ExternHooks`, `Def_Libc_ExplicitBzero`, `Def_Link_LinkOk`, `Def_UserSpace_Addr`).
 Upstream is google-deepmind/code-verification (Apache 2.0): keep its headers, mark our changes,
 credit it. No further permission is needed.
 
@@ -117,6 +117,18 @@ Model: `poly1305-libsodium-aarch64/lib/Def_Poly1305Debian_Spec.lean`.
   Libc.explicitBzeroSpec`. Never invent a mission-local condition when a shared one exists; add a
   missing one to `arm64-libc` (with its own non-vacuity proof) and import it. These `cExtern`
   contracts let the hook use **4096 bytes below the stack pointer it is entered with**.
+- **Bound every address: state each contract as `UserSpace.Spec.within S`** (bundle
+  `Def_UserSpace_Addr` in `arm64-libc`; dbenbenn 2026-11-29, after AES-GCM B's 2^63 disproof). The
+  model's memory is a flat 2^64 space, and a region wraps (`InRegion`), so an unbounded contract
+  admits buffers no Linux process has: the semantics' own loader and `mmap` stop at 2^48. `within`
+  bounds the bytes the *precondition's heap* owns or reserves, not the whole memory: a hook contract
+  preserves only the caller's own heap, so a whole-memory bound could not be re-established after a
+  `memcpy` call, while this one follows from what the caller owns. `UserSpace.range_of_owns` gives
+  each owned buffer's `b + n ≤ 2^48`. For an address the contract does not own (a code placement
+  base), use `UserSpace.Range`. A hook contract that hands back fresh memory (an allocator) needs
+  `within` on its postcondition too, or callers cannot pass that memory on. Drop `within` only to
+  state something deliberately stronger, and say so. It excludes top-byte-tagged pointers (the
+  model translates no address); say so in the Formalization scope.
 - **Stack frames are read off the disassembly** and owned in the precondition (`stackFrame s0 n`).
   A function that calls a hook owns its own frame plus 4096 below the call's `sp`; for a tail call
   the hook enters at the function's own entry `sp`, so 4096 dominates. Write the arithmetic down
@@ -165,7 +177,8 @@ automated; do it by hand and say so in the hand-over).
   pointers with signed branches (`b.ge`/`b.lt`), so an input crossing 2^63 gets 8 blocks right. Each
   needed only a precondition (`x1 ≠ 0`; `NoSignedWrap a n := a.toInt + n ≤ 2^63`), and each was
   found after Submit by a prover. Grep the disassembly for signed condition codes (`ge`, `lt`,
-  `gt`, `le`) after a compare of two pointers.
+  `gt`, `le`) after a compare of two pointers. `UserSpace.Spec.within` (Writing the contracts)
+  now rules out the last three; still run them, to check the contract really carries it.
 - **Bounds against the code's truncations.** Craft extreme but legal states and check every stated
   bound: a limb bound of `2^44` was false (a crafted state gives `2^44 + 16`; `checks/craft_h1.py`),
   and an earlier `h0` bound was false because only some carries are truncated to 32 bits.
