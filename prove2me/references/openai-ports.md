@@ -826,6 +826,22 @@ carve primitives by hand with a hand-written config; that is what native mode wr
 
 ## Measuring and calibrating
 
+- **The verifier limits are learned, not fixed (2026-11-29; `p2mlib/verifierlimits.py`, `scripts/verifier_limits.py`).**
+  Four limits come from the shared outcome log, `~/.local/state/p2m/verifier-outcomes.jsonl`. It holds every
+  informative verifier answer from every carve on the machine: piece memory (`PIECE_RSS_LIMIT`), piece time
+  (`PIECE_CAP`), closure seconds (`CLOSURE_LIMIT`) and import bytes (`IMPORT_LIMIT`). The constants are only the
+  defaults, and a pipeline.json setting (`piece_rss_limit`, `piece_cap`, `closure_limit`, `import_limit`) beats
+  both. splitrun appends each result with the item's times.json measurements and closure sum; for an older
+  carve, run `verifier_limits.py backfill DIR`. A limit works in bands of tries from the last 21 days, at most 3 per item per
+  band, each weighted by age with a 7-day half-life. It rises to the top of the highest good band below every
+  bad one, and falls to the bottom of the lowest bad band. A band is bad when more than 10% of its tries fail
+  for memory or time, or more than 25% for closures, since cold retries are cheap. Pieces just over the
+  memory limit (two 100 MiB bands) go as *probes*, at most 3 an hour across all carves
+  (`pipeline_state.json` `memory_probes`; off with pipeline.json `memory_probes: false` or a person's
+  `piece_rss_limit`). A memory kill splits a probe as before. Closure limits are not probed automatically,
+  because a published bundle freezes the shape: a person decides to publish the heaviest few early. Run
+  `verifier_limits.py show --bands` before a big carve. On 2026-11-29 the backfill of 45 carves (18.5k
+  outcomes) gave piece memory 7,500 MiB, piece time 100 s, closures 9,404 s and 2.01 GB.
 - **The cost model is calibrated by the measurement, automatically.** `calibrate` (after `measure`) takes
   any unfrozen item measured over 1.6 × budget, sets `time_scale` to scale × (measured seconds / planned
   cost), re-plans, re-generates and re-measures (unchanged files cached), at most twice, and stops with
@@ -1052,9 +1068,10 @@ Profile before forcing or splitting anything.
   closure stop and 169 items were over 0.7 GB, and all of them published. 42 bundles hit one or two cold
   timeouts, spread evenly over the depths (a success took a median of 3 min at levels 0–9 and 9–10 min from
   level 10 up). So the verifier evidently no longer builds the whole closure cold inside an item's 300 s. A
-  platform change since q257 (2026-11-11) is the likely cause; we haven't confirmed it with the admins. Until a
-  second carve agrees, read the chain and bytes warnings as history: publish the heaviest few early and re-plan
-  only if they keep failing. `closure_stop` still defaults to "heavy"; pass "off" when the plan is otherwise sound.
+  platform change since q257 (2026-11-11) is the likely cause; we haven't confirmed it with the admins. The
+  closure stop and the import limit now use the learned limits ("Measuring and calibrating"), which this carve
+  raised. `closure_stop` still defaults to "heavy"; dbenbenn agreed (2026-11-29) to make "off" the default once
+  one more large carve agrees.
 - **The CoeT WA: "failed to synthesize CoeT … timeout at `typeclass` (20000)"** (opus-kadison, oaiq-039,
   q129). For some polymorphic statements the verifier's plain type comparison fails and its `CoeT`
   fallback times out on a heavy type. The local check runs that fallback (19c7a63), so carve_measure

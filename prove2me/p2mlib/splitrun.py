@@ -51,6 +51,7 @@ import time
 from . import carve as C
 from . import explanation as E
 from . import verdicts as V
+from . import verifierlimits as VL
 from .mission import front_matter
 
 FINAL_JOB = {'PUBLISHED', 'FAILED', 'ERROR'}
@@ -133,6 +134,7 @@ class Runner:
         self.plan_sha = hashlib.sha1(open(cfg['plan'], 'rb').read()).hexdigest()
         self._released = None
         self._items = 'all'      # the bundles and statements the gate lets go (released(), with `gate_items`)
+        self._metrics = (None, {})   # (times.json stamp, verifierlimits.metrics) for the outcome log
         self._restart_changed()
 
     def file_sha(self, item):
@@ -556,9 +558,37 @@ class Runner:
         self.save()
 
     # ------------------------------------------------------------------ one pass
+    def carve_name(self):
+        """The carve's name in the outcome log: config `carve`, else the directory holding publish/."""
+        return self.cfg.get('carve') or os.path.basename(os.path.dirname(os.path.dirname(os.path.abspath(self.cfg['plan']))))
+
+    def item_metrics(self, item):
+        """The item's local measurements for the outcome log (verifierlimits.metrics), from config `times` or the
+        carve's times.json (verifierlimits.find_times), re-read when it changes; {} without one."""
+        tp = self.cfg.get('times') or VL.find_times(self.cfg['plan'])
+        if not tp or not os.path.exists(tp):
+            return {}
+        stamp = (tp, os.path.getmtime(tp))
+        if self._metrics[0] != stamp:
+            self._metrics = (stamp, VL.metrics(self.plan, json.load(open(tp))))
+        return self._metrics[1].get(item) or {}
+
+    def record_outcome(self, item, rec):
+        """Append an informative result to the shared verifier outcome log (verifierlimits; config
+        `record_outcomes` false: off). Never fails the run."""
+        if self.cfg.get('record_outcomes', True) is False:
+            return
+        try:
+            o = VL.outcome_of(rec.get('status'), rec.get('error_message') or rec.get('error'), item.split(':', 1)[0])
+            if o:
+                VL.record(self.carve_name(), item, o, self.item_metrics(item), at=self.clock())
+        except Exception as e:                      # advice only
+            self.note('outcome-log', 'not recorded: %s' % e)
+
     def _result(self, item, rec, action):
         st = self.st(item)
         kind = V.classify(rec.get('status'), rec.get('error_message') or rec.get('error'))
+        self.record_outcome(item, rec)
         if kind == 'refused' and self._adopt_existing(item, rec, action):
             return
         dec = V.decide(kind, st['history'], item.split(':', 1)[0])

@@ -345,6 +345,12 @@ def print_chains(g, P, cfg):
     for r in rows:
         print('  %7.1f s  %s (%d bundles; members need %.1f s): %s' % (
             r['chain'], r['bundle'], r['bundles'], r['needs'], C.chain_verdict(r['chain'])))
+    try:
+        from p2mlib import carvepipeline as CP, verifierlimits as VL
+        for name, d in (('closure_secs', CP.CLOSURE_LIMIT), ('closure_bytes', CP.IMPORT_LIMIT)):
+            print('  learned from verifier outcomes: %s' % VL.learned(name, d).describe())
+    except Exception as e:                                      # advice only
+        print('  (no learned limits: %s)' % e)
     if any(r['needs'] < r['chain'] / 2 for r in rows) and cfg.get('chunker') != 'closure':
         print('NOTE: chains well over their members\' need are bundle mixing; "chunker": "closure" removes it')
     if rows and rows[0]['chain'] > C.CHAIN_WARN:

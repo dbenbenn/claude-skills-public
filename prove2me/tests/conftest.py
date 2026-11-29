@@ -28,6 +28,16 @@ def fake_olean(path, payload=64):
     return path
 
 
+@pytest.fixture(autouse=True)
+def _private_verifier_log(tmp_path, monkeypatch):
+    """Every test gets its own verifier outcome log (p2mlib/verifierlimits.py), empty: learned limits are the
+    defaults unless the test writes outcomes, no probes unless the test allows them, and no test touches the machine's
+    shared log."""
+    monkeypatch.setenv('P2M_VERIFIER_LOG', str(tmp_path / 'verifier-outcomes.jsonl'))
+    monkeypatch.setenv('P2M_VERIFIER_PROBES', str(tmp_path / 'verifier-probes.jsonl'))
+    monkeypatch.setenv('P2M_PROBES_PER_HOUR', '0')       # tests of probes set it
+
+
 def pytest_configure(config):
     config.addinivalue_line('markers', 'live: read-only calls to prove2.me (P2M_LIVE=1 to run)')
     config.addinivalue_line('markers', 'lean: runs Lean in the workspace (P2M_LEAN=1 to run)')

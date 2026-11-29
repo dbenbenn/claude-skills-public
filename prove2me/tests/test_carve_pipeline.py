@@ -2980,6 +2980,60 @@ def test_a_piece_over_the_verifiers_memory_is_split_alone_at_once(env, monkeypat
     assert 'memory' in (env.dir / 'logs' / 'calibrate.log').read_text()
 
 
+def test_a_piece_just_over_the_learned_memory_limit_is_sent_as_a_probe(env, monkeypatch):
+    # verifierlimits (2026-11-29): instead of splitting it, the first pieces within two bands over the limit go as
+    # they are, a few an hour; the verifier's answer moves the limit (a memory kill still splits the piece)
+    monkeypatch.setenv('P2M_PROBES_PER_HOUR', '3')
+    _overlap_carve(env, monkeypatch, pieces={'P0': (10, 40), 'P1': (40, 30)},
+                   seq=[{}] * 6 + [{'piece:P0': _tm(15, 6950), 'piece:lemma_P0': _tm(5, 6900)}])
+    work = env.dir / 'carve_work'
+    for f in ('times.json', 'times.orig.json'):
+        t = json.load(open(work / f))
+        t['piece:P0'] = _tm(40, CP.PIECE_RSS_LIMIT + 20)
+        t['statement:P0'] = _tm(5, CP.PIECE_RSS_TARGET - 80)
+        (work / f).write_text(json.dumps(t))
+    r = run(env, *ARGS_NEW, '--no-stream-bundles', '--publish')
+    assert r.returncode == 0, r.stdout + r.stderr
+    split = [c['argv'] for c in calls(env) if c.get('tool') == 'carve' and c['argv'][0] == 'split-piece']
+    assert split == []                                             # past the reach is split (test_verifierlimits)
+    st = json.load(open(env.dir / 'pipeline_state.json'))
+    assert st['memory_probes']['P0']['rss_mib'] == CP.PIECE_RSS_LIMIT + 20
+    rel = json.load(open(env.dir / 'publish' / 'release.json'))['pieces']
+    assert rel == 'all' or 'piece:P0' in rel
+    probes = [json.loads(l) for l in open(os.environ['P2M_VERIFIER_PROBES'])]
+    assert [(x['limit'], x['item']) for x in probes] == [('piece_rss', 'P0')]
+
+
+def test_a_person_s_memory_limit_turns_the_probes_off(env, monkeypatch):
+    monkeypatch.setenv('P2M_PROBES_PER_HOUR', '3')
+    _overlap_carve(env, monkeypatch, pieces={'P0': (10, 40), 'P1': (40, 30)},
+                   seq=[{}] * 6 + [{'piece:P0': _tm(15, 6950), 'piece:lemma_P0': _tm(5, 6900)}])
+    work = env.dir / 'carve_work'
+    for f in ('times.json', 'times.orig.json'):
+        t = json.load(open(work / f))
+        t['piece:P0'] = _tm(40, CP.PIECE_RSS_TARGET + 120)
+        t['statement:P0'] = _tm(5, CP.PIECE_RSS_TARGET - 80)
+        (work / f).write_text(json.dumps(t))
+    assert run(env, *ARGS_NEW, '--no-stream-bundles', '--stop-after', 'order').returncode == 0
+    p = json.load(open(env.dir / 'pipeline.json'))
+    (env.dir / 'pipeline.json').write_text(json.dumps(dict(p, piece_rss_limit=CP.PIECE_RSS_LIMIT)))
+    r = run(env, '--publish')
+    assert r.returncode == 0, r.stdout + r.stderr
+    split = [c['argv'] for c in calls(env) if c.get('tool') == 'carve' and c['argv'][0] == 'split-piece']
+    assert split == [['split-piece', 'config.json', 'P0=3', '--skip-unsplittable']]
+
+
+def test_learned_limits_reach_calibrate(env, monkeypatch):
+    # an outcome log where 1.5 GB closures publish lifts the 160 MB import stop
+    from p2mlib import verifierlimits as VL
+    for i in range(20):
+        VL.record('other', 'bundle:B%d' % i, 'ok', {'closure_bytes': 1.5e9, 'closure_secs': 5000})
+    assert CP.import_limit() > 1.5e9
+    assert CP.heavy_imports({'bundles': [{'name': 'H'}]}, {'bundle:H': {'closure_bytes': 1.0e9}}) == []
+    assert CP.heavy_imports({'bundles': [{'name': 'H'}]}, {'bundle:H': {'closure_bytes': 1.0e9}}, limit=160e6) \
+        == [('bundle:H', 1000.0)]
+
+
 def test_unmeasured_pieces_are_rederived_against_the_statements_once_per_plan(env, monkeypatch):
     # q259 2026-11-17: pieces built before a lemma became a statement kept proving their own copy of it (7,710 of
     # 8,767 unsent pieces); before measuring, carve.py rekeep re-derives every piece not live and not measured

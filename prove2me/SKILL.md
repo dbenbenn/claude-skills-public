@@ -1640,6 +1640,7 @@ script prints its usage when run with no arguments.
 | `submit_verify.py` | Submit a solution file to POST /verify (multipart) and poll for the verdict. |
 | `sync_workspace.py` | Session start: sync the platform's rulebook and workspace to upstream head, then check that the live platform still behaves as our scripts assume. |
 | `try_module.py` | Compile one ported module as is and with the transparency option, and list the errors of each. |
+| `verifier_limits.py` | The carver's limits as learned from verifier outcomes (p2mlib/verifierlimits.py). |
 | `wait_published.py` | Wait until named statements or definitions are published, or until a proposal's queue drains. |
 | `watch_targets.py` | Watch published theorems you are about to prove, or are proving, and report status changes. |
 | `workspace_audit.py` | Which untracked files in the prove2me workspace exist nowhere we keep work. |

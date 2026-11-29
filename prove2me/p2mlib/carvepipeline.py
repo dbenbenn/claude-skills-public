@@ -18,7 +18,7 @@ import sys
 import time
 import uuid
 
-from . import leantext, nativecarve, oaiport, runlock, snapshot, workspace as wslib
+from . import leantext, nativecarve, oaiport, runlock, snapshot, verifierlimits as VL, workspace as wslib
 
 STEPS = ['fetch', 'inputs', 'filter_patches', 'port', 'build', 'wsbuild', 'config', 'graph', 'extdefs', 'plan', 'gen', 'names',
          'order', 'measure', 'calibrate', 'publish_prep', 'prose', 'check_text', 'dryrun', 'publish_early',
@@ -96,6 +96,9 @@ BUNDLE_OWN_LIMIT = 80   # s local: an unpublished bundle over this is split (or 
                         # 87.7 and 88.6 s against the 88 s limit hit the server's own "Compilation timed out after
                         # 300s" 2, 3 and 1 times; E011 stopped for a person with 24 bundles behind it
 ACCEPT_BUSY = 5         # accept_over on a bundle this many items import gets a warning: E001 (88.6 s) took 6 tries
+# The four verifier limits below (PIECE_RSS_LIMIT, PIECE_CAP, CLOSURE_LIMIT, IMPORT_LIMIT) are DEFAULTS since 2026-11-29:
+# the pipeline uses what verifierlimits learns from the shared outcome log (Pipeline.rss_limit, piece_cap,
+# closure_settings, import_limit; `scripts/verifier_limits.py show`), and pipeline.json settings override both.
 PIECE_RSS_LIMIT = 7150  # MiB: a piece whose verifier-form file peaks over this locally (carve_measure rss_mib) is split
                         # before it is sent; one at or under it is tried once (dbenbenn 2026-11-09: "if a piece is
                         # borderline (memory <7100MiB say) try submitting it once before splitting"; was 7050), and a
@@ -143,20 +146,20 @@ def fits_memory(rec, limit=PIECE_RSS_LIMIT):
     return not rec or not rec.get('rss_mib') or rec['rss_mib'] <= limit
 
 
-def memory_parts(rss, base):
+def memory_parts(rss, base, target=PIECE_RSS_TARGET):
     """Parts to split a piece peaking at `rss` MiB into, its statement alone (its imports) peaking at `base`:
     the proof's own share (rss - base) shared out so each part's fits the room under PIECE_RSS_TARGET. None when
     the imports alone are over (no split helps); 2 when the statement's peak is unknown."""
     if base is None:
         return 2
-    room = PIECE_RSS_TARGET - base
+    room = target - base
     if room <= 0:
         return None
     return min(MAX_MEMORY_PARTS, max(2, int(math.ceil((rss - base) / room))))
 
 
 def calibration(plan, times, scale, budget, frozen=(), limit_factor=LIMIT_FACTOR, accepted=(), rss_limit=PIECE_RSS_LIMIT,
-                bundle_limit=BUNDLE_OWN_LIMIT):
+                bundle_limit=BUNDLE_OWN_LIMIT, piece_cap=PIECE_CAP):
     """Does the cost model's `scale` (time_scale) fit this carve's measured times?
     Returns {'over': [(item, secs, cost)], 'ratio', 'new_scale', 'limit', 'bundle_limit', 'measured',
     'slowest', 'statements_over', 'excused': [(item, secs)] (accept_over), 'memory_over': [(piece, rss MiB,
@@ -188,7 +191,7 @@ def calibration(plan, times, scale, budget, frozen=(), limit_factor=LIMIT_FACTOR
         if key.startswith('piece:') and not fits_memory(t, rss_limit) and name not in frozen:
             memory_over.append((key, t['rss_mib'], t['secs']))
             continue
-        if key.startswith('piece:') and t['secs'] <= PIECE_CAP:
+        if key.startswith('piece:') and t['secs'] <= piece_cap:
             # a piece is a proof: resubmittable, so submit as is and split only after two real
             # timeouts (oaiq-035/037: a 106 s piece cost two ~1 h re-plans); bundles and statements
             # freeze at publish
@@ -217,9 +220,15 @@ def calibration(plan, times, scale, budget, frozen=(), limit_factor=LIMIT_FACTOR
             'memory_over': memory_over}
 
 
-def heavy_imports(plan, times, skip=(), kinds=('bundle', 'statement', 'piece')):
-    """[(item, MB)] of the plan's items (not in `skip`: published) whose measured import closure is over IMPORT_LIMIT,
-    heaviest first."""
+def import_limit():
+    """IMPORT_LIMIT as learned from the verifier outcome log (verifierlimits 'closure_bytes')."""
+    return VL.value('closure_bytes', IMPORT_LIMIT)
+
+
+def heavy_imports(plan, times, skip=(), kinds=('bundle', 'statement', 'piece'), limit=None):
+    """[(item, MB)] of the plan's items (not in `skip`: published) whose measured import closure is over `limit`
+    (default import_limit()), heaviest first."""
+    limit = limit or import_limit()
     items = []
     if 'bundle' in kinds:
         items += [('bundle:' + b['name'], b['name']) for b in plan.get('bundles') or ()]
@@ -228,7 +237,7 @@ def heavy_imports(plan, times, skip=(), kinds=('bundle', 'statement', 'piece')):
     if 'piece' in kinds:
         items += [('piece:' + n, n) for n in plan.get('pieces') or {}]
     out = [(key, (times.get(key) or {}).get('closure_bytes') or 0) for key, name in items if name not in skip]
-    return sorted(((k, b / 1e6) for k, b in out if b > IMPORT_LIMIT), key=lambda x: -x[1])
+    return sorted(((k, b / 1e6) for k, b in out if b > limit), key=lambda x: -x[1])
 
 
 def measured_chains(plan, times, skip=()):
@@ -303,17 +312,19 @@ def closure_mb(times, item):
     return b / 1e6 if b else None
 
 
-def closure_stops(rows, times, limit, mode, unknown_heavy=False):
+def closure_stops(rows, times, limit, mode, unknown_heavy=False, imports=None):
     """The rows of closure_sums calibrate stops on: over `limit` and, in mode 'heavy', importing more than
-    IMPORT_LIMIT (`unknown_heavy`: an unmeasured import closure counts as heavy); none in mode 'off'."""
+    `imports` bytes (default import_limit(); `unknown_heavy`: an unmeasured import closure counts as heavy); none in
+    mode 'off'."""
     if not limit or mode in ('off', False, None):
         return []
+    imports = imports or import_limit()
     out = []
     for r in rows:
         if r[0] <= limit:
             continue
         mb = closure_mb(times, r[1])
-        if mode == 'all' or (mb is None and unknown_heavy) or (mb is not None and mb * 1e6 > IMPORT_LIMIT):
+        if mode == 'all' or (mb is None and unknown_heavy) or (mb is not None and mb * 1e6 > imports):
             out.append(r)
     return out
 
@@ -2118,10 +2129,10 @@ class Pipeline:
         if sha != hashlib.sha1(open(self.work_paths(cfg)[1], 'rb').read()).hexdigest():
             return 'not released: publish/plan.json is not the measured plan'
         res = calibration(dict(plan, pieces={}), times, cfg.get('time_scale', 1.5), cfg.get('budget', 55), fz,
-                          accepted=self.p.get('accept_over') or (), rss_limit=self.rss_limit())
+                          accepted=self.p.get('accept_over') or (), rss_limit=self.rss_limit(), piece_cap=self.piece_cap())
         bad = {k for k, _, _ in res['over']} | {k for k, _ in res['statements_over']}
         if not self.p.get('accept_heavy_imports'):
-            bad |= {k for k, _ in heavy_imports(plan, times, fz, kinds=('bundle', 'statement'))}
+            bad |= {k for k, _ in heavy_imports(plan, times, fz, kinds=('bundle', 'statement'), limit=self.import_limit())}
         over_b = [k for k, _, _ in res['over'] if k.startswith('bundle:') and k in done]
         measured_b = sum(1 for b in plan.get('bundles') or ()
                          if 'bundle:' + b['name'] in done and (times.get('bundle:' + b['name']) or {}).get('ok'))
@@ -2322,7 +2333,7 @@ class Pipeline:
         if not got:
             return ''
         cfg, plan, times, _, _ = got
-        limit = max(cfg.get('budget', 55) * LIMIT_FACTOR, PIECE_CAP)
+        limit = max(cfg.get('budget', 55) * LIMIT_FACTOR, self.piece_cap())
         accepted = set(self.p.get('accept_over') or ())
         trying = {'piece:' + n for n in self.trying_pieces(times, plan)}
         fast = sorted(x for x in items if (times.get(x) or {}).get('ok') and (fits_memory(times[x], self.rss_limit()) or x in trying) and
@@ -2513,9 +2524,10 @@ class Pipeline:
         return lines
 
     def closure_settings(self):
-        """(limit s, mode) from pipeline.json `closure_limit` (default CLOSURE_LIMIT; 0 turns the stop off) and
-        `closure_stop` ('heavy' default, 'all', 'off')."""
-        limit = self.p.get('closure_limit', CLOSURE_LIMIT)
+        """(limit s, mode) from pipeline.json `closure_limit` (default: CLOSURE_LIMIT as learned from the verifier
+        outcome log, verifierlimits 'closure_secs'; 0 turns the stop off) and `closure_stop` ('heavy' default, 'all',
+        'off')."""
+        limit = self.p['closure_limit'] if 'closure_limit' in self.p else VL.value('closure_secs', CLOSURE_LIMIT)
         mode = self.p.get('closure_stop', CLOSURE_STOP)
         return float(limit or 0), (mode if limit else 'off')
 
@@ -2545,7 +2557,7 @@ class Pipeline:
             mb = closure_mb(times, k)
             lines.append('    %7.1f s  %s (%d modules%s%s)' % (secs, k, n, ', %d unmeasured' % missing if missing else '',
                                                              ', %.0f MB' % mb if mb else ''))
-        stops = closure_stops(rows, times, limit, mode)
+        stops = closure_stops(rows, times, limit, mode, imports=self.import_limit())
         if not over:
             return
         if not stops or self.anything_published(cfg):
@@ -2557,7 +2569,7 @@ class Pipeline:
             return
         log = self.calibrate_log(lines)
         raise StepFailed(self.CLOSURE_MSG % (
-            len(stops), limit, ' and import more than %.0f MB' % (IMPORT_LIMIT / 1e6) if mode == 'heavy' else '',
+            len(stops), limit, ' and import more than %.0f MB' % (self.import_limit() / 1e6) if mode == 'heavy' else '',
             ', '.join('%s (%.0f s%s)' % (k, s, ', %.0f MB' % closure_mb(times, k) if closure_mb(times, k) else '')
                       for s, k, _, _ in stops[:10]), log))
 
@@ -2570,7 +2582,8 @@ class Pipeline:
         limit, mode = self.closure_settings()
         if mode == 'heavy' and not self.p.get('accept_heavy_imports'):
             return None
-        stops = closure_stops(closure_sums(plan, times, fz, planned=True), times, limit, mode, unknown_heavy=True)
+        stops = closure_stops(closure_sums(plan, times, fz, planned=True), times, limit, mode, unknown_heavy=True,
+                              imports=self.import_limit())
         if not stops:
             return None
         return ('none released: %d item(s) estimated over the %.0f s closure ceiling (heaviest %s, %.0f s), which '
@@ -2584,7 +2597,7 @@ class Pipeline:
         if self.overlap():
             return self.calibrate_frozen_part(cfg, plan, times, fz, times_path)
         res = calibration(plan, times, cfg.get('time_scale', 1.5), cfg.get('budget', 55), fz,
-                          accepted=self.p.get('accept_over') or (), rss_limit=self.rss_limit())
+                          accepted=self.p.get('accept_over') or (), rss_limit=self.rss_limit(), piece_cap=self.piece_cap())
         lines = self.calibrate_head(cfg, res) + self.chain_warnings(plan, times, res, fz)
         self.closure_check(cfg, plan, times, fz, lines)
         log = os.path.join(self.d, 'logs', 'calibrate.log')
@@ -2657,18 +2670,18 @@ class Pipeline:
         whole carve)."""
         part = dict(plan, pieces={})
         res = calibration(part, times, cfg.get('time_scale', 1.5), cfg.get('budget', 55), fz,
-                          accepted=self.p.get('accept_over') or (), rss_limit=self.rss_limit())
+                          accepted=self.p.get('accept_over') or (), rss_limit=self.rss_limit(), piece_cap=self.piece_cap())
         lines = self.calibrate_head(cfg, res, 'bundles and statements: ') + self.chain_warnings(plan, times, res, fz)
         log = os.path.join(self.d, 'logs', 'calibrate.log')
-        heavy = heavy_imports(plan, times, fz, kinds=('bundle', 'statement'))
+        heavy = heavy_imports(plan, times, fz, kinds=('bundle', 'statement'), limit=self.import_limit())
         if heavy and not self.p.get('accept_heavy_imports'):
-            self.calibrate_log(lines + ['  imports over %.0f MB: %s %.0f MB' % (IMPORT_LIMIT / 1e6, x, mb) for x, mb in heavy])
+            self.calibrate_log(lines + ['  imports over %.0f MB: %s %.0f MB' % (self.import_limit() / 1e6, x, mb) for x, mb in heavy])
             raise StepFailed(
                 "step 'calibrate': %d bundle(s)/statement(s) import more than %.0f MB of .olean, where the verifier's "
                 "workers run out of memory (q153): %s. Every proof importing them pays the same. Usually a bundle mixes "
                 "unrelated declarations: re-plan with config_set `chunker`: \"closure\" (and a smaller `closure_slack`), "
                 "or split the heavy bundle; pipeline.json `accept_heavy_imports`: true publishes as is. Log %s"
-                % (len(heavy), IMPORT_LIMIT / 1e6, ', '.join('%s (%.0f MB)' % x for x in heavy[:10]), log))
+                % (len(heavy), self.import_limit() / 1e6, ', '.join('%s (%.0f MB)' % x for x in heavy[:10]), log))
         self.closure_check(cfg, plan, times, fz, lines)
         if res['statements_over']:
             self.calibrate_log(lines + ['  statement over: %s measured %.0f s' % x for x in res['statements_over']])
@@ -2880,9 +2893,24 @@ class Pipeline:
         return {x for x, v in st.items() if v.get('state') == 'live'}
 
     def rss_limit(self):
-        """The piece memory limit for this carve: pipeline.json `piece_rss_limit`, else PIECE_RSS_LIMIT (q153
-        2026-11-09: 39 pieces at 7,151-8,579 MiB all accepted, so the carve set 8,600)."""
-        return int(self.p.get('piece_rss_limit') or PIECE_RSS_LIMIT)
+        """The piece memory limit for this carve: pipeline.json `piece_rss_limit`, else PIECE_RSS_LIMIT as learned from
+        the verifier outcome log (verifierlimits 'piece_rss'; q153 2026-11-09: 39 pieces at 7,151-8,579 MiB all
+        accepted, so the carve set 8,600 by hand)."""
+        return int(VL.value('piece_rss', PIECE_RSS_LIMIT, (getattr(self, 'p', None) or {}).get('piece_rss_limit')))
+
+    def rss_target(self):
+        """What a memory split sizes its parts to stay under: PIECE_RSS_TARGET's margin below rss_limit."""
+        return self.rss_limit() - (PIECE_RSS_LIMIT - PIECE_RSS_TARGET)
+
+    def piece_cap(self):
+        """The time under which a piece is sent as is: pipeline.json `piece_cap`, else PIECE_CAP as learned
+        (verifierlimits 'piece_secs')."""
+        return float(VL.value('piece_secs', PIECE_CAP, (getattr(self, 'p', None) or {}).get('piece_cap')))
+
+    def import_limit(self):
+        """The import closure bytes an item may carry: pipeline.json `import_limit`, else IMPORT_LIMIT as learned
+        (verifierlimits 'closure_bytes')."""
+        return float(VL.value('closure_bytes', IMPORT_LIMIT, (getattr(self, 'p', None) or {}).get('import_limit')))
 
     def trying_pieces(self, times=None, plan=None):
         """Pieces sent whatever their measured peak: pipeline.json `try_over_memory` (a person's trial), those
@@ -2890,8 +2918,30 @@ class Pipeline:
         `times` and `plan`, every fast piece a little over the limit with few imports (fast_over_memory; a memory
         kill splits it)."""
         out = set(self.p.get('try_over_memory') or ()) | set(self.state.get('unsplittable') or {}) | \
-            set(self.state.get('near_memory') or {})
-        return out | self.fast_over_memory(times, plan) if times and plan else out
+            set(self.state.get('near_memory') or {}) | set(self.state.get('memory_probes') or {})
+        return out | self.fast_over_memory(times, plan) | self.memory_probes(times, plan) if times and plan else out
+
+    def memory_probes(self, times, plan):
+        """Pieces measured over the learned memory limit but within its probe reach (verifierlimits.probe_pick: two
+        100 MiB bands), sent once as they are so the verifier's answer moves the limit; at most
+        verifierlimits.PROBES_PER_HOUR an hour across all carves, the lightest first. A memory kill splits a probe
+        like any piece tried over the limit (server_split_wanted). Once picked a piece stays picked (pipeline_state
+        `memory_probes`). Off with pipeline.json `memory_probes` false or a person's `piece_rss_limit`."""
+        rec = self.state.setdefault('memory_probes', {})
+        if self.p.get('memory_probes', True) is False or self.p.get('piece_rss_limit'):
+            return set(rec)
+        d = getattr(self, 'd', None)
+        limit, live = self.rss_limit(), live_pieces(d) if d else set()
+        cands = [(n, v['rss_mib']) for n in plan.get('pieces') or {} for v in [times.get('piece:' + n)]
+                 if v and v.get('ok', True) and v.get('rss_mib') and v['rss_mib'] > limit and n not in live
+                 and n not in rec]
+        got = VL.probe_pick('piece_rss', limit, cands, os.path.basename(os.path.abspath(d or '.')), already=rec)
+        for n in got:
+            rec[n] = {'rss_mib': dict(cands)[n], 'limit': limit, 'at': _now()}
+        if got:
+            print('memory probes (over the learned %d MiB limit, sent as they are): %s' % (
+                limit, ', '.join('%s %d MiB' % (n, rec[n]['rss_mib']) for n in got)), file=sys.stderr, flush=True)
+        return set(rec)
 
     def near_memory_tries(self, plan, times, memory_over, tried):
         """The pieces of calibration's `memory_over` a split no longer helps, little over the limit: at most
@@ -2909,7 +2959,7 @@ class Pipeline:
             base = (times.get('statement:' + n) or {}).get('rss_mib')
             t = tried.get(n) or {}
             rounds = t.get('memory_rounds', 1 if n in tried else 0)
-            if memory_parts(rss, base) is None or (t.get('rss_mib') and (
+            if memory_parts(rss, base, self.rss_target()) is None or (t.get('rss_mib') and (
                     rounds >= MAX_MEMORY_ROUNDS or t['rss_mib'] - rss < NEAR_SHRINK_MIB)):
                 out.add(n)
         return out
@@ -2953,12 +3003,12 @@ class Pipeline:
         for key, rss, secs in memory_over:
             n = key.split(':', 1)[1]
             base = (times.get('statement:' + n) or {}).get('rss_mib')
-            parts = memory_parts(rss, base)
+            parts = memory_parts(rss, base, self.rss_target())
             rounds = (tried.get(n) or {}).get('memory_rounds', 1 if n in tried else 0)
             if n in tried and (rounds >= MAX_MEMORY_ROUNDS or not tried[n].get('rss_mib')):
                 imports = len(((plan.get('pieces') or {}).get(n) or {}).get('imports') or ())
                 manual.append('%s: %d MiB, still over the %d MiB memory limit after %d automatic split(s) (it was %s)%s' % (
-                    key, rss, PIECE_RSS_LIMIT, max(rounds, 1), ('%d MiB' % tried[n]['rss_mib']) if tried[n].get('rss_mib')
+                    key, rss, self.rss_limit(), max(rounds, 1), ('%d MiB' % tried[n]['rss_mib']) if tried[n].get('rss_mib')
                     else '%.0f s' % tried[n]['secs'],
                     ('; it imports %d statements, which the verifier replays one by one: group them under a layer '
                      'of intermediate statements (a split only adds imports)' % imports)
@@ -2966,7 +3016,7 @@ class Pipeline:
             elif parts is None:
                 manual.append('%s: %d MiB, and its statement alone peaks at %d MiB: the imports are over the %d MiB '
                               'memory limit, and no split helps (regroup the bundles it imports)' % (
-                                  key, rss, base, PIECE_RSS_LIMIT))
+                                  key, rss, base, self.rss_limit()))
             elif not (plan.get('pieces') or {}).get(n, {}).get('keep'):
                 manual.append('%s: %d MiB, no declarations recorded for it in the plan' % (key, rss))
             else:
@@ -2992,7 +3042,7 @@ class Pipeline:
         # split here had been accepted, and their new statements were orphans
         live = live_pieces(self.d)
         res = calibration(dict(plan, bundles=[], stubs={}), times, cfg.get('time_scale', 1.5), cfg.get('budget', 55),
-                          live, rss_limit=self.rss_limit())
+                          live, rss_limit=self.rss_limit(), piece_cap=self.piece_cap())
         tried = self.state.setdefault('auto_split', {})
         # pipeline.json `try_over_memory`: sent whatever their peak; a memory kill splits them (server_split_wanted)
         trying = self.trying_pieces(times, plan)
@@ -3005,7 +3055,7 @@ class Pipeline:
             if n in (plan.get('pieces') or {}) and n not in {a[0] for a in auto_mem}:
                 rec = times.get('piece:' + n) or {}
                 base = (times.get('statement:' + n) or {}).get('rss_mib')
-                server[n] = memory_parts(rec['rss_mib'], base) or 2 if rec.get('rss_mib') else 2
+                server[n] = memory_parts(rec['rss_mib'], base, self.rss_target()) or 2 if rec.get('rss_mib') else 2
         if not auto_mem and not server:
             return False
         want = dict(server, **{n: parts for n, _, _, parts in auto_mem})
@@ -3036,7 +3086,7 @@ class Pipeline:
         live = live_pieces(self.d)              # in flight too: a verdict may still make it live
         part = dict(plan, bundles=[], stubs={})
         res = calibration(part, times, cfg.get('time_scale', 1.5), cfg.get('budget', 55), live,
-                          accepted=self.p.get('accept_over') or (), rss_limit=self.rss_limit())
+                          accepted=self.p.get('accept_over') or (), rss_limit=self.rss_limit(), piece_cap=self.piece_cap())
         # pipeline.json `try_over_memory`: sent whatever their peak; a memory kill splits them (server_split_wanted)
         trying = self.trying_pieces(times, plan)
         res['memory_over'] = [m for m in res['memory_over'] if m[0].split(':', 1)[1] not in trying]
@@ -3044,11 +3094,11 @@ class Pipeline:
         # a little over, and splitting stopped helping: sent once as it is rather than ending the run (q334)
         res['memory_over'] = self.take_near_memory(plan, times, res['memory_over'],
                                                    self.state.setdefault('auto_split', {}), lines)
-        heavy = heavy_imports(plan, times, live, kinds=('piece',))
+        heavy = heavy_imports(plan, times, live, kinds=('piece',), limit=self.import_limit())
         if heavy:
             lines.append('WARNING %d piece(s) import more than %.0f MB (the verifier may run out of memory; a split does '
                          'not shrink imports, regrouping the bundles does): %s' % (
-                             len(heavy), IMPORT_LIMIT / 1e6, ', '.join('%s %.0f MB' % x for x in heavy[:5])))
+                             len(heavy), self.import_limit() / 1e6, ', '.join('%s %.0f MB' % x for x in heavy[:5])))
             print('calibrate_pieces: ' + lines[-1], file=sys.stderr, flush=True)
         log = os.path.join(self.d, 'logs', 'calibrate.log')
         server = {n: k for n, k in self.server_split_wanted().items() if n in (plan.get('pieces') or {})}
@@ -3110,7 +3160,7 @@ class Pipeline:
             mem = {n for n, _, _, _ in auto_mem}
             lines.append('splitting %d piece(s) alone (carve.py split-piece; every other item kept): %s' % (
                 len(want), ', '.join('%s into %d%s' % (n, k, ' (verifier timeouts or memory kills)' if n in server else
-                                                       ' (over the %d MiB memory limit)' % PIECE_RSS_LIMIT if n in mem else '')
+                                                       ' (over the %d MiB memory limit)' % self.rss_limit() if n in mem else '')
                                      for n, k in sorted(want.items()))))
             for m in manual:
                 lines.append('  needs a person (after this round): ' + m)
