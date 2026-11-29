@@ -203,6 +203,9 @@ accordingly:
 - **Code quotes are commentary.** A milestone quotes the code's comments or lines to orient the
   reader; they are not a sentence the statement must match, and a bundle note need not quote every
   function it names. UNQUOTED findings on code are dismissed by this rule.
+- **A quoted code line goes in a code span inside the quotation marks**, “`cmp $input_ptr, ...`”.
+  Perlasm registers, shell variables and Perl sigils start with `$`, and the platform's KaTeX pairs
+  two of them into inline math (AES-GCM B's InputNoWrap note rendered as garbled math, 2026-11-29).
 - Recurring dispositions, already decided: DIRECTNESS "about the compiled code, not the C
   function" is inherent (dismiss); constant-time claims are out of scope (the model has values, not
   time; say so in Formalization scope); exact limbs vs value mod p, keep the value.
