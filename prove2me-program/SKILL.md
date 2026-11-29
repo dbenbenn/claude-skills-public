@@ -158,6 +158,14 @@ automated; do it by hand and say so in the hand-over).
   Run the boundary, non-multiples (17, 31, 33), and the smallest and largest admitted values. A
   loop whose exit test is `!=` on a pointer or counter signals an unstated divisibility condition;
   a `do … while` signals an unstated nonzero condition.
+- **Every pointer at its edges too**: address 0, a buffer ending exactly at 2^63, one crossing
+  2^63, one wrapping past 2^64. The model's memory is a flat 64-bit space, so a contract that bounds
+  no address admits all of these, which no real process has. AES-GCM Debian was withdrawn twice
+  for it (2026-11-28): initkey ignored a null key's refusal, and the unroll8 kernels compare input
+  pointers with signed branches (`b.ge`/`b.lt`), so an input crossing 2^63 gets 8 blocks right. Each
+  needed only a precondition (`x1 ≠ 0`; `NoSignedWrap a n := a.toInt + n ≤ 2^63`), and each was
+  found after Submit by a prover. Grep the disassembly for signed condition codes (`ge`, `lt`,
+  `gt`, `le`) after a compare of two pointers.
 - **Bounds against the code's truncations.** Craft extreme but legal states and check every stated
   bound: a limb bound of `2^44` was false (a crafted state gives `2^44 + 16`; `checks/craft_h1.py`),
   and an earlier `h0` bound was false because only some carries are truncated to 32 bits.
