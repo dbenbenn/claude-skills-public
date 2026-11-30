@@ -49,9 +49,12 @@ def probe_text(preamble, formal_statement, min_imports):
     if min_imports:
         text = text[:m.start()] + '#min_imports in\n' + text[m.start():]
     check = 'set_option pp.all true in\n#check @%s\n' % name
-    ends = list(re.finditer(r'^end\b.*$', text, re.M)) if re.search(r'^namespace\s', text, re.M) else []
+    # the first `end` after the declaration closes its innermost scope, so the short name resolves there;
+    # the last `end` of the file left `OAI.CriticalHoneycomb.x` unresolvable as `x` (2026-11-30)
+    ends = [e for e in re.finditer(r'^end\b.*$', text, re.M) if e.start() > m.end()] \
+        if re.search(r'^namespace\s', text, re.M) else []
     if ends:
-        i = ends[-1].start()
+        i = ends[0].start()
         return text[:i] + check + '\n' + text[i:]
     return text.rstrip('\n') + '\n\n' + check
 

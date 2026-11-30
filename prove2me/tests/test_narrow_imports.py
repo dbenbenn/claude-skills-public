@@ -25,6 +25,12 @@ def test_probe_marks_the_declaration_before_its_docstring_and_checks_it_inside_t
     assert '#min_imports' not in plain and plain.startswith('import Mathlib.Logic.Basic\n')
 
 
+def test_probe_checks_inside_the_innermost_namespace():
+    fs = 'namespace OAI\n\nnamespace Inner\n\ntheorem t : True := by\n  sorry\n\nend Inner\n\nend OAI\n'
+    text = N.probe_text('import Mathlib', fs, min_imports=False)
+    assert text.index('#check @t') < text.index('end Inner')
+
+
 def test_probe_without_namespace_appends_the_check():
     text = N.probe_text('import Mathlib', 'theorem Q.t : True := by\n  sorry\n', min_imports=True)
     assert text.rstrip().endswith('set_option pp.all true in\n#check @Q.t')
