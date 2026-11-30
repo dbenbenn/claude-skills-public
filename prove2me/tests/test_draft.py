@@ -262,3 +262,12 @@ def test_dollar_in_math_flagged():
              'c': {'natural_language_statement': r'$\mathcal{A}^{\text{\textdollar}}$ is fine'}}
     where = [w for w, _ in D.double_backslash(items, {}, '')]
     assert 'a' in where and 'b' in where and 'c' not in where
+
+
+def test_readback_model_set_by_mission(mdir):
+    # q518 (2026-11-30): a headless Sonnet run cannot start Opus auditors, so the mission names the model
+    M = D.load(str(mdir))
+    assert D.desired(M, str(mdir))[0]['goal']['readback_model'] == D.READBACK_MODEL
+    M.READBACK_MODEL = 'claude-sonnet-5-5'
+    items = D.desired(M, str(mdir))[0]
+    assert items['goal']['readback_model'] == items['Mini']['readback_model'] == 'claude-sonnet-5-5'
