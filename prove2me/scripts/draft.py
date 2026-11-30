@@ -54,7 +54,7 @@ reports as a stray and leaves alone, until prune deletes it (DELETE .../items/:i
 it from item_order and its milestone) and removes it from proposal.json. Deleting is a decision:
 run it only for items the human agreed should go.
 """
-import glob, importlib.util, json, os, re, subprocess, sys, urllib.parse
+import glob, importlib.util, json, os, re, subprocess, sys, tempfile, urllib.parse
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 READBACK_MODEL = 'claude-opus-5-5'
@@ -464,10 +464,14 @@ def dead_lean_refs(M, mdir, its, mls, desc, call):
         body = '\n'.join(imps) + '\n' + ''.join('open %s\n' % sp for sp in sorted(spaces)) + '\n'
         start = body.count('\n') + 1
         body += ''.join('#check @%s\n' % h for h in left)
-        probe = os.path.join(ws, '.draft_refs_probe.lean')
-        open(probe, 'w', encoding='utf-8').write(body)
-        out = subprocess.run(['lake', 'env', 'lean', probe], cwd=ws, capture_output=True, text=True)
-        os.remove(probe)
+        # a name of its own: headless workers verify other missions in the same workspace at once (q518)
+        fd, probe = tempfile.mkstemp(prefix='.draft_refs_probe_', suffix='.lean', dir=ws)
+        try:
+            with os.fdopen(fd, 'w', encoding='utf-8') as f:
+                f.write(body)
+            out = subprocess.run(['lake', 'env', 'lean', probe], cwd=ws, capture_output=True, text=True)
+        finally:
+            os.remove(probe)
         badlines = {int(n) for n in re.findall(r'\.lean:(\d+):\d+: error', out.stdout + out.stderr)}
         left = [h for i, h in enumerate(left) if start + i in badlines]
     out = []

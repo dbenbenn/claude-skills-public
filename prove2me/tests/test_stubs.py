@@ -276,3 +276,26 @@ def test_verify_probe_keeps_narrowed_mathlib_imports(env, monkeypatch):
     draft.dead_lean_refs(M, mdir, its, mls, 'Uses `AddCircle`.', lambda *a, **k: {})
     assert 'import Mathlib.Analysis.Fourier.AddCircle' in seen[0]
     assert 'Def_Unbuilt' not in seen[0]
+
+
+def test_verify_probe_is_private_to_each_run(env, monkeypatch):
+    # q518 (2026-11-30): two queue workers verifying at once shared .draft_refs_probe.lean in the
+    # workspace; one removed the other's file (FileNotFoundError), or checked the other's names
+    import draft, types
+    mdir, ws = env
+    monkeypatch.setenv('P2M_WORKSPACE', ws)
+    statements_layout(mdir)
+    other = os.path.join(ws, '.draft_refs_probe.lean')
+    open(other, 'w').write('another run')
+    seen = []
+
+    def run(cmd, cwd=None, **k):
+        seen.append(cmd[-1])
+        return types.SimpleNamespace(stdout='', stderr='', returncode=0)
+    M = draft.load(mdir)
+    its, mls, _, _ = draft.desired(M, mdir)
+    monkeypatch.setattr(draft.subprocess, 'run', run)
+    draft.dead_lean_refs(M, mdir, its, mls, 'Uses `AddCircle`.', lambda *a, **k: {})
+    draft.dead_lean_refs(M, mdir, its, mls, 'Uses `AddCircle`.', lambda *a, **k: {})
+    assert open(other).read() == 'another run'
+    assert len(set(seen)) == 2 and not any(os.path.exists(p) for p in seen)
