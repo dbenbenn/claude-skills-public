@@ -3847,3 +3847,14 @@ def test_apply_natcast_le_one_drops_old_explicit_arguments():
     assert "example := h.apply_natCast_le_one\n" in out
     assert "example := (h.apply_natCast_le_one : vF 3 ≤ 1)\n" in out
     assert O.core_rewrites(out) == out
+
+
+def test_narrow_compat_imports_cover_the_kernel_haslaw_and_gaussian_shims():
+    # q527 (L = RL = BPL): with these missing, the narrow Compat failed on `Kernel.rnDeriv`, `charFun`, `HasLaw`,
+    # `TendstoInDistribution` and `multivariateGaussian`
+    for m in ('Probability.Kernel.RadonNikodym', 'MeasureTheory.Measure.CharacteristicFunction.Basic',
+              'Probability.HasLaw', 'Probability.Kernel.CompProdEqIff',
+              'Probability.Kernel.Composition.AbsolutelyContinuous', 'MeasureTheory.Function.ConvergenceInDistribution',
+              'Probability.Distributions.Gaussian.Multivariate', 'MeasureTheory.Measure.LevyConvergence',
+              'MeasureTheory.Measure.ProbabilityMeasure'):
+        assert 'Mathlib.' + m in O.COMPAT_NARROW_IMPORTS, m

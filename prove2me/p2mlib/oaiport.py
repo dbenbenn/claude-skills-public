@@ -2573,6 +2573,15 @@ COMPAT_NARROW_IMPORTS = (
     'Mathlib.MeasureTheory.Constructions.BorelSpace.Complex',
     'Mathlib.Topology.Algebra.LinearMapCompletion',
     'Mathlib.MeasureTheory.Function.JacobianOneDim',
+    'Mathlib.Probability.Kernel.RadonNikodym',
+    'Mathlib.MeasureTheory.Measure.CharacteristicFunction.Basic',
+    'Mathlib.Probability.HasLaw',
+    'Mathlib.Probability.Kernel.CompProdEqIff',
+    'Mathlib.Probability.Kernel.Composition.AbsolutelyContinuous',
+    'Mathlib.MeasureTheory.Function.ConvergenceInDistribution',
+    'Mathlib.Probability.Distributions.Gaussian.Multivariate',
+    'Mathlib.MeasureTheory.Measure.LevyConvergence',
+    'Mathlib.MeasureTheory.Measure.ProbabilityMeasure',
 )
 
 
