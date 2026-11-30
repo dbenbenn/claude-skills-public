@@ -253,3 +253,26 @@ def test_a_new_bundle_is_installed_as_a_draft_and_retired_on_publish(tmp_path, m
     problems, written = stubs.sync(mdir, ws)
     assert problems == ['PUBLISHED-DIFFERS Definitions.Def_Bun: the platform has another bundle under this name']
     assert 'Nat := 1' in open(os.path.join(ws, 'Definitions', 'Def_Bun.lean')).read()
+
+
+def test_verify_probe_keeps_narrowed_mathlib_imports(env, monkeypatch):
+    # q517 (2026-11-30): a mission with narrowed preambles lost every `import Mathlib.X` from the
+    # probe (no such file in the workspace root), so `AddCircle` and `fourierCoeff` looked dead
+    import draft, types
+    mdir, ws = env
+    monkeypatch.setenv('P2M_WORKSPACE', ws)
+    statements_layout(mdir)
+    f = next(iter(sorted(__import__('glob').glob(os.path.join(mdir, 'statements', '*.lean')))))
+    body = open(f).read()
+    open(f, 'w').write('import Mathlib.Analysis.Fourier.AddCircle\nimport Definitions.Def_Unbuilt\n' + body)
+    seen = []
+
+    def run(cmd, cwd=None, **k):
+        seen.append(open(cmd[-1], encoding='utf-8').read())
+        return types.SimpleNamespace(stdout='', stderr='', returncode=0)
+    M = draft.load(mdir)
+    its, mls, _, _ = draft.desired(M, mdir)
+    monkeypatch.setattr(draft.subprocess, 'run', run)
+    draft.dead_lean_refs(M, mdir, its, mls, 'Uses `AddCircle`.', lambda *a, **k: {})
+    assert 'import Mathlib.Analysis.Fourier.AddCircle' in seen[0]
+    assert 'Def_Unbuilt' not in seen[0]

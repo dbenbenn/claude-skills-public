@@ -457,8 +457,10 @@ def dead_lean_refs(M, mdir, its, mls, desc, call):
     if left:
         imps = sorted({l for f in glob.glob(os.path.join(mdir, 'lib', '*.lean')) + glob.glob(os.path.join(mdir, 'statements', '*.lean'))
                        for l in open(f, encoding='utf-8').read().split('\n') if l.startswith('import ')})
+        # a workspace module that is not there (an unpublished bundle) is dropped; a library import
+        # (`Mathlib.X`, a narrowed preamble) has no file in the workspace root and stays (q517)
         imps = [l for l in imps if os.path.exists(os.path.join(ws, *l.split()[1].split('.')) + '.lean')
-                or l == 'import Mathlib']
+                or l.split()[1].split('.')[0] not in ('Definitions', 'Theorems', 'Solutions')]
         body = '\n'.join(imps) + '\n' + ''.join('open %s\n' % sp for sp in sorted(spaces)) + '\n'
         start = body.count('\n') + 1
         body += ''.join('#check @%s\n' % h for h in left)
