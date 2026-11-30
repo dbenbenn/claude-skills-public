@@ -271,3 +271,31 @@ def test_readback_model_set_by_mission(mdir):
     M.READBACK_MODEL = 'claude-sonnet-5-5'
     items = D.desired(M, str(mdir))[0]
     assert items['goal']['readback_model'] == items['Mini']['readback_model'] == 'claude-sonnet-5-5'
+
+
+def test_reference_theorem_with_dotted_namespace_imported_by_a_bundle_is_needed(tmp_path, monkeypatch):
+    """q521 (2026-11-30): `Thm_OAI_VelocityDetection_TapeCodes_half_wellDefined` was split at its first
+    underscore, so a proof obligation a draft bundle imports was flagged as unneeded."""
+    import types
+    import prune_solution
+    monkeypatch.setattr(prune_solution, '_workspace', lambda: str(tmp_path))
+    thm = 'A.B.C.well_defined'
+    M = types.SimpleNamespace(GOAL='g', DEFINITIONS=[{'name': 'Bun'}], THEOREMS=[{'name': 'g'}],
+                              REFERENCES=[{'theorem_name': thm}, {'theorem_name': 'A.B.C.other'}])
+    items = {'g': {'kind': 'theorem', 'preamble': 'import Definitions.Def_Bun'},
+             'Bun': {'kind': 'definition', 'definition': 'import Theorems.Thm_A_B_C_well_defined\n'}}
+    out = D.unneeded_refs(M, str(tmp_path), items, {}, None)
+    assert [k for k, _ in out] == ['ref:A.B.C.other']
+
+
+def test_reference_theorem_imported_by_a_transitive_bundle_is_needed(tmp_path, monkeypatch):
+    import types
+    import prune_solution
+    monkeypatch.setattr(prune_solution, '_workspace', lambda: str(tmp_path))
+    (tmp_path / 'Definitions').mkdir()
+    (tmp_path / 'Definitions' / 'Def_Inner.lean').write_text('import Theorems.Thm_A_B_t\n')
+    M = types.SimpleNamespace(GOAL='g', DEFINITIONS=[{'name': 'Bun'}], THEOREMS=[{'name': 'g'}],
+                              REFERENCES=[{'theorem_name': 'A.B.t'}, {'theorem_name': 'Inner'}])
+    items = {'g': {'kind': 'theorem', 'preamble': 'import Definitions.Def_Bun'},
+             'Bun': {'kind': 'definition', 'definition': 'import Definitions.Def_Inner\n'}}
+    assert D.unneeded_refs(M, str(tmp_path), items, {}, None) == []

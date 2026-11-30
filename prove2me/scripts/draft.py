@@ -271,7 +271,7 @@ def unneeded_refs(M, mdir, items, miles, call):
     ws = _workspace()
     keep = getattr(M, 'KEEP_REFS', {}) or {}
     imp = lambda t: (set(re.findall(r'^(?:public\s+)?(?:meta\s+)?import\s+Definitions\.Def_(\w+)', t or '', re.M)),
-                     set(re.findall(r'^import Theorems\.Thm_(\w+?)_(\w+)', t or '', re.M)))
+                     set(re.findall(r"^(?:public\s+)?(?:meta\s+)?import\s+Theorems\.(Thm_[\w']+)", t or '', re.M)))
     roots = {M.GOAL} | set(miles)
     defs, thms, seen_pre = set(), set(), []
     for k in roots:
@@ -287,19 +287,21 @@ def unneeded_refs(M, mdir, items, miles, call):
         seen_pre.append(items[D['name']]['definition'])
     for t in seen_pre:
         d, th = imp(t)
-        defs |= d; thms |= {'%s.%s' % x for x in th}
+        defs |= d; thms |= th
     todo = list(defs)
     while todo:                                 # bundles import bundles
         n = todo.pop()
         for f in (os.path.join(ws, 'Definitions', 'Def_%s.lean' % n), os.path.join(mdir, 'lib', 'Def_%s.lean' % n)):
             if os.path.exists(f):
-                for m in imp(open(f, encoding='utf-8').read())[0] - defs:
+                d, th = imp(open(f, encoding='utf-8').read())
+                thms |= th
+                for m in d - defs:
                     defs.add(m); todo.append(m)
                 break
     out = []
     for R in M.REFERENCES:
         n, k = R['theorem_name'], 'ref:' + R['theorem_name']
-        if k in roots or n in defs or n in thms or n in keep:
+        if k in roots or n in defs or 'Thm_' + n.replace('.', '_') in thms or n in keep:
             continue
         kind = 'definition bundle' if os.path.exists(os.path.join(ws, 'Definitions', 'Def_%s.lean' % n)) else 'theorem'
         out.append((k, 'unneeded reference (%s: not the goal, not a milestone, not imported by one); '
