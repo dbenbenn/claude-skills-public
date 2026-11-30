@@ -920,6 +920,11 @@ theorem _root_.ProbabilityTheory.HasLaw.integrable_comp {Ω 𝓧 E : Type*} {mΩ
     (hf : MeasureTheory.Integrable f μ) : MeasureTheory.Integrable (f ∘ X) P := by
   have h : MeasureTheory.Integrable f (P.map X) := hX.map_eq ▸ hf
   exact (MeasureTheory.integrable_map_measure h.aestronglyMeasurable hX.aemeasurable).1 h
+/-- Mathlib d13f23b's `Unitization.inr_le_inr_iff`: the order of a C⋆-algebra is the one of its unitization
+(TraceCone FiniteIdeal, q526). -/
+theorem _root_.Unitization.inr_le_inr_iff {A : Type*} [NonUnitalCStarAlgebra A] [PartialOrder A]
+    [StarOrderedRing A] {a b : A} : (a : Unitization ℂ A) ≤ b ↔ a ≤ b := by
+  rw [← sub_nonneg, ← Unitization.inr_sub, Unitization.inr_nonneg_iff, sub_nonneg]
 end OAICompat434
 open scoped MatrixOrder in
 /-- The Loewner order on real matrices is closed (d13f23b has `OrderClosedTopology` for it; InvariantIsing, q258): the set

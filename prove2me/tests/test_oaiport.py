@@ -243,6 +243,23 @@ def test_simp_closes_a_numeral_le_infty_with_the_compat_block(tmp_path):
     assert 'error' not in out, out
 
 
+def test_the_compat_block_declares_unitization_inr_le_inr_iff():
+    block, _ = O.compat_block(open(O_COMPAT, encoding='utf-8').read())
+    assert re.search(r'^theorem _root_\.Unitization\.inr_le_inr_iff\b', block, re.M)
+
+
+@pytest.mark.lean
+def test_unitization_inr_le_inr_iff_compiles_and_is_found_under_open_unitization(tmp_path):
+    from p2mlib import carve as C
+    block, _ = O.compat_block(open(O_COMPAT, encoding='utf-8').read())
+    f = tmp_path / 'InrLe.lean'
+    f.write_text('import Mathlib\n\n' + block + '\nopen Unitization\n'
+                 'example {A : Type*} [NonUnitalCStarAlgebra A] [PartialOrder A] [StarOrderedRing A] {a b : A}\n'
+                 '    (h : a ≤ b) : (a : Unitization ℂ A) ≤ b := inr_le_inr_iff.mpr h\n', encoding='utf-8')
+    out = C.compile_file(str(f), None, str(tmp_path / 'olean'))
+    assert 'error' not in out, out
+
+
 # ---------------------------------------------------------------- the submit queue's logs
 
 def test_the_queue_rebuilds_each_goal_from_its_log():
