@@ -657,7 +657,13 @@ conjunction and you publish two of three clauses, the third goes under a new nam
 quietly superseded: the platform takes disproofs. `POST /verify` with `proof_type=disprove` and a
 `solution` proving the negation of the *whole quantified* statement — wrap the binders into one
 `∀` and negate that, not the conclusion. A disproof may import `Definitions.Def_*` and Mathlib
-but **not** `Theorems.Thm_*`, so lemmas it needs must be concatenated into the file. Accepted, it
+but **not** `Theorems.Thm_*`, so lemmas it needs must be concatenated into the file. **Exception, approved by
+dbenbenn (2026-11-30): a witness bundle.** A Definitions bundle may import Proved theorems. When the
+counterexample is an object whose existence a Proved statement asserts, publish a bundle that names it
+by `Classical.choose` (and its structure/instances likewise), and let the disproof import only that
+bundle and use `Classical.choose_spec` (Kaplansky zero-divisor e85efc1b: Def_KaplanskyZeroDivisorWitness,
+3 s instead of a 300 s timeout; p2m-standalone/openai-ports/Kaplansky/witness). Only for a definition
+genuinely chosen from an existence statement; never wrap a non-existence lemma in a bundle. Accepted, it
 flips the theorem to `Disproved`, which is what a reader who lands on it deserves to see;
 deprecation says only that someone lost interest. `scripts/submit_verify.py --disprove` sends it.
 When dependants need the disproved item, publish in the same run the corrected form the source's own
