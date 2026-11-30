@@ -1579,6 +1579,17 @@ theorem a proof establishes inside itself (Brown's F∞ criterion, Brunn–Minko
 its own statement, proved, and imported, unless Lean blocks a reusable statement, already-accepted
 proofs included (dbenbenn, 2026-10-18).
 
+**A mission built on OpenAI's comparator challenges** (one mission per preprint, as the oai-math
+collection does: the goal is the challenge's theorem, its sibling theorems are milestones) keeps the
+statements verbatim, so that OpenAI's proof ports onto them. The fidelity work still runs (blind
+read-back, source audit against the paper's page), but a divergence the audit finds is decided
+*documented* by default, in the statement's natural-language note, under this standing rule rather
+than fixed (dbenbenn, 2026-11-30). Only a statement that is false, vacuous, or misses the paper's
+headline claim goes to the human. A preprint whose challenge formalizes only supporting lemmas, not
+the paper's main result, is not a mission of this kind: publish those lemmas standalone, and a
+lemma belonging to another captain's paper goes standalone with a request in that mission's
+discussion to add it as a milestone.
+
 ## Contributing outside a mission
 
 Open items on other users' missions are fair targets: prove or disprove them as readily as our own,
