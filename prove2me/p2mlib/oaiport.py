@@ -2371,6 +2371,20 @@ def mathlib_has(module, root=None):
     return os.path.exists(os.path.join(root, *module.split('.')) + '.lean')
 
 
+def mathlib_moved(module, root=None):
+    """Our home of a d13f23b `Mathlib.Basic.<X>` module our Mathlib lacks: `Mathlib.Data.<X>` when that
+    exists (`Mathlib.Basic.Real.Basic` is our `Mathlib.Data.Real.Basic`), else None. module_texts
+    imports it instead of all of Mathlib (q552: four sunflower modules and their bundle imported all
+    of Mathlib for one `Real`)."""
+    if not module.startswith('Mathlib.Basic.') or mathlib_has(module, root):
+        return None
+    cand = 'Mathlib.Data.' + module[len('Mathlib.Basic.'):]
+    root = root or os.path.join(os.environ.get('P2M_WORKSPACE') or
+                                os.path.expanduser('~/claude/prove2me_workspace'),
+                                '.lake', 'packages', 'mathlib')
+    return cand if os.path.exists(os.path.join(root, *cand.split('.')) + '.lean') else None
+
+
 # Mathlib declares `@[default_instance 100]` HMul instances on Matrix and on CStarMatrix (a def equal to Matrix);
 # for a product whose factor's dimensions are still metavariables, the later one, CStarMatrix's, wins once CStarMatrix
 # is imported, and `rw [Matrix.sum_mul]` fails on the CStarMatrix-typed product (oaiq-092 QubitMediatorMatrix).
@@ -2453,7 +2467,8 @@ def module_texts(sources, mod, compat_text='', compat_ns='OAI', header='', stdsi
             if n.split('.')[0] in ('OAI', 'ComparatorChallenges'):
                 missing.add('%s (imported by %s)' % (n, oai))
             if not mathlib_has(n):
-                return 'import Mathlib'
+                moved = mathlib_moved(n)
+                return 'import ' + moved if moved else 'import Mathlib'
             return m.group(0)
         t = re.sub(r'^import (\S+)', rep, demodule(t), flags=re.M)
         if not re.search(r'^import %s\.' % re.escape(mod), t, re.M):

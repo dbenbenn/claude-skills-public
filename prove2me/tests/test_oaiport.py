@@ -559,6 +559,17 @@ def test_mathlib_has_flags_only_missing_mathlib_modules(tmp_path):
     assert O.mathlib_has(O.STDSIMPLEX_MISSING_IMPORTS[0], root=str(tmp_path))
 
 
+def test_moved_mathlib_basic_module_maps_to_its_data_home(tmp_path):
+    # q552 (sunflower): d13f23b's `Mathlib.Basic.Real.Basic` / `.Complex.Basic` are our
+    # `Mathlib.Data.Real.Basic` / `.Complex.Basic`; mapping them to `import Mathlib` made four modules
+    # and the carved bundle import all of Mathlib (6.6 GB of the verifier's 7150 MiB)
+    (tmp_path / 'Mathlib' / 'Data' / 'Real').mkdir(parents=True)
+    (tmp_path / 'Mathlib' / 'Data' / 'Real' / 'Basic.lean').write_text('')
+    assert O.mathlib_moved('Mathlib.Basic.Real.Basic', root=str(tmp_path)) == 'Mathlib.Data.Real.Basic'
+    assert O.mathlib_moved('Mathlib.Basic.Complex.Basic', root=str(tmp_path)) is None
+    assert O.mathlib_moved('Mathlib.Data.Real.Basic', root=str(tmp_path)) is None
+
+
 def test_demodule_import_all():
     assert O.demodule('module\nimport all Mathlib.X\npublic import all Mathlib.Y\n\ndef a := 1\n') == \
         'import Mathlib.X\nimport Mathlib.Y\n\ndef a := 1\n'
