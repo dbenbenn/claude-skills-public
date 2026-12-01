@@ -203,7 +203,7 @@ def test_publish_bundle_first_then_statement_and_verify(folder, monkeypatch, cap
     fake = FakePublisher()
     monkeypatch.setattr(p2m, 'call', fake.call)
     monkeypatch.setattr(PS.time, 'sleep', lambda s: None)
-    monkeypatch.setattr(PS.sys, 'argv', ['publish_standalone.py', str(folder)])
+    monkeypatch.setattr(PS.sys, 'argv', ['publish_standalone.py', str(folder), '--go'])
     PS.main()
     out = capsys.readouterr().out
     assert fake.posted == [('def', 'Bun'), ('thm', 'Q.t')]
@@ -212,6 +212,21 @@ def test_publish_bundle_first_then_statement_and_verify(folder, monkeypatch, cap
     fake.posted.clear()
     PS.main()                                   # a rerun only verifies
     assert fake.posted == []
+
+
+def test_default_is_a_dry_run(folder, monkeypatch, capsys):
+    # 2026-11-30: a call meant as a dry run published mission D's ten Def_Arm64V2_* bundles, because
+    # publishing was the default and `--dry` the opt-out; now nothing is sent without --go
+    import p2m
+    fake = FakePublisher()
+    monkeypatch.setattr(p2m, 'call', fake.call)
+    monkeypatch.setattr(PS.time, 'sleep', lambda s: None)
+    for argv in (['publish_standalone.py', str(folder)], ['publish_standalone.py', str(folder), '--dry']):
+        monkeypatch.setattr(PS.sys, 'argv', argv)
+        PS.main()
+        assert fake.posted == []
+        assert 'pass --go to publish' in capsys.readouterr().out
+    assert not (folder / 'published_ids.json').exists()
 
 
 def test_only_publishes_the_named_statements(folder, monkeypatch, capsys):
@@ -227,12 +242,12 @@ def test_only_publishes_the_named_statements(folder, monkeypatch, capsys):
     fake = FakePublisher()
     monkeypatch.setattr(p2m, 'call', fake.call)
     monkeypatch.setattr(PS.time, 'sleep', lambda s: None)
-    monkeypatch.setattr(PS.sys, 'argv', ['publish_standalone.py', str(folder), '--only=t'])
+    monkeypatch.setattr(PS.sys, 'argv', ['publish_standalone.py', str(folder), '--only=t', '--go'])
     PS.main()
     assert fake.posted == [('def', 'Bun'), ('thm', 'Q.t')]
     assert json.loads((folder / 'published_ids.json').read_text()) == {'Def_Bun': 'D1', 'Q.t': 'T1'}
     assert 'Q.u' not in capsys.readouterr().out
-    monkeypatch.setattr(PS.sys, 'argv', ['publish_standalone.py', str(folder), '--only=t,nope'])
+    monkeypatch.setattr(PS.sys, 'argv', ['publish_standalone.py', str(folder), '--only=t,nope', '--go'])
     with pytest.raises(SystemExit) as e:
         PS.main()
     assert 'nope' in str(e.value)
@@ -246,7 +261,7 @@ def test_rerun_waits_on_a_queued_job_instead_of_publishing_twice(folder, monkeyp
     fake = FakePublisher(queued={'Bun': 'queued-def'})
     monkeypatch.setattr(p2m, 'call', fake.call)
     monkeypatch.setattr(P.time, 'sleep', lambda s: None)
-    monkeypatch.setattr(P.sys, 'argv', ['publish_standalone.py', str(folder)])
+    monkeypatch.setattr(P.sys, 'argv', ['publish_standalone.py', str(folder), '--go'])
     P.main()
     assert ('def', 'Bun') not in fake.posted and ('thm', 'Q.t') in fake.posted
 
@@ -258,7 +273,7 @@ def test_publish_refuses_prose_with_an_escaped_quote(folder, monkeypatch):
     (folder / 'prose' / 't.md').write_text('---\ntitle: Lemma 1 — t\n---\n\nIt is \\"one\\".\n')
     fake = FakePublisher()
     monkeypatch.setattr(p2m, 'call', fake.call)
-    monkeypatch.setattr(PS.sys, 'argv', ['publish_standalone.py', str(folder)])
+    monkeypatch.setattr(PS.sys, 'argv', ['publish_standalone.py', str(folder), '--go'])
     with pytest.raises(SystemExit) as e:
         PS.main()
     assert 'escaped quote' in str(e.value) and fake.posted == []
@@ -273,7 +288,7 @@ def test_publish_refuses_a_new_item_whose_prose_is_in_python(folder, monkeypatch
     fake = FakePublisher()
     monkeypatch.setattr(p2m, 'call', fake.call)
     monkeypatch.setattr(PS.time, 'sleep', lambda s: None)
-    monkeypatch.setattr(PS.sys, 'argv', ['publish_standalone.py', str(folder)])
+    monkeypatch.setattr(PS.sys, 'argv', ['publish_standalone.py', str(folder), '--go'])
     with pytest.raises(SystemExit) as e:
         PS.main()
     assert 'prose/<name>.md' in str(e.value) and ('thm', 'Q.t') not in fake.posted
@@ -317,7 +332,7 @@ def test_publish_refuses_a_gendered_pronoun_in_new_prose(folder, monkeypatch, wh
         (folder / 'prose' / 'Bun.md').write_text('---\ntitle: A bundle\n---\n\nThe bundle of her Definition 1.\n')
     fake = FakePublisher()
     monkeypatch.setattr(p2m, 'call', fake.call)
-    for argv in (['publish_standalone.py', str(folder), '--dry'], ['publish_standalone.py', str(folder)]):
+    for argv in (['publish_standalone.py', str(folder), '--dry'], ['publish_standalone.py', str(folder), '--go']):
         monkeypatch.setattr(PS.sys, 'argv', argv)
         with pytest.raises(SystemExit) as e:
             PS.main()
@@ -334,7 +349,7 @@ def test_pronoun_check_skips_code_math_and_published_items(folder, monkeypatch, 
     fake = FakePublisher()
     monkeypatch.setattr(p2m, 'call', fake.call)
     monkeypatch.setattr(PS.time, 'sleep', lambda s: None)
-    monkeypatch.setattr(PS.sys, 'argv', ['publish_standalone.py', str(folder)])
+    monkeypatch.setattr(PS.sys, 'argv', ['publish_standalone.py', str(folder), '--go'])
     PS.main()
     assert fake.posted == [('def', 'Bun'), ('thm', 'Q.t')]
     (folder / 'prose' / 'Bun.md').write_text('---\ntitle: A bundle\n---\n\nHer bundle.\n')
@@ -355,7 +370,7 @@ def test_publish_refuses_an_import_of_a_bundle_nobody_publishes(folder, monkeypa
     t.write_text(t.read_text().replace('import Definitions.Def_Bun', 'import Definitions.Def_Q_Bun'))
     fake = FakePublisher()
     monkeypatch.setattr(p2m, 'call', fake.call)
-    for argv in (['publish_standalone.py', str(folder), '--dry'], ['publish_standalone.py', str(folder)]):
+    for argv in (['publish_standalone.py', str(folder), '--dry'], ['publish_standalone.py', str(folder), '--go']):
         monkeypatch.setattr(PS.sys, 'argv', argv)
         with pytest.raises(SystemExit) as e:
             PS.main()
@@ -376,7 +391,7 @@ def test_publish_accepts_an_import_of_a_published_bundle(folder, monkeypatch, tm
     fake = FakePublisher(bundles=['Live'])
     monkeypatch.setattr(p2m, 'call', fake.call)
     monkeypatch.setattr(PS.time, 'sleep', lambda s: None)
-    monkeypatch.setattr(PS.sys, 'argv', ['publish_standalone.py', str(folder)])
+    monkeypatch.setattr(PS.sys, 'argv', ['publish_standalone.py', str(folder), '--go'])
     PS.main()
     assert fake.posted == [('def', 'Bun'), ('thm', 'Q.t')]
     # a draft stub of another folder's unpublished bundle is not published

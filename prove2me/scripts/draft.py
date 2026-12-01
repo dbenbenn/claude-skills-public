@@ -396,6 +396,35 @@ def _decls(path, seen):
     return names, spaces
 
 
+def program_words(M, mdir, cands):
+    """The names among `cands` that a program mission's own material uses as words: its sources and
+    build inputs (mission.py SOURCE_DIRS, default `source` and `Implementation`; git-ignored trees such as
+    a cloned upstream included), all-capital ones (instruction mnemonics `AESE`, `EOR3`) matched without
+    case against the disassembly too; and the binders of its statements and bundles (`PRep`, `roA`).
+    A dotted name (`cpu.midr`, `gcm128.c`) counts when it occurs whole, or when each part does. A Lean
+    name gone stale is in none of these, so the check still finds it."""
+    dirs = [os.path.join(mdir, d) for d in getattr(M, 'SOURCE_DIRS', ('source', 'Implementation'))]
+    dirs = [d for d in dirs if os.path.isdir(d)]
+    lean = sorted(glob.glob(os.path.join(mdir, 'lib', '*.lean')) + glob.glob(os.path.join(mdir, 'statements', '*.lean')))
+    parts = sorted({q for h in cands for q in [h] + h.split('.') if q})
+
+    def found(paths, words, extra=()):
+        if not paths or not words:
+            return set()
+        hit = set()
+        for i in range(0, len(words), 200):
+            cmd = ['rg', '--no-ignore', '-o', '-w', '-F', '-I', '-N', '--no-filename', *extra]
+            for w in words[i:i + 200]:
+                cmd += ['-e', w]
+            r = subprocess.run(cmd + ['--', *paths], capture_output=True, text=True)
+            hit |= {x.strip() for x in r.stdout.split('\n') if x.strip()}
+        return hit
+    seen = found(dirs + lean, parts)
+    caps = [q for q in parts if q not in seen and re.fullmatch(r'[A-Z][A-Z0-9]{1,9}', q)]
+    seen |= {w.upper() for w in found(dirs, caps, ('-i',))}
+    return {h for h in cands if h in seen or all(q in seen for q in h.split('.') if q)}
+
+
 def dead_lean_refs(M, mdir, its, mls, desc, call):
     """[(where, why)] for a backticked Lean name in the prose that no longer resolves.
 
@@ -456,6 +485,11 @@ def dead_lean_refs(M, mdir, its, mls, desc, call):
     # a software mission names C identifiers, macros and files in backticks (`crc32_z`, `zlib.h`);
     # mission.py NOT_LEAN lists them, so only Lean-looking names are resolved (zlib CRC-32, 2026-11-22)
     left = [h for h in left if h not in set(getattr(M, 'NOT_LEAN', ()))]
+    # a program mission (mission.py PROGRAM) names its C functions, macros, files, instructions and
+    # the Lean binders of its statements; listing ~160 of them by hand in NOT_LEAN (AES-GCM D,
+    # 2026-12-01) was busywork, so a name found in the mission's own sources is not Lean
+    if getattr(M, 'PROGRAM', None) and left:
+        left = [h for h in left if h not in program_words(M, mdir, left)]
     if left:
         imps = sorted({l for f in glob.glob(os.path.join(mdir, 'lib', '*.lean')) + glob.glob(os.path.join(mdir, 'statements', '*.lean'))
                        for l in open(f, encoding='utf-8').read().split('\n') if l.startswith('import ')})

@@ -53,6 +53,29 @@ credit it. No further permission is needed.
   compiler inlined or kept (GCC kept libsodium's `poly1305_update`, so it became a milestone), the
   externs, the data objects, stack frames, the stack protector, PAC/BTI hints.
 
+## The public API and its documented behaviour (before the item list)
+
+(dbenbenn, 2026-12-01, after AES-GCM D: `CRYPTO_gcm128_finish` was stated with a writable tag because only
+its internal callers had been looked at; it is exported and documented with a `const` tag, so any program can
+pass read-only memory, and the contract had to change during the gap review.) Before designing items, write
+ITEMS.md Part 0, one row per function of the object:
+
+- **Public or not, from the shipped artifacts:** in the shared library's dynamic symbol table (`llvm-nm -D
+  --defined-only` on the `.so` the distribution ships), declared in an installed header (the `-dev`
+  package's `include/`), or neither (internal: `static`, or hidden by a version script). The object's own
+  export list is not this: a `.a` exports internals that no user of the `.so` can call.
+- **Its documented behaviour, from the documentation the users read**, cited: man pages (OpenSSL's
+  `doc/man3`, libc's), header comments, the project's API docs. Every parameter's direction (`const`, so
+  callers may pass read-only memory), aliasing allowed ("in and out may overlap"), every failure return and
+  its condition, `errno` and other side channels, and limits.
+- **Its callers in the program**, for the internal ones: they bound what its contract must give.
+
+This table drives the design: the goal is stated over the public API; a public function's contract covers
+its documented behaviour, including failures and read-only arguments, whoever calls it inside the library;
+an internal function's contract only has to serve its callers (prove2me-program, Milestone granularity).
+Record where the binary is stricter or looser than the documentation; those are the notes the gap review
+otherwise rediscovers one at a time.
+
 ## Provenance and the bytes
 
 The bundle must hold the shipped code, and that is checked mechanically:
@@ -117,6 +140,12 @@ Model: `poly1305-libsodium-aarch64/lib/Def_Poly1305Debian_Spec.lean`.
   Libc.explicitBzeroSpec`. Never invent a mission-local condition when a shared one exists; add a
   missing one to `arm64-libc` (with its own non-vacuity proof) and import it. These `cExtern`
   contracts let the hook use **4096 bytes below the stack pointer it is entered with**.
+- **A shared libc contract states the function's whole documented behaviour**, not the part this caller
+  needs (dbenbenn, 2026-12-01): `errno` (as an owned cell at the address `__errno_location()` returns),
+  every failure return, locale dependence, every input the standard defines. A contract narrowed to one
+  caller (`strtoul` without overflow, `getauxval` only for present types) needs a `_v2` the first time
+  another mission cares, and published bundles freeze. Check it against the standard's text and the C
+  library's source (glibc and musl), and execute it against a real build where one runs.
 - **Bound every address: state each contract as `UserSpace.Spec.within S`** (bundle
   `Def_UserSpace_Addr` in `arm64-libc`; dbenbenn 2026-11-29, after AES-GCM B's 2^63 disproof). The
   model's memory is a flat 2^64 space, and a region wraps (`InRegion`), so an unbounded contract

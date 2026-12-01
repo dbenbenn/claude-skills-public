@@ -2,7 +2,13 @@
 """Publish a folder's standalone statements (POST /submit-problem), wait for the jobs, record ids in
 published_ids.json, and verify every published field against the folder.
 
-usage: publish_standalone.py DIR [--dry] [--only=NAME[,NAME...]]
+usage: publish_standalone.py DIR [--go] [--only=NAME[,NAME...]]
+
+Without --go it is a dry run, as draft.py upload is: it checks everything, lists what it would publish,
+and sends nothing (`--dry` is accepted and changes nothing). A folder with nothing new to publish is only
+verified, which writes nothing, so that needs no --go. Until 2026-12-01 the default was to publish and
+`--dry` opted out; twice a call meant as a dry run published (mission D's ten Def_Arm64V2_* bundles,
+2026-11-30, among them), so the default was turned round.
 
 DIR/mission.py supplies NAMESPACE, TAGS, THEOREMS [{name, page, result, ...}; optional namespace, and theorem
 when the declared name differs from the file key name, e.g. two `special_identity` in two namespaces], src(page, result, extra,
@@ -168,7 +174,11 @@ def main():
     if hits:
         sys.exit('gendered pronoun in the prose of a new item (use the surname, "the paper" or "they"):\n  '
                  + '\n  '.join(hits))
-    if '--dry' in sys.argv:
+    new = ['Def_' + d['definition_name'] for d in defs if 'Def_' + d['definition_name'] not in ids] \
+        + [p['theorem_name'] for p in payloads if p['theorem_name'] not in ids]
+    if new and '--go' not in sys.argv:
+        print('dry run: would publish %d item(s) not in published_ids.json (some may be live already and '
+              'only be recorded):\n  %s\npass --go to publish' % (len(new), '\n  '.join(new)))
         return
 
     def wait(job_id):
