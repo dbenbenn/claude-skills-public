@@ -2642,6 +2642,11 @@ def make_plan(g, targets, forced=(), budget=60.0, piece_size=700_000, bundle_bud
         return {bidx[d] for x in keys for d in g.nodes[x].deps | ex.get(x, set()) | {x} if d in bidx}
     pieces, stubs = {}, {}
     for n in sorted(nodes):
+        if getattr(g.nodes[n], 'stated', False):
+            # a stated leaf (mark_stated) is published Open: its statement only, never a piece
+            sb = {bidx[d] for d in g.nodes[n].sig if d in bidx}
+            stubs[n] = {'bundles': [names[i] for i in sorted(_reduce(bimp, sb))]}
+            continue
         keep = fresh(n)
         imps = {d for x in keep for d in g.nodes[x].deps if d in nodes and d not in keep}
         bks = need(keep) - {bidx[x] for x in keep if x in bidx}
@@ -2662,6 +2667,9 @@ def make_plan(g, targets, forced=(), budget=60.0, piece_size=700_000, bundle_bud
             'external_defs': dict(sorted(ext.items())), 'statement_suffix': statement_suffix,
             'external': sorted(external),
             'sorry': sorted(k for k in reach | B if g.nodes[k].sorry and k not in ext)}
+    st = sorted(n for n in nodes if getattr(g.nodes[n], 'stated', False))
+    if st:
+        plan['stated'] = st
     if frozen:
         plan['frozen'] = list(frozen[1])
     mu = {n: max_only_universes(g, n) for n in sorted(nodes) if max_only_universes(g, n)}
@@ -5183,6 +5191,7 @@ def mark_stated(g, names):
         if not nd.theorem:
             raise CarveError('stated declaration %s is not a theorem' % n)
         nd.deps = (set(nd.sig) | set(nd.ndeps)) - {k}
+        nd.stated = True   # make_plan gives it a statement and no piece (q552: its proof may be `sorry`)
         nd.term = set(nd.tdeps)
         nd.sdeps = nd.sdeps & nd.sig
         nd.ideps = nd.ideps & nd.sig
@@ -5712,7 +5721,7 @@ def generate(g, plan, out, what=('bundles', 'stubs', 'pieces'), names=None, exte
                                  'to the publisher) and polymorphic: its piece would state another theorem. Set '
                                  '`monomorphic` before the first publish; for a live statement publish a copy at '
                                  '`Type` (config statement_suffixes + monomorphic, q151) or fold it' % n)
-        if 'pieces' in what:
+        if 'pieces' in what and n in plan['pieces']:   # a stated leaf has no piece
             put(os.path.join(out, 'solutions', 'Sol_%s.lean' % slug(statement_name(plan, n))),
                 gen_piece(g, plan, n, collapse_mathlib, mono=n in monomorphic,
                           target_stub=(target_stubs or {}).get(n)))

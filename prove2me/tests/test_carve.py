@@ -4536,11 +4536,30 @@ def test_stated_declarations_leave_their_proofs_uncarved():
     assert 'CD.Aux.aux_eq' in inb(full) | set(full['pieces']['CD.top_aux']['keep'])
     C.mark_stated(g2, ['CD.top_aux'])
     p = C.make_plan(g2, ['CD.top_aux'], cost=C.size_costs(g2), bundle_prefix='X')
-    assert 'CD.Aux.aux_eq' not in inb(p) | set(p['pieces']['CD.top_aux']['keep'])
+    assert 'CD.Aux.aux_eq' not in inb(p) | set(p['pieces'].get('CD.top_aux', {}).get('keep', ()))
     assert 'CD.Aux.auxOnly' in inb(p)
     assert C.check_plan(g2, p) == []
     with pytest.raises(C.CarveError, match='not a theorem'):
         C.mark_stated(g2, ['CD.Aux.auxOnly'])
+
+
+def test_a_stated_leaf_gets_a_statement_and_no_piece(tmp_path):
+    # q552 (sunflower, 2026-12-01): the cut leaf's port proof is `sorry` (its 7,000-module proof is not
+    # ported), so planning a piece for it stopped the plan ("piece …: … uses sorry"). A stated node is
+    # published Open: a stub, no piece, and nothing refuses its sorry.
+    g2 = C.Graph.load(os.path.join(FIX, 'decl_graph.jsonl'), FIX)
+    C.mark_stated(g2, ['CD.top_aux'])
+    k = g2.owner.get('CD.top_aux', 'CD.top_aux')
+    g2.nodes[k].sorry = True
+    p = C.make_plan(g2, ['CD.top_aux'], cost=C.size_costs(g2), bundle_prefix='X')
+    assert 'CD.top_aux' in p['nodes'] and 'CD.top_aux' in p['stubs']
+    assert 'CD.top_aux' not in p['pieces']
+    assert p['stated'] == ['CD.top_aux']
+    assert C.check_plan(g2, p) == []
+    C.generate(g2, p, str(tmp_path))
+    assert os.listdir(os.path.join(tmp_path, 'lib'))
+    assert not os.path.exists(os.path.join(tmp_path, 'solutions')) or \
+        not [f for f in os.listdir(os.path.join(tmp_path, 'solutions')) if 'top_aux' in f]
 
 
 # GRHLean bottom-up (2026-11-27): Lib/Analytic/PolyaVinogradov declares a global
