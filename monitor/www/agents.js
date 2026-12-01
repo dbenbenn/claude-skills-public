@@ -114,7 +114,8 @@ function drawQueue(Q){
     tile(c.running, 'batches running', (Q.running || []).map(b => b.name).join(', ')) +
     `<a class="tilelink" href="#t-needs">${tile(c.needs_person, 'need a person', 'Attempted, still Open, and the queue will not retry them by itself: retry spent, no notes, or on no_retry. Listed under Needs you', c.needs_person > 0)}</a>` +
     tile(c.proved, 'groups proved', 'Target groups whose goals are all Proved') +
-    list(Q.retry_waiting, 'Retries waiting') + list(Q.waiting, 'New groups waiting') +
+    (c.parked ? tile(c.parked, 'parked after first pass', 'Attempted, still Open, under park_failed: a cheap first-pass campaign whose failures wait for you to pick which get a retry (queue.py retry M --more 1)') : '') +
+    list(Q.retry_waiting, 'Retries waiting') + list(Q.waiting, 'New groups waiting') + list(Q.parked, 'Parked after first pass') +
     `<p class="hint" style="grid-column:1/-1;margin:0">OAI queue ${Q.stop ? '<b>STOP set</b> · ' : ''}as of ${esc(fmtAt(Q.updated))}</p>`;
 }
 
