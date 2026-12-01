@@ -525,6 +525,14 @@ def _match_pattern_head(info, idn):
     return bool(kws) and kws[-1] in (b'match', b'fun')
 
 
+def _tactic_binder_name(info, idn):
+    """Is identifier idn a name `split_ifs … with a b c` binds? It is no reference, and Lean accepts
+    no qualified name there (q535: `split_ifs with H` under `open Law` was pinned to `Law.H`)."""
+    t = info.text_bytes
+    line = t[t.rfind(b'\n', 0, idn['start']) + 1:idn['start']].decode('utf-8', 'replace')
+    return re.search(r"(?<![\w.])split_ifs(?:\s+at(?:\s+[\w'⊢]+)+)?\s+with(?:\s+[\w'_]+)*\s+$", line) is not None
+
+
 def last_component(text_bytes, a, b):
     """Byte range of the last component of the name written at [a, b) (`Space.size_eq` ->
     `size_eq`; a `«…»` component may contain dots)."""
@@ -5089,7 +5097,7 @@ class Carver:
         for i in c.idents or []:
             tok = i['name']
             if i['role'] != 'ref' or i['start'] >= body_end or tok.startswith('_root_.') or \
-                    any(i['start'] <= a < i['end'] for a in taken):
+                    any(i['start'] <= a < i['end'] for a in taken) or _tactic_binder_name(info, i):
                 continue
             r = g.reading(info, c, i)
             if r is not None:

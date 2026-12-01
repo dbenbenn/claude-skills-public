@@ -4600,3 +4600,25 @@ def test_a_module_importing_a_library_simp_attribute_gets_it_back_locally():
     assert carver._seen_library_simps('Use', {'P.mine'}) == []
     carver.keep = {'u', 'P.mine'}
     assert carver._seen_library_simps('Use', set()) == []
+
+
+def test_split_ifs_with_names_are_binders_not_references():
+    # q535 FourierLLogL (2026-12-01): `split_ifs with H` under `open Law` (a project `Law.H`) was
+    # pinned to `split_ifs with _root_.OAI.FourierLLogL.Law.H`, "invalid binder name"
+    class Info:
+        def __init__(self, text):
+            self.text_bytes = text.encode('utf-8')
+
+    def at(text, tok, occurrence=0):
+        info = Info(text)
+        a = -1
+        for _ in range(occurrence + 1):
+            a = info.text_bytes.index(tok.encode('utf-8'), a + 1)
+        return info, {'start': a, 'end': a + len(tok.encode('utf-8')), 'name': tok}
+
+    assert C._tactic_binder_name(*at('  split_ifs with H\n  · rw [H]\n', 'H'))
+    assert C._tactic_binder_name(*at('  split_ifs at h ⊢ with h₁ H _ H2\n', 'H2'))
+    assert C._tactic_binder_name(*at('  by_cases a <;> split_ifs with H\n', 'H'))
+    assert not C._tactic_binder_name(*at('  split_ifs with H\n  · rw [H]\n', 'H', 1))
+    assert not C._tactic_binder_name(*at('  split_ifs\n  exact H\n', 'H'))
+    assert not C._tactic_binder_name(*at('  split_ifs with a <;> exact H\n', 'H'))
