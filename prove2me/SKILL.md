@@ -297,6 +297,10 @@ it. Each line names a defect that a mission of ours actually shipped or nearly s
   display-line length, author pronouns, rulebook phrases, first person and word count are
   mechanical (a description that never named its source shipped while this rule sat here unread).
   Identifiers in backticks; no citation paragraph duplicating References; the process kept out.
+- **Link a live mission by its title**, URL-encoded: `https://prove2.me/missions/<title>`. The id form
+  `/missions/<uuid>` serves only the site's empty shell, a broken link (only a private Draft lacks a
+  title URL). 2026-12-01: I "fixed" mission D's working title link to mission B into an id link, in
+  the description and 17 notes; dbenbenn caught it. `check_description.py` fails on the id form.
 - Setting (rulebook §2, "define the object operationally, from scratch … introduce every symbol")
   is read as: define the *goal's* objects operationally, and introduce every symbol the
   description itself uses before using it; it is not a restatement of the definitions bundle.

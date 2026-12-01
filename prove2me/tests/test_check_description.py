@@ -66,3 +66,10 @@ def test_a_link_in_another_clause_of_the_sentence_counts(tmp_path):
     # Chou: "... ([Brin–Squier](…)); both are published and proved, ..." (2026-10-02)
     out = check(tmp_path, 'It has no free subgroup ([B](https://prove2.me/theorems/z)); both are published.\n')
     assert 'without a prove2.me link' not in out
+
+
+def test_mission_linked_by_id_fails(tmp_path):
+    # 2026-12-01 (dbenbenn): /missions/<uuid> is broken; live missions are linked by title
+    out = check(tmp_path, 'See [B](https://prove2.me/missions/b381d3da-688b-4877-9edd-0b05c060946f).\n')
+    assert 'mission linked by id' in out
+    assert 'mission linked by id' not in check(tmp_path, 'See [B](https://prove2.me/missions/Monod).\n')

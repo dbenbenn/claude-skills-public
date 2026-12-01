@@ -120,6 +120,13 @@ def main():
                 and not re.search(r'(?i)\bthis mission\b', sent):
             warn.append('names a platform object without a prove2.me link: …%s…' % ' '.join(sent.split())[:110])
 
+    # 6e. a live mission is linked by its title, never its id. prove2.me/missions/<uuid> serves only the
+    # generic shell; the mission page lives at /missions/<URL-encoded title> (dbenbenn 2026-12-01, after I
+    # "fixed" mission D's working title link to mission B into a broken id link). Only a private Draft has
+    # no title URL.
+    for m in re.finditer(r'prove2\.me/missions/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}', s):
+        fail.append('mission linked by id (broken): link a live mission by its URL-encoded title: %s' % m.group(0))
+
     # 7. length
     words = len(re.sub(r'\$[^$]*\$', ' X ', s).split())
     if not 800 <= words <= 1500:
