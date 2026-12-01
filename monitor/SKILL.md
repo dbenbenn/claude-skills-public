@@ -206,7 +206,7 @@ tracker (`~/claude/claude-private/tools/mission-tracker`, user unit `mission-tra
 has the steps). The card also counts the mission's statements by status and shows an alert, and a Needs you
 row, for any that is Disproved. Each mission is a row of five steps (Submit, publish, After Submit, review, After
 approval) with who each waits on, and up to three buttons: **Check now** (the tracker asks prove2.me),
-**Submit / Retry submit** on a Draft with items left to publish (2026-11-28, dbenbenn: a button for
+**Submit / Retry submit** on a Draft with items left to publish and every item confirmed (2026-11-28, dbenbenn: a button for
 when the site's Submit is flaky; the tracker starts `tools/p2m_submit.py` with the API key as the unit
 `p2m-submit-<key>-N`, whose progress is the section `submit-<proposal[:8]>`), and **Start/Retry** a
 Claude step (a headless agent). The page asks for confirmation before the last two. Buttons `POST /request`
