@@ -22,8 +22,12 @@ Missions so far, each with its repo (RESUME.md, ITEMS.md, DECISIONS.md, `checks/
 | AES-GCM pilot | Debian OpenSSL 3.5.9 `libcrypto.a` assembly objects | `~/claude/aes-gcm-pilot` |
 
 Shared packages: the AArch64 semantics (`~/claude/arm64-semantics-p2m`, 56 `Def_Arm64_*` bundles,
-namespace `Arm64`, public) and libc contracts plus link sanity and the address bound (`~/claude/p2m-standalone/arm64-libc`:
-`Def_Musl_StringContracts`, `Def_Musl_ExternHooks`, `Def_Libc_ExplicitBzero`, `Def_Link_LinkOk`, `Def_UserSpace_Addr`).
+namespace `Arm64`, public, plus the ten `Def_Arm64V2_*` CPU-feature bundles) and libc contracts plus link sanity and the
+address bound (`Def_Musl_StringContracts`, `Def_Musl_ExternHooks`, `Def_Libc_ExplicitBzero`, `Def_Glibc_*`, `Def_Link_LinkOk`,
+`Def_UserSpace_Addr`). The libc bundles, the glibc sources they follow (`libc-sources/`) and their differential tests
+(`LibcTests/`) are public in `arm64-semantics-p2m` (dbenbenn 2026-12-01: "the strtoul and other libc formalization
+belongs in the public repo"); their publishing records stay in `~/claude/p2m-standalone/arm64-libc`. A mission's own
+pre-Draft checks (contract executions, frames, end-to-end runs) stay in its private repo.
 Upstream is google-deepmind/code-verification (Apache 2.0): keep its headers, mark our changes,
 credit it. No further permission is needed.
 
