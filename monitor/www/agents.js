@@ -111,10 +111,17 @@ function drawAgents(){
   // the main page shows the running agents, the Finished page the ones that ended in the last 24 h
   if (VIEW === 'section' && !GROUP) return;
   const list = GROUP ? agentsOf('group') : VIEW === 'main' ? A.running : A.recent;
-  const extra = document.createElement('div');
-  extra.innerHTML = (list.length ? '' : `<p class="empty">${GROUP ? `No headless agent <code>${esc(GROUP)}</code> running or finished in the last 24 h. <a href="/">The whole monitor</a>` : VIEW === 'main' ? 'No headless agent is running.' : 'No headless agent finished in the last 24 h.'}</p>`) +
+  const extraHtml = (list.length ? '' : `<p class="empty">${GROUP ? `No headless agent <code>${esc(GROUP)}</code> running or finished in the last 24 h. <a href="/">The whole monitor</a>` : VIEW === 'main' ? 'No headless agent is running.' : 'No headless agent finished in the last 24 h.'}</p>`) +
     (VIEW === 'main' && A.recent.length ? `<p class="more"><a href="/page/done.html#t-agents">${A.recent.length} finished in the last 24 h →</a></p>` : '');
-  box.replaceChildren(...list.map(agentGroup), ...extra.childNodes);
+  // Keyed update: a group is moved only when it is out of place, never detached and re-added as a matter of
+  // course, since a detached iframe reloads (2026-12-02: the embedded log reset its filter and scroll every 15 s)
+  const want = [...list.map(agentGroup)];
+  let extra = box.querySelector(':scope > .agextra');
+  if (!extra) { extra = document.createElement('div'); extra.className = 'agextra'; }
+  if (extra._html !== extraHtml) { extra._html = extraHtml; extra.innerHTML = extraHtml; }
+  want.push(extra);
+  for (const c of [...box.children]) if (!want.includes(c)) c.remove();
+  want.forEach((el, i) => { if (box.children[i] !== el) box.insertBefore(el, box.children[i] || null); });
   if (VIEW === 'main') drawQueue(A.queue);
   // a group that left took its section cards with it; a new one is still empty: place them again
   if (last && typeof drawSections === 'function') drawSections(last.sections || []);
