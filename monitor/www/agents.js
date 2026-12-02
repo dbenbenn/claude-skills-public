@@ -37,7 +37,9 @@ function stagesHtml(d){
   // a step recorded as running after the current one was cut off by a stop; it reruns in its turn
   const ci = d.stages.findIndex(s => s.name === d.current);
   const shown = d.stages.map((s, i) => ci >= 0 && i > ci && s.status === 'running' ? {...s, status: 'pending', stale: true} : s);
-  const lab = d.earlier ? `<span class="lab earlier" title="carve of the earlier batch ${esc(d.earlier)}, which this retry resumes">${esc(d.name)}</span>` : `<span class="lab">${esc(d.name)}</span>`;
+  // the label links to the carve's section card (its charts, alerts and step log)
+  const nm = sec ? `<a href="${hrefFor(isLive(sec), 'h-' + d.section)}" title="This carve's section: progress charts, alerts, logs">${esc(d.name)}</a>` : esc(d.name);
+  const lab = d.earlier ? `<span class="lab earlier" title="carve of the earlier batch ${esc(d.earlier)}, which this retry resumes">${nm}</span>` : `<span class="lab">${nm}</span>`;
   return `<div class="pl">${lab}<div class="stages" role="list">` +
     shown.map(s => `<i role="listitem" class="${s.status}${s.name === d.current ? ' cur' : ''}" title="${esc(s.name)}: ${s.stale ? 'interrupted by a stop; runs again after ' + esc(d.current) : s.status}">${esc(s.name)}</i>`).join('') +
     `</div>${items}</div>`;

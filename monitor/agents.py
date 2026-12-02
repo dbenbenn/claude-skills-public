@@ -21,6 +21,8 @@ DIED_NOTE = 'no process: died without writing its final state (state.json still 
 AGENTS_DIR = os.environ.get('AGENTS_DIR', os.path.expanduser('~/claude/headless-agents'))
 JOBS_DIR = os.environ.get('JOBS_DIR', os.path.expanduser('~/.claude/jobs'))
 PORTS_DIR = os.environ.get('PORTS_DIR', os.path.expanduser('~/claude/p2m-standalone/openai-ports'))
+# a mission agent carves in missions/<agent>/ (q610-aesd-kenc8/carve128, 2026-12-02: its card listed no carve)
+MISSIONS_DIR = os.environ.get('MISSIONS_DIR', os.path.expanduser('~/claude/p2m-standalone/missions'))
 KEEP = 48 * 3600
 QUOTA_KEEP = 7 * 86400
 FINISHED_WINDOW = 24 * 3600
@@ -123,12 +125,12 @@ def items_live(run_state):
     return sum(1 for v in rows if v.get('state') == 'live'), len(rows)
 
 
-def carve_dirs(name, jobs=None, ports=None):
+def carve_dirs(name, jobs=None, ports=None, missions=None):
     """Directories with a pipeline_state.json that belong to agent `name`: the job dir (to depth 3)
-    and the ports dir of the same name."""
-    jobs, ports = jobs or JOBS_DIR, ports or PORTS_DIR
+    and the ports and missions dirs of the same name."""
+    jobs, ports, missions = jobs or JOBS_DIR, ports or PORTS_DIR, missions or MISSIONS_DIR
     found = []
-    for base in (os.path.join(jobs, name), os.path.join(ports, name)):
+    for base in (os.path.join(jobs, name), os.path.join(ports, name), os.path.join(missions, name)):
         for depth in range(0, 4):
             found += [os.path.dirname(p) for p in glob.glob(os.path.join(base, *['*'] * depth, 'pipeline_state.json'))]
     return sorted(set(found))
@@ -164,12 +166,12 @@ def dir_view(d, label, earlier=None):
                 mtime=int(os.path.getmtime(os.path.join(d, 'pipeline_state.json'))))
 
 
-def phases_for(name, jobs=None, ports=None, registry=None):
+def phases_for(name, jobs=None, ports=None, registry=None, missions=None):
     """None when the agent has no carve state yet, else {'dirs': [{name, stages, current, live, total,
     earlier}]}: its own carve dirs, then those of the earlier queue batches on its modules, labelled
     '<earlier batch>/<dir>' (earlier = that batch's name)."""
     jobs, ports = jobs or JOBS_DIR, ports or PORTS_DIR
-    out = [dir_view(d, os.path.basename(d)) for d in carve_dirs(name, jobs, ports)]
+    out = [dir_view(d, os.path.basename(d)) for d in carve_dirs(name, jobs, ports, missions)]
     for e in earlier_batches(name, registry):
         for d in carve_dirs(e, jobs, ports):
             base = next(b for b in (os.path.join(jobs, e), os.path.join(ports, e)) if (d + os.sep).startswith(b + os.sep))
@@ -230,6 +232,40 @@ def carve_goals(sec, registry):
             pass
     return [{'name': t, 'id': ids.get(t), 'url': 'https://prove2.me/theorems/' + ids[t] if ids.get(t) else None}
             for t in targets if isinstance(t, str)]
+
+
+def carve_dir(sec):
+    """The carve directory a `carve-*` section reports on (from the driver's title), or None."""
+    m = CARVE_TITLE.match(sec.get('title') or '')
+    if not str(sec.get('id', '')).startswith('carve-') or not m:
+        return None
+    return os.path.realpath(os.path.expanduser(m.group(1)))
+
+
+def carve_agent(d, agents=None, bases=None):
+    """The headless agent whose carve dir `d` is: <base>/<agent>/... for the jobs, ports and missions bases,
+    when headless-agents/<agent>/state.json exists; else None."""
+    agents = agents or AGENTS_DIR
+    for b in bases or (JOBS_DIR, PORTS_DIR, MISSIONS_DIR):
+        b = os.path.realpath(b)
+        if d and (d + os.sep).startswith(b + os.sep) and d != b:
+            name = os.path.relpath(d, b).split(os.sep)[0]
+            if NAME.match(name) and os.path.isfile(os.path.join(agents, name, 'state.json')):
+                return name
+    return None
+
+
+STOPPED_AT = re.compile(r'^stopped at ([a-z][a-z0-9_]{0,40})\b')
+
+
+def carve_step_log(d, sec):
+    """(step, path) of the log of the step a failed carve stopped at (its note 'stopped at <step>: ...'), or None."""
+    m = STOPPED_AT.match(sec.get('note') or '') or next(
+        (STOPPED_AT.match(a) for a in sec.get('alerts') or sec.get('warnings') or [] if STOPPED_AT.match(a)), None)
+    if not d or not m:
+        return None
+    p = os.path.join(d, 'logs', m.group(1) + '.log')
+    return (m.group(1), p) if os.path.isfile(p) and not os.path.islink(p) else None
 
 
 def process_args():

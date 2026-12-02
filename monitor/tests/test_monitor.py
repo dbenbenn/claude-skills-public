@@ -306,3 +306,41 @@ def test_sections_of_a_superseded_queue_batch_become_warnings(tmp_path):
     assert by['carve-y']['alerts'] == [] and by['carve-y']['superseded']['why'] == 'the queue will retry it'
     assert by['q249-other']['alerts'] == ['real stop'] and 'superseded' not in by['q249-other']
     assert secs[0]['id'] == 'q249-other'          # the one real stop still sorts first
+
+
+def test_failed_carve_superseded_when_its_agent_finished_later(tmp_path):
+    h = str(tmp_path)
+    S.publish('carve-aaaa', title='Carve /x/q1/c: M', state='failed', alerts=['stopped at check_text: 41 problems'],
+              note='stopped at check_text: 41 problems', home=h, now=100)
+    S.publish('carve-bbbb', title='Carve /x/q2/c: M', state='failed', alerts=['stopped at gen: boom'], home=h, now=100)
+    ags = {'carve-aaaa': {'name': 'q1', 'state': 'done', 'ended': 200},
+           'carve-bbbb': {'name': 'q2', 'state': 'failed', 'ended': 200}}
+    secs, _ = M.load_sections(os.path.join(h, 'sections'), now=300, agent_of=lambda s: ags.get(s['id']))
+    by = {s['id']: s for s in secs}
+    assert by['carve-aaaa']['alerts'] == [] and by['carve-aaaa']['superseded']['agent'] == 'q1'
+    assert by['carve-aaaa']['warnings'] == ['stopped at check_text: 41 problems']
+    assert by['carve-bbbb']['alerts'] == ['stopped at gen: boom'] and by['carve-bbbb']['agent']['name'] == 'q2'
+
+
+def test_carve_agent_step_log_and_route(tmp_path, monkeypatch):
+    import agents as AG
+    base, agents = tmp_path / 'missions', tmp_path / 'agents'
+    d = base / 'q1' / 'carve128'
+    (d / 'logs').mkdir(parents=True)
+    (d / 'logs' / 'check_text.log').write_text('MISSING x\n')
+    (agents / 'q1').mkdir(parents=True)
+    (agents / 'q1' / 'state.json').write_text('{}')
+    sec = {'id': 'carve-aaaa', 'title': 'Carve %s: M' % d, 'note': 'stopped at check_text: 41 problems'}
+    cd = AG.carve_dir(sec)
+    assert AG.carve_agent(cd, str(agents), [str(base)]) == 'q1'
+    assert AG.carve_agent(str(base / 'nobody' / 'c'), str(agents), [str(base)]) is None
+    assert AG.carve_step_log(cd, sec)[0] == 'check_text'
+    h = tmp_path / 'home'
+    S.publish('carve-aaaa', title=sec['title'], state='failed', home=str(h), now=100)
+    monkeypatch.setattr(M.State, 'home', str(h), raising=False)
+    monkeypatch.setattr(M, 'CARVE_ROOTS', [str(tmp_path)])
+    assert M.carve_log('/carvelog/carve-aaaa/check_text') == (200, b'MISSING x\n')
+    assert M.carve_log('/carvelog/carve-aaaa/..')[0] == 404
+    assert M.carve_log('/carvelog/carve-aaaa/driver')[0] == 404
+    monkeypatch.setattr(M, 'CARVE_ROOTS', [str(tmp_path / 'elsewhere')])
+    assert M.carve_log('/carvelog/carve-aaaa/check_text')[0] == 404

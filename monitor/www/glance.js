@@ -169,7 +169,12 @@ function drawNeeds(){
     else if (h.state === 'ready' && !h.auto) rows.push({text: `<a href="#ho-${esc(h.key)}">${esc(h.title)}</a>: the wait is over; its wrap-up is ready to start`, tag: 'hand-off'});
   }
   for (const s of last.sections || []) {
-    for (const a of s.alerts || []) rows.push({text: `<a href="${hrefFor(isLive(s), 'h-' + s.id)}">${esc(carveView(s).title)}</a>${s.state === 'running' ? '' : ' (' + esc(s.state) + ')'}: <span class="atext">${esc(a)}</span>`, tag: 'alert'});
+    for (const a of s.alerts || []) {
+      const t = (s.alert_since || {})[a];
+      rows.push({text: `<a href="${hrefFor(isLive(s), 'h-' + s.id)}">${esc(carveView(s).title)}</a>${s.state === 'running' ? '' : ' (' + esc(s.state) + ')'}: <span class="atext">${esc(a)}</span>` +
+        (t ? ` <span class="nage" title="${s.state === 'failed' ? 'stopped' : 'first seen'} ${esc(fmtAt(t))}">· ${esc(ago(Math.max(0, Math.round(Date.now() / 1000 - t))))}</span>` : '') +
+        (s.step_log ? ` · <a href="${esc(s.step_log.url)}" target="_blank" rel="noopener">${esc(s.step_log.step)} log</a>` : ''), tag: 'alert'});
+    }
     if (s.stale) rows.push({text: `<a href="${hrefFor(isLive(s), 'h-' + s.id)}">${esc(carveView(s).title)}</a> is stale: no update for ${Math.round(s.age_secs / 60)} min`, tag: 'stale'});
   }
   for (const p of last.problems || []) rows.push({text: 'Unreadable section file: ' + esc(p), tag: 'section'});

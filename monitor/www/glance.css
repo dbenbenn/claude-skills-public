@@ -65,3 +65,4 @@ a.gt:hover{border-color:var(--text-muted)}
 .afin{margin-top:6px;color:inherit;font-size:inherit}
 .tilelink{text-decoration:none;color:inherit;display:contents}
 .hod{font-size:14px;margin:6px 0 2px;overflow-wrap:anywhere}
+.needs .nage{color:var(--text-muted);font-size:12px;white-space:nowrap}

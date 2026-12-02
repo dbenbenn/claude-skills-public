@@ -500,13 +500,17 @@ def queue_batch(sec, superseded):
     return next((c for c in cands if c and c in superseded), None)
 
 
-def load_sections(d, now, worker_alive=None, superseded=None):
+def load_sections(d, now, worker_alive=None, superseded=None, agent_of=None):
     """(sections, problems): every valid section file, newest state, marked stale when a running or
     waiting one missed three heartbeats; done/failed ones past expires_secs are left off. A failed one whose
     worker agent is still running (worker_on_it; worker_alive(name) -> bool) shows as waiting on that worker,
     its alerts moved into the note: the alert comes back if the worker ends without restarting the carve.
     A section of a queue batch the queue has moved on from (`superseded`, from queue/overview.json: {batch:
-    {by, why}}) keeps its alerts as `warnings` with `superseded` set, so it leaves Needs you (2026-11-11)."""
+    {by, why}}) keeps its alerts as `warnings` with `superseded` set, so it leaves Needs you (2026-11-11).
+    A carve section gets `agent` ({name, state, ended}: agent_of(sec), the headless agent whose dir holds the
+    carve); a failed one whose agent then finished `done` is superseded the same way (2026-12-02: q610's first
+    carve failed at check_text at 03:05, the agent proved its goals by other carves and ended at 04:15, and the
+    alert sat in Needs you for a day)."""
     secs, problems = [], []
     for f in sorted(os.listdir(d)) if os.path.isdir(d) else []:
         if not f.endswith('.json'):
@@ -534,6 +538,13 @@ def load_sections(d, now, worker_alive=None, superseded=None):
         b = queue_batch(sec, superseded or {}) if not w and (sec.get('alerts') or sec['state'] == 'failed') else None
         if b:
             sec.update(warnings=sec.get('alerts') or [], alerts=[], superseded=dict(superseded[b], batch=b))
+        ag = agent_of(sec) if agent_of else None
+        if ag:
+            sec['agent'] = ag
+            if (not w and not b and ag.get('state') == 'done' and (ag.get('ended') or 0) > sec['updated']
+                    and (sec.get('alerts') or sec['state'] == 'failed')):
+                sec.update(warnings=sec.get('alerts') or [], alerts=[],
+                           superseded={'why': 'agent %s finished after this carve stopped' % ag['name'], 'agent': ag['name']})
         secs.append(sec)
     rank = lambda s: (0 if s.get('alerts') or (s['state'] == 'failed' and not s.get('superseded')) else 1 if s['state'] != 'done' else 2, s['title'].lower())
     return sorted(secs, key=rank), problems
@@ -634,7 +645,23 @@ def step(home, now=None):
         st = load_json(os.path.join(AG.AGENTS_DIR, name, 'state.json'), {})
         return isinstance(st, dict) and AG.checked_state(AG.AGENTS_DIR, name, st, args).get('state') == 'running'
     ov = load_json(os.path.join(AG.AGENTS_DIR, 'queue', 'overview.json'), {})
-    secs, problems = load_sections(sd, now, worker_alive, (ov or {}).get('superseded') or {})
+    def agent_of(sec):
+        name = AG.carve_agent(AG.carve_dir(sec))
+        if not name:
+            return None
+        st = load_json(os.path.join(AG.AGENTS_DIR, name, 'state.json'), {})
+        st = AG.checked_state(AG.AGENTS_DIR, name, st, args) if isinstance(st, dict) else {}
+        return {'name': name, 'state': st.get('state'), 'ended': AG.parse_time(st.get('ended'))}
+    secs, problems = load_sections(sd, now, worker_alive, (ov or {}).get('superseded') or {}, agent_of)
+    # when each alert was first seen (Needs you shows its age; 2026-12-02, dbenbenn could not tell how long one
+    # had been there): first seen here, or the section's last update if earlier (that write held the alert).
+    seen, keep = load_json(os.path.join(st, 'alerts_seen.json'), {}), {}
+    for s in secs:
+        for a in s.get('alerts') or []:
+            k = s['id'] + '\n' + a
+            keep[k] = seen.get(k, now)
+            s.setdefault('alert_since', {})[a] = min(keep[k], s['updated'])   # the alert was in that write
+    save_json(os.path.join(st, 'alerts_seen.json'), keep)
     groups = [(s['id'], [p['match'] for p in s.get('processes', [])]) for s in secs if s.get('processes')]
     procs = proc_table(groups)
     mi = read_meminfo()
@@ -658,6 +685,9 @@ def step(home, now=None):
         g = AG.carve_goals(s, reg)
         if g:
             s['goals'] = g
+        sl = AG.carve_step_log(AG.carve_dir(s), s) if s['state'] == 'failed' else None
+        if sl:
+            s['step_log'] = {'step': sl[0], 'url': '/carvelog/%s/%s' % (s['id'], sl[0])}
         pats = [(p['label'], p['match']) for p in s.get('processes', [])]
         s['running'] = [proc_view(p, prev, now, next((l for l, m in pats if re.search(m, p['args'])), '?'))
                         for p in procs if p['group'] == s['id']]
@@ -721,6 +751,30 @@ def agent_file(path, query):
     if parts[2] == 'state.json':
         body = AG.state_view(AG.AGENTS_DIR, parts[1], body)
     return 200, body, AG.FILES[parts[2]] + '; charset=utf-8', {'X-Start': 0, 'X-End': len(body), 'X-Size': size}
+
+
+CARVE_ROOTS = [os.path.expanduser('~/claude'), os.path.expanduser('~/.claude/jobs')]
+STEP = re.compile(r'^[a-z][a-z0-9_]{0,40}$')
+
+
+def carve_log(path):
+    """(status, body) for /carvelog/<section id>/<step>: the tail (512 KiB) of logs/<step>.log in the carve dir
+    that section reports on, a dir under ~/claude or ~/.claude/jobs (read-only; no symlinks)."""
+    parts = path.strip('/').split('/')
+    if len(parts) != 3 or not S.ID.match(parts[1]) or not STEP.match(parts[2]):
+        return 404, b'not found'
+    sec = load_json(os.path.join(State.home, 'sections', parts[1] + '.json'), None)
+    d = AG.carve_dir(dict(sec, id=parts[1])) if isinstance(sec, dict) else None
+    if not d or not any((d + os.sep).startswith(os.path.realpath(r) + os.sep) for r in CARVE_ROOTS):
+        return 404, b'not found'
+    p = os.path.join(d, 'logs', parts[2] + '.log')
+    if os.path.islink(p) or not os.path.isfile(p) or os.path.dirname(os.path.realpath(p)) != os.path.join(d, 'logs'):
+        return 404, b'not found'
+    size = os.path.getsize(p)
+    with open(p, 'rb') as f:
+        f.seek(max(0, size - AG.MAX_BYTES))
+        body = f.read()
+    return 200, (b'[... first %d bytes cut ...]\n' % (size - AG.MAX_BYTES) if size > AG.MAX_BYTES else b'') + body
 
 
 DECISION_KEY = re.compile(r'^[a-z0-9][a-z0-9-]{0,40}$')
@@ -870,6 +924,9 @@ class Handler(BaseHTTPRequestHandler):
                 body = publish_jobs_body()
             elif path.startswith('/agent/'):
                 code, body, ctype, extra = agent_file(path, query)
+            elif path.startswith('/carvelog/'):
+                code, body = carve_log(path)
+                ctype = 'text/plain; charset=utf-8'
             elif path.startswith('/decisions/'):
                 code, body = decisions_file(path)
             elif path.startswith('/inbox/'):

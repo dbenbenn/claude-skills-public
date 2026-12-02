@@ -307,12 +307,12 @@ function drawSections(all){
     const cv = carveView(s);
     const G = (s.goals || []).filter(g => g.url);   // the prove2.me goals a carve works towards (monitor: carve_goals)
     const goals = G.length ? `goal${G.length > 1 ? 's' : ''} ` + G.map(g => `<a href="${esc(g.url)}" title="${esc(g.name)} on prove2.me"><code>${esc(g.name)}</code></a>`).join(', ') : '';
-    const meta = [goals, cv.worker, cv.owner ?? (s.owner?esc(s.owner):''), SEC_ID ? '' : 'updated '+ago(s.age_secs), ...(s.links||[]).map(l=>`<a href="${esc(l.url)}">${esc(cv.relabel(l))}</a>`)].filter(Boolean).join(' · ');
+    const meta = [goals, cv.worker, cv.owner ?? (s.owner?esc(s.owner):''), SEC_ID ? '' : 'updated '+ago(s.age_secs), s.step_log ? `<a href="${esc(s.step_log.url)}" target="_blank" rel="noopener" title="The log of the step the carve stopped at">${esc(s.step_log.step)} log</a>` : '', ...(s.links||[]).map(l=>`<a href="${esc(l.url)}">${esc(cv.relabel(l))}</a>`)].filter(Boolean).join(' · ');
     setSlot(slot('head'), `<h2 id="h-${esc(s.id)}">${esc(cv.title)}<span class="st ${s.state}">${s.state.toUpperCase()}</span>${s.stale?`<span class="st stale" title="No update for ${Math.round(s.age_secs/60)} min: has its producer stopped?">STALE</span>`:''}${SEC_ID ? '' : `<a class="solo" href="${secHref(s.id)}" title="This section on a page of its own, where only its progress moves">on its own ↗</a>`}</h2>`);
     setSlot(slot('meta'), meta ? `<p class="meta">${meta}</p>` : '');
     setSlot(slot('note'), s.note ? `<p class="chart-sub">${esc(s.note)}</p>` : '');
     setSlot(slot('alerts'), (s.alerts||[]).length ? `<ul class="salerts">${s.alerts.map(a=>`<li>${esc(a)}</li>`).join('')}</ul>` : '');
-    setSlot(slot('warns'), s.superseded ? `<div class="swarns"><p>Superseded: ${esc(s.superseded.why)}${s.superseded.by?` · <a href="${SEC_ID ? secHref(s.superseded.by) : '#sec-'+esc(s.superseded.by)}">its section</a> · <a href="/page/agent.html?name=${encodeURIComponent(s.superseded.by)}">its log</a>`:''}</p>${(s.warnings||[]).length?`<ul>${s.warnings.map(a=>`<li>${esc(a)}</li>`).join('')}</ul>`:''}</div>` : '');
+    setSlot(slot('warns'), s.superseded ? `<div class="swarns"><p>Superseded: ${esc(s.superseded.why)}${s.superseded.agent ? ` · <a href="/page/agent.html?name=${encodeURIComponent(s.superseded.agent)}">its log</a>` : ''}${s.superseded.by?` · <a href="${SEC_ID ? secHref(s.superseded.by) : '#sec-'+esc(s.superseded.by)}">its section</a> · <a href="/page/agent.html?name=${encodeURIComponent(s.superseded.by)}">its log</a>`:''}</p>${(s.warnings||[]).length?`<ul>${s.warnings.map(a=>`<li>${esc(a)}</li>`).join('')}</ul>`:''}</div>` : '');
     setSlot(slot('phases'), `<div class="phases">${ph.map(p => phaseRow(s, p)).join('')}</div>`);
     const R = s.running || [];
     if (SEC_ID) {
@@ -337,10 +337,12 @@ function carveView(s){
   const [, starter, dir, mod] = m;
   const A = typeof agentsData !== 'undefined' && agentsData ? agentsData.running : [];
   const now = A.filter(a => a.phases && a.phases.dirs.some(d => d.section === s.id)).map(a => a.name);
-  const link = n => `<a href="/page/agent.html?name=${encodeURIComponent(n)}">${esc(n)}</a>`;
+  const link = n => `<a href="/page/agent.html?name=${encodeURIComponent(n)}" title="The agent's log">${esc(n)}</a>`;
+  // the agent whose dir holds the carve (monitor: carve_agent), also once it has ended
+  const ag = s.agent && !now.includes(s.agent.name) ? `run by ${link(s.agent.name)} (${esc(s.agent.state || '?')}${s.agent.ended ? ' ' + esc(fmtAt(s.agent.ended)) : ''}) · ` : '';
   return {
     title: `Carve of ${mod}`,
-    worker: (now.length ? `worked by ${now.map(link).join(', ')} · ` : '') + `in <code>${esc(dir)}</code>` +
+    worker: (now.length ? `worked by ${now.map(link).join(', ')} · ` : '') + ag + `in <code>${esc(dir)}</code>` +
             (starter && !now.includes(starter) ? `, started by ${esc(starter)}` : ''),
     owner: esc((s.owner || '').replace(/^queue worker \S+, /, '')),
     relabel: l => l.label === 'worker log' && starter ? `log of ${starter}` + (now.includes(starter) ? '' : ' (started the carve)') : l.label,
@@ -420,4 +422,19 @@ function drawFinishedLinks(){
   if (el) el.innerHTML = parts.length ? `<a href="/page/done.html">Finished in the last 24 h: ${parts.join(', ')} →</a>` : 'Nothing finished in the last 24 h.';
 }
 
+// The page draws its cards after fetching, so the browser's own jump to #anchor comes before the target
+// exists (2026-12-02: Needs you's link to a failed carve on done.html did nothing). Every draw calls this;
+// it scrolls once per hash, as soon as the target exists, unless the reader has scrolled meanwhile.
+let hashDone = !location.hash, hashY = window.scrollY;
+function jumpToHash(){
+  if (hashDone) return;
+  if (Math.abs(window.scrollY - hashY) > 40) { hashDone = true; return; }
+  const t = $id(decodeURIComponent(location.hash.slice(1)));
+  if (!t) return;
+  hashDone = true;
+  const go = () => { t.scrollIntoView({block: 'start'}); hashY = window.scrollY; };
+  go(); requestAnimationFrame(go);   // again after uPlot sizes new charts
+}
+window.addEventListener('hashchange', () => { hashDone = false; hashY = window.scrollY; jumpToHash(); });
+setInterval(jumpToHash, 500); setTimeout(() => { hashDone = true; }, 20000);
 load(); setInterval(load, 30000);

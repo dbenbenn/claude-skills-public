@@ -263,6 +263,19 @@ from the carve's `publish/run_state.json` (`piece:<name>`.id, for a carve outsid
 itself). The card's meta line starts "goal <name>" linking to `https://prove2.me/theorems/<id>`; targets without an
 id (a local check) are not shown.
 
+**A carve's agent, its failed step's log, alert ages** (2026-12-02; dbenbenn followed a Needs-you link to a
+failed carve and could not tell its age, reach it, or find the "41 problems"). `agents.carve_dirs` also looks in
+`~/claude/p2m-standalone/missions/<agent>/` (mission agents carve there; q610's card had listed none). Every
+`carve-*` section gets `agent` `{name, state, ended}` (`agents.carve_agent`: `<jobs|ports|missions>/<agent>/...`
+with a `headless-agents/<agent>/state.json`), shown as "run by <agent> (done 04:15 CET)" linking its log; a failed
+one gets `step_log` from its "stopped at <step>" note, served read-only by `/carvelog/<section id>/<step>` (the tail
+of `logs/<step>.log` in the carve dir the section's title names, under ~/claude or ~/.claude/jobs). A failed carve
+whose agent then ended `done` is superseded like a queue batch (`superseded.agent`): its alert moves to warnings
+and leaves Needs you; an agent that ended failed keeps the alert. Each alert's first sighting is kept in
+`state/alerts_seen.json`; `alert_since` = that or the section's last update, whichever is earlier, shown as
+"· 21 min ago" in Needs you. Agent-card carve labels link to their section. Both pages jump to `#anchor` once
+the target is drawn (`jumpToHash` in main.js; the browser's own jump came before the cards existed).
+
 **One section on its own** (2026-11-17; dbenbenn keeps one carve's card open on a second monitor, and any change
 elsewhere drew the eye): `/page/section.html?id=<section id>`, linked as "on its own ↗" in every section heading.
 Same `main.js` (`data-view="section"`): only that card, no ticking "Updated" line and no "updated N ago" (a
