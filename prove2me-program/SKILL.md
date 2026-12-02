@@ -150,18 +150,25 @@ Model: `poly1305-libsodium-aarch64/lib/Def_Poly1305Debian_Spec.lean`.
   caller (`strtoul` without overflow, `getauxval` only for present types) needs a `_v2` the first time
   another mission cares, and published bundles freeze. Check it against the standard's text and the C
   library's source (glibc and musl), and execute it against a real build where one runs.
-- **Bound every address: state each contract as `UserSpace.Spec.within S`** (bundle
-  `Def_UserSpace_Addr` in `arm64-libc`; dbenbenn 2026-11-29, after AES-GCM B's 2^63 disproof). The
+- **Bound addresses where the code needs it: `UserSpace.Spec.within S`** (bundle `Def_UserSpace_Addr`
+  in `arm64-libc`; dbenbenn 2026-11-29, after AES-GCM B's 2^63 disproof; scoped 2026-12-02: "use
+  UserSpace if it's necessary to bound pointers … leave it out whenever it's not necessary"). The
   model's memory is a flat 2^64 space, and a region wraps (`InRegion`), so an unbounded contract
-  admits buffers no Linux process has: the semantics' own loader and `mmap` stop at 2^48. `within`
-  bounds the bytes the *precondition's heap* owns or reserves, not the whole memory: a hook contract
-  preserves only the caller's own heap, so a whole-memory bound could not be re-established after a
-  `memcpy` call, while this one follows from what the caller owns. `UserSpace.range_of_owns` gives
-  each owned buffer's `b + n ≤ 2^48`. For an address the contract does not own (a code placement
-  base), use `UserSpace.Range`. A hook contract that hands back fresh memory (an allocator) needs
-  `within` on its postcondition too, or callers cannot pass that memory on. Drop `within` only to
-  state something deliberately stronger, and say so. It excludes top-byte-tagged pointers (the
-  model translates no address); say so in the Formalization scope.
+  admits buffers no Linux process has: the semantics' own loader and `mmap` stop at 2^48. Use `within`
+  when the code's behaviour depends on where a buffer lies: a compare of two pointers, especially with
+  a signed condition (`b.ge`/`b.lt`/`b.gt`/`b.le` after `cmp` of pointers), pointer arithmetic whose
+  overflow matters, or a callee contract (a hook) that itself needs the bound. When the code compares
+  only lengths and counters (BoringSSL Poly1305: none of the above in the disassembly, M1 proved
+  without it), leave it out: the unbounded statement is stronger, and the description's Formalization
+  scope says the contracts bound no address and why. Executing the pointer edges (next section)
+  decides which case you are in. `within` bounds the bytes the *precondition's heap* owns or reserves,
+  not the whole memory: a hook contract preserves only the caller's own heap, so a whole-memory bound
+  could not be re-established after a `memcpy` call, while this one follows from what the caller owns.
+  `UserSpace.range_of_owns` gives each owned buffer's `b + n ≤ 2^48`. For an address the contract does
+  not own (a code placement base), use `UserSpace.Range`. A hook contract that hands back fresh memory
+  (an allocator) needs `within` on its postcondition too, or callers cannot pass that memory on. It
+  excludes top-byte-tagged pointers (the model translates no address); say so in the Formalization
+  scope.
 - **Stack frames are read off the disassembly** and owned in the precondition (`stackFrame s0 n`).
   A function that calls a hook owns its own frame plus 4096 below the call's `sp`; for a tail call
   the hook enters at the function's own entry `sp`, so 4096 dominates. Write the arithmetic down
@@ -211,7 +218,7 @@ automated; do it by hand and say so in the hand-over).
   needed only a precondition (`x1 ≠ 0`; `NoSignedWrap a n := a.toInt + n ≤ 2^63`), and each was
   found after Submit by a prover. Grep the disassembly for signed condition codes (`ge`, `lt`,
   `gt`, `le`) after a compare of two pointers. `UserSpace.Spec.within` (Writing the contracts)
-  now rules out the last three; still run them, to check the contract really carries it.
+  rules out the last three where it is used; run them either way: they show whether it is needed.
 - **Bounds against the code's truncations.** Craft extreme but legal states and check every stated
   bound: a limb bound of `2^44` was false (a crafted state gives `2^44 + 16`; `checks/craft_h1.py`),
   and an earlier `h0` bound was false because only some carries are truncated to 32 bits.
