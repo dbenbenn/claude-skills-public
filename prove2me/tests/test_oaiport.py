@@ -3893,3 +3893,10 @@ def test_same_named_local_macros_keep_their_own_bodies():
     out = O.inline_module_macros(s)
     assert 'trivial' in out['OAI.A'][1] and 'True.intro' not in out['OAI.A'][1]
     assert 'True.intro' in out['OAI.B'][1] and 'trivial' not in out['OAI.B'][1]
+
+
+def test_open_private_from_on_a_continuation_line():
+    src = {'OAI.A': ('A', 'import Mathlib\n\nnamespace OAI\nprivate def x := 1\nend OAI\n'),
+           'OAI.B': ('B', 'import OAI.A\n\nnamespace OAI\nopen private x y\n  from OAI.A\ntheorem t : x = 1 := rfl\nend OAI\n')}
+    out = O.module_texts(src, 'Solutions.Q')
+    assert 'from Solutions.Q.A' in (out.get('B.lean') or out['B'])

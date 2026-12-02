@@ -2496,7 +2496,7 @@ def module_texts(sources, mod, compat_text='', compat_ns='OAI', header='', stdsi
         t = re.sub(r'^import (\S+)', rep, demodule(t), flags=re.M)
         # `open private x y from OAI.Mod` names a module too: point it at the ported copy (q564: ~60 modules
         # failed "unknown module", the rest of their importers cascade-skipped)
-        t = re.sub(r'^(open private [^\n]*? from )(\S+)',
+        t = re.sub(r'^(open private (?:(?!\n[ \t]*\n)[^\n]|\n[ \t]+)*?\bfrom\s+)(\S+)',
                    lambda m: m.group(1) + ('%s.%s' % (mod, names[m.group(2)]) if m.group(2) in names else m.group(2)),
                    t, flags=re.M)
         if not re.search(r'^import %s\.' % re.escape(mod), t, re.M):
