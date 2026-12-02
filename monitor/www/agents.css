@@ -61,3 +61,7 @@
 .agfold>summary{cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:2px 0}
 .agfold[open]>summary{margin-bottom:6px}
 .ag .head .solo{font-size:12px;color:var(--series-1);text-decoration:none}.ag .head .solo:hover{text-decoration:underline}
+.aggroup>.aglog{margin:0 0 10px 18px;border:1px solid var(--grid);padding:12px 14px}
+.aglog h2{font-size:15px}.aglog h2 .solo{font-size:12px;font-weight:400;margin-left:10px;color:var(--series-1);text-decoration:none}
+.aglogbox{height:60vh;min-height:200px;resize:vertical;overflow:hidden;margin-top:6px;border:1px solid var(--grid);border-radius:8px}
+.aglogbox iframe{width:100%;height:100%;border:0;display:block;background:var(--surface-0)}

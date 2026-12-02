@@ -25,6 +25,9 @@ pre{margin:3px 0 0;font:12px/1.4 ui-monospace,SFMono-Regular,Menlo,monospace;whi
 .ev.system .b{color:var(--text-muted);font-size:13px}
 a.more{font-size:12px;color:var(--text-muted)}
 mark{background:#d4a51455;color:inherit}
+/* embed=1: inside an agent's group (section.html?agent=), whose agent card already shows the name, state and cost */
+body.embed{margin:0}.embed main{max-width:none;padding:0 12px}
+.embed .top .meta,.embed #h1,.embed #info{display:none}.embed .top{padding-top:4px}.embed .bar{margin-top:0}
 #more{font:inherit;font-size:13px;background:transparent;color:var(--series-1);border:1px solid var(--series-1);border-radius:7px;padding:3px 10px;cursor:pointer;margin:8px 0}
 </style></head>
 <body><main>
@@ -46,6 +49,8 @@ mark{background:#d4a51455;color:inherit}
 <script>
 const TZ = 'Europe/Berlin', tzName = t => new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/Berlin',timeZoneName:'short'}).formatToParts(new Date(t*1000)).find(x=>x.type==='timeZoneName').value.replace('GMT+1','CET').replace('GMT+2','CEST'), NAME = new URLSearchParams(location.search).get('name') || '';
 const base = '/agent/' + encodeURIComponent(NAME) + '/';
+const EMBED = new URLSearchParams(location.search).get('embed') === '1';
+if (EMBED) document.body.classList.add('embed');
 const fmtClock = iso => { const d = new Date(iso); return isNaN(d) ? '' : d.toLocaleTimeString('de-DE', {timeZone: TZ, hour12: false}); };
 const fmtDT = iso => { const d = new Date(iso); return isNaN(d) ? '' : d.toLocaleString('en-CA', {timeZone: TZ, hour12: false}).replace(',', '') + ' ' + tzName(d.getTime() / 1000); };
 const FILTERS = [['all', 'All'], ['text', 'Text'], ['tools', 'Tools'], ['errors', 'Errors']];

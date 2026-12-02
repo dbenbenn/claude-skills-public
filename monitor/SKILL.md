@@ -298,6 +298,11 @@ cards inside a group lose their own link, loose sections keep it. `jumpToHash` w
 there is an agents card, agents.json) and treats scrolling as the reader's only after the load event, so the
 browser's own early jump to a static anchor does not cancel it.
 
+The one-agent page also embeds the agent's log as the group's last card (2026-12-02, dbenbenn: one page to keep
+an eye on a group): `/page/agent.html?name=<agent>&embed=1` in an iframe (embed mode hides the page's own header;
+the filter bar and the follow-the-bottom scroll stay inside the frame), height draggable and remembered
+(`monitor.logHeight`), with a "full page ↗" link. Not on the main page (every agent's log polling every 3 s).
+
 **One section on its own** (2026-11-17; dbenbenn keeps one carve's card open on a second monitor, and any change
 elsewhere drew the eye): `/page/section.html?id=<section id>`, linked as "on its own ↗" in every section heading.
 Same `main.js` (`data-view="section"`): only that card, no ticking "Updated" line and no "updated N ago" (a

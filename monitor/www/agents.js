@@ -84,6 +84,17 @@ function agentGroup(a){
   if (!g) {
     g = document.createElement('div'); g.className = 'aggroup'; g.id = 'grp-' + a.name;
     g.innerHTML = '<div class="agcard"></div><div class="agsecs"></div><details class="agfold" hidden><summary></summary><div class="agfoldbox"></div></details>';
+    // on the one-agent page, its log too (agent.html in embed mode, scrolling inside its frame; the frame's
+    // height can be dragged and is remembered)
+    if (typeof GROUP !== 'undefined' && GROUP === a.name) {
+      const L = document.createElement('section'); L.className = 'card aglog';
+      L.innerHTML = `<h2 id="h-log">Log <a class="solo" href="/page/agent.html?name=${encodeURIComponent(a.name)}">full page ↗</a></h2>` +
+        `<div class="aglogbox"><iframe title="Log of ${esc(a.name)}" src="/page/agent.html?name=${encodeURIComponent(a.name)}&embed=1"></iframe></div>`;
+      g.append(L);
+      const box = L.querySelector('.aglogbox'), hk = 'monitor.logHeight';
+      const h = +store.get(hk, 0); if (h >= 200) box.style.height = h + 'px';
+      new ResizeObserver(() => { if (box.offsetHeight >= 200) store.set(hk, String(box.offsetHeight)); }).observe(box);
+    }
     const d = g.querySelector('.agfold'), k = 'monitor.agfold.' + a.name;
     d.open = store.get(k, '0') === '1';
     d.ontoggle = () => { store.set(k, d.open ? '1' : '0'); if (d.open && last) keepScroll(() => drawSections(last.sections || [])); };
