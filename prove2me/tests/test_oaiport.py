@@ -3882,3 +3882,14 @@ def test_open_private_from_names_the_ported_module():
 
 def test_demodule_drops_module_line_with_comment():
     assert 'module' not in O.demodule('module -- shake: keep-all\n\nimport Mathlib.Init\n\ndef x := 1\n')
+
+
+def test_same_named_local_macros_keep_their_own_bodies():
+    """q564: four modules each define `local macro "unary_step"`; every use gets its own module's body."""
+    def src(body, use):
+        return ('import Mathlib\n\nnamespace OAI\n\nlocal macro "unary_step" : tactic => `(tactic| %s)\n\n'
+                'theorem t : True := by\n  unary_step\n%s\nend OAI\n' % (body, use))
+    s = {'OAI.A': ('A', src('trivial', '')), 'OAI.B': ('B', src('exact True.intro', ''))}
+    out = O.inline_module_macros(s)
+    assert 'trivial' in out['OAI.A'][1] and 'True.intro' not in out['OAI.A'][1]
+    assert 'True.intro' in out['OAI.B'][1] and 'trivial' not in out['OAI.B'][1]

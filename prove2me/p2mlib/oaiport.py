@@ -2227,6 +2227,28 @@ def _macro_idents(body):
     return out
 
 
+def _uniquify_local_macros(sources):
+    """A `local macro "x"` defined in several modules (q564: `unary_step` in four RAMTape modules, each with its
+    own body) is renamed `x_<n>` inside each defining module, since the inliner keys macros by name over the
+    whole port and every use site would otherwise get one module's body."""
+    import re as _re
+    from .leantext import tactic_macros
+    owners = {}
+    for oai, (short, t) in sources.items():
+        for name in tactic_macros(t)[1]:
+            owners.setdefault(name, []).append(oai)
+    out = dict(sources)
+    for name, mods in owners.items():
+        if len(mods) < 2:
+            continue
+        rx = _re.compile(r"(?<![\w.'])%s(?![\w'!?])" % _re.escape(name))
+        for k, oai in enumerate(sorted(mods)):
+            short, t = out[oai]
+            if _re.search(r'^[ \t]*local[ \t]+(?:macro|syntax)[ \t]+"%s"' % _re.escape(name), t, _re.M):
+                out[oai] = (short, rx.sub('%s_%d' % (name, k), t))
+    return out
+
+
 def inline_module_macros(sources):
     """`sources` with every tactic macro removed and inlined (leantext.inline_tactic_macros) in its
     own module and in each module that imports it, directly or not (WLIdentification 2026-10-23:
@@ -2247,6 +2269,7 @@ def inline_module_macros(sources):
     macro that calls it (its text is inlined there too), not only at its own."""
     import warnings
     from .leantext import tactic_macros, inline_macro_uses
+    sources = _uniquify_local_macros(sources)
     stripped, own, imps, where = {}, {}, {}, {}
     for oai, (short, t) in sources.items():
         stripped[oai], own[oai] = tactic_macros(t)
