@@ -170,11 +170,12 @@ def phases_for(name, jobs=None, ports=None, registry=None, missions=None):
     """None when the agent has no carve state yet, else {'dirs': [{name, stages, current, live, total,
     earlier}]}: its own carve dirs, then those of the earlier queue batches on its modules, labelled
     '<earlier batch>/<dir>' (earlier = that batch's name)."""
-    jobs, ports = jobs or JOBS_DIR, ports or PORTS_DIR
+    jobs, ports, missions = jobs or JOBS_DIR, ports or PORTS_DIR, missions or MISSIONS_DIR
     out = [dir_view(d, os.path.basename(d)) for d in carve_dirs(name, jobs, ports, missions)]
     for e in earlier_batches(name, registry):
-        for d in carve_dirs(e, jobs, ports):
-            base = next(b for b in (os.path.join(jobs, e), os.path.join(ports, e)) if (d + os.sep).startswith(b + os.sep))
+        for d in carve_dirs(e, jobs, ports, missions):
+            base = next((b for b in (os.path.join(r, e) for r in (jobs, ports, missions))
+                         if (d + os.sep).startswith(b + os.sep)), os.path.dirname(d))
             rel = os.path.relpath(d, base)
             out.append(dir_view(d, e if rel == '.' else e + '/' + rel, e))
     out = [x for x in out if x]

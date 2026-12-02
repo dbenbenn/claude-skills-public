@@ -346,3 +346,15 @@ def test_update_quota_prefers_fresh_api_reading(tmp_path):
         'seven_day': {'utilization': 0.3, 'resetsAt': 1796313600}}}}) + '\n')
     q = A.update_quota(q, str(tmp_path), NOW + A.API_FRESH + 120, api=api)
     assert q['source'] == 'transcripts' and q['series'][-1][3] == 30.0
+
+
+def test_a_retry_resumes_an_earlier_mission_carve(tmp_path):
+    # 2026-12-02: carves under missions/<batch> broke the earlier-batch lookup (StopIteration, /agents.json 500)
+    jobs, ports, missions = tmp_path / 'jobs', tmp_path / 'ports', tmp_path / 'missions'
+    c = missions / 'q610' / 'carve128'
+    c.mkdir(parents=True)
+    (c / 'pipeline_state.json').write_text('{}')
+    reg = {'batches': {'1': {'name': 'q610', 'modules': ['M'], 'launched': 1},
+                       '2': {'name': 'q676-retry', 'modules': ['M'], 'launched': 2}}, 'groups': {}}
+    ph = A.phases_for('q676-retry', str(jobs), str(ports), reg, str(missions))
+    assert [(d['name'], d['earlier']) for d in ph['dirs']] == [('q610/carve128', 'q610')]
