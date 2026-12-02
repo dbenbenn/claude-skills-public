@@ -3869,3 +3869,16 @@ def test_narrow_compat_imports_cover_the_kernel_haslaw_and_gaussian_shims():
               'Probability.Distributions.Gaussian.Multivariate', 'MeasureTheory.Measure.LevyConvergence',
               'MeasureTheory.Measure.ProbabilityMeasure'):
         assert 'Mathlib.' + m in O.COMPAT_NARROW_IMPORTS, m
+
+
+def test_open_private_from_names_the_ported_module():
+    """q564: `open private x from OAI.A` is a module reference; it follows the import rewrite."""
+    src = {'OAI.A': ('A', 'import Mathlib\n\nnamespace OAI\nprivate def x := 1\nend OAI\n'),
+           'OAI.B': ('B', 'import OAI.A\n\nnamespace OAI\nopen private x from OAI.A\ntheorem t : x = 1 := rfl\nend OAI\n')}
+    out = O.module_texts(src, 'Solutions.Q')
+    b = out['B.lean'] if 'B.lean' in out else out['B']
+    assert 'open private x from Solutions.Q.A' in b
+
+
+def test_demodule_drops_module_line_with_comment():
+    assert 'module' not in O.demodule('module -- shake: keep-all\n\nimport Mathlib.Init\n\ndef x := 1\n')

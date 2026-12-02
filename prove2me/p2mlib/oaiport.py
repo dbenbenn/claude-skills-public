@@ -2349,7 +2349,7 @@ def demodule(text):
     Only the header's import lines are touched there; a doc comment line reading `module` stays."""
     hdr = header_end(text)
     head, body = text[:hdr], text[hdr:]
-    head = re.sub(r'^module[ \t]*\n', '', head, flags=re.M)
+    head = re.sub(r'^module[ \t]*(?:--[^\n]*)?\n', '', head, flags=re.M)
     head = re.sub(r'^(?:public[ \t]+)?(?:meta[ \t]+)?import[ \t]+(?:all[ \t]+)?', 'import ', head, flags=re.M)
     if 'public' in body or '@[expose]' in body:
         body = _PUBLIC_DECL.sub(r'\1', _PUBLIC_SECTION.sub('', _EXPOSE_SECTION.sub('', body)))
@@ -2471,6 +2471,11 @@ def module_texts(sources, mod, compat_text='', compat_ns='OAI', header='', stdsi
                 return 'import ' + moved if moved else 'import Mathlib'
             return m.group(0)
         t = re.sub(r'^import (\S+)', rep, demodule(t), flags=re.M)
+        # `open private x y from OAI.Mod` names a module too: point it at the ported copy (q564: ~60 modules
+        # failed "unknown module", the rest of their importers cascade-skipped)
+        t = re.sub(r'^(open private [^\n]*? from )(\S+)',
+                   lambda m: m.group(1) + ('%s.%s' % (mod, names[m.group(2)]) if m.group(2) in names else m.group(2)),
+                   t, flags=re.M)
         if not re.search(r'^import %s\.' % re.escape(mod), t, re.M):
             # after `import Mathlib`, else first (Compat imports Mathlib, so a module with narrower
             # Mathlib imports pays nothing more)
