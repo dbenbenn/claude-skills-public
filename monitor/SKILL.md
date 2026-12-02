@@ -199,8 +199,8 @@ person", so the page reads top-down by what wants attention (`www/glance.js`, `w
 4. **Hand-offs** (below): long waits a headless agent handed over before exiting.
 5. **Headless agents**: queue tiles (the need-a-person tile links to Needs you), the running agents;
    the finished ones fold into a `<details>` whose open state the browser remembers.
-6. The work-in-progress sections not under an agent, then the **Disk** and **Quota** cards (System resources is
-   on `/page/system.html` since 2026-12-02).
+6. The work-in-progress sections not under an agent (System resources and Disk are on `/page/system.html`, the
+   Quota card is gone, since 2026-12-02).
 
 **Missions in flight.** `GET /missions.json` serves `MONITOR_HOME/missions.json`, written by the mission
 tracker (`~/claude/claude-private/tools/mission-tracker`, user unit `mission-tracker.service`; its README
@@ -289,6 +289,14 @@ uses it. A section chart defaults to the last running phase (Build (modules), no
 card is on its own page, `/page/system.html` (`data-view="system"`, main.js only); the glance chart titles link
 there. Glance row 2 (8-column grid): load, swap and disk as stacked mini tiles with 3 h sparklines, the stalls
 chart, and the 7-day quota as a wide chart (`quotaChart(..., small)`) with its reset markers.
+
+Later on 2026-12-02 (dbenbenn): the Quota card is gone (the glance chart replaced it; its source and any endpoint
+error are the glance tile's tooltip), the Disk card moved to the System page (now "System and disk"; the glance
+Disk tile links `/page/system.html#t-disk`), and "on its own ↗" sits on each agent card, opening
+`/page/section.html?agent=<name>` (main.js `GROUP`: that agent's group alone, quiet like the one-section page);
+cards inside a group lose their own link, loose sections keep it. `jumpToHash` waits for the status (and, where
+there is an agents card, agents.json) and treats scrolling as the reader's only after the load event, so the
+browser's own early jump to a static anchor does not cancel it.
 
 **One section on its own** (2026-11-17; dbenbenn keeps one carve's card open on a second monitor, and any change
 elsewhere drew the eye): `/page/section.html?id=<section id>`, linked as "on its own ↗" in every section heading.

@@ -60,3 +60,4 @@
 .agfold{margin-top:0;margin-bottom:8px}
 .agfold>summary{cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:2px 0}
 .agfold[open]>summary{margin-bottom:6px}
+.ag .head .solo{font-size:12px;color:var(--series-1);text-decoration:none}.ag .head .solo:hover{text-decoration:underline}

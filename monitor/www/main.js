@@ -234,7 +234,7 @@ async function load(){
   if (!s.updated) return;
   last = s;
   keepScroll(() => {
-    $id('h1').textContent = (s.host||'machine') + (VIEW === 'done' ? ' monitor: finished work' : VIEW === 'section' ? ' monitor: one section' : VIEW === 'system' ? ' monitor: system' : ' monitor');
+    $id('h1').textContent = (s.host||'machine') + (VIEW === 'done' ? ' monitor: finished work' : VIEW === 'section' ? (GROUP ? ' monitor: one agent' : ' monitor: one section') : VIEW === 'system' ? ' monitor: system' : ' monitor');
     if (VIEW !== 'section') $id('upd').textContent = 'Updated ' + fmtAt(s.updated) + ' · refreshes every 30 s';
     const al = $id('alarm');
     al.hidden = !s.alerts.length;
@@ -266,6 +266,11 @@ function procTable(rows, withCwd){
 const secCharts = {}, secZoom = {};   // a progress chart keeps its zoom across refreshes
 // The single-section page (/page/section.html?id=<section id>, data-view="section") shows one card on its own.
 const SEC_ID = VIEW === 'section' ? new URLSearchParams(location.search).get('id') : null;
+// /page/section.html?agent=<name>: one agent's group on its own, the same quiet way (2026-12-02, dbenbenn: "on its
+// own" for each group rather than for the cards in it)
+const GROUP = VIEW === 'section' && !SEC_ID ? new URLSearchParams(location.search).get('agent') : null;
+const SOLO = !!(SEC_ID || GROUP);
+const groupHref = n => '/page/section.html?agent=' + encodeURIComponent(n);
 const secHref = id => '/page/section.html?id=' + encodeURIComponent(id);
 if (SEC_ID) { const ph = store.get('monitor.secPhase.' + SEC_ID, null); if (ph) selected[SEC_ID] = ph; }   // its chart's phase, remembered
 // A card is built once and then updated in place, slot by slot: a slot's HTML is replaced only when it differs,
@@ -301,14 +306,16 @@ function sectionOwner(s, A){
   }
   return null;
 }
-const agentsOf = which => typeof agentsData !== 'undefined' && agentsData ? agentsData[which] : null;
+const agentsOf = which => typeof agentsData !== 'undefined' && agentsData ? (which === 'group'
+  ? [...agentsData.running, ...agentsData.recent].filter(a => a.name === GROUP) : agentsData[which]) : null;
 // whether a section is drawn on the main page: live, or belonging to a running agent (its failed carve, say)
 const secOnMain = s => isLive(s) || !!sectionOwner(s, agentsOf('running'));
 
 function drawSections(all){
   const box = $id('sections');
   if (!box) return;
-  const secs = SEC_ID ? all.filter(s => s.id === SEC_ID) : all.filter(s => secOnMain(s) === (VIEW === 'main'));
+  const secs = SEC_ID ? all.filter(s => s.id === SEC_ID) : GROUP ? all.filter(s => sectionOwner(s, agentsOf('group')))
+    : all.filter(s => secOnMain(s) === (VIEW === 'main'));
   const keep = new Set(secs.map(s => 'sec-' + s.id));
   for (const c of [...document.querySelectorAll('section.card[id^="sec-"]')]) if (!keep.has(c.id)) {
     const k = c.id.slice(4); if (secCharts[k]) { secCharts[k].destroy(); delete secCharts[k]; delete secZoom[k]; }
@@ -316,10 +323,11 @@ function drawSections(all){
   }
   // where each card goes: its agent's group (open: a live carve, or anything with an alert or STALE; folded: the
   // rest, so on the Finished page every finished carve), else the sections list
-  const A = SEC_ID ? null : agentsOf(VIEW === 'main' ? 'running' : 'recent');
-  const place = new Map(), folded = new Map();
+  const A = SEC_ID ? null : agentsOf(GROUP ? 'group' : VIEW === 'main' ? 'running' : 'recent');
+  const place = new Map(), folded = new Map(), grouped = new Set();
   for (const s of secs) {
     const o = sectionOwner(s, A), g = o && $id('grp-' + o.name);
+    if (g) grouped.add(s.id);
     const open = o && ((o.carve && isLive(s)) || (s.alerts || []).length || s.stale);
     const target = !g ? box : g.querySelector(open ? '.agsecs' : '.agfoldbox');
     if (g && !open) { if (!folded.has(g)) folded.set(g, []); folded.get(g).push(s); }
@@ -335,7 +343,8 @@ function drawSections(all){
   }
   const loose = place.get(box) || [];
   const empty = $id('sec-empty');
-  if (!loose.length) {
+  if (GROUP) { if (empty) empty.remove(); }
+  else if (!loose.length) {
     const msg = SEC_ID ? `No section <code>${esc(SEC_ID)}</code> right now: it ended more than a day ago or never existed. <a href="/">The whole monitor</a>`
       : secs.length ? 'Every section here belongs to a headless agent and is shown under it above.'
       : VIEW === 'main' ? 'No work in progress has a section right now.' : 'Nothing has finished in the last 24 hours.';
@@ -354,15 +363,15 @@ function drawSections(all){
     const cv = carveView(s);
     const G = (s.goals || []).filter(g => g.url);   // the prove2.me goals a carve works towards (monitor: carve_goals)
     const goals = G.length ? `goal${G.length > 1 ? 's' : ''} ` + G.map(g => `<a href="${esc(g.url)}" title="${esc(g.name)} on prove2.me"><code>${esc(g.name)}</code></a>`).join(', ') : '';
-    const meta = [goals, cv.worker, cv.owner ?? (s.owner?esc(s.owner):''), SEC_ID ? '' : 'updated '+ago(s.age_secs), s.step_log ? `<a href="${esc(s.step_log.url)}" target="_blank" rel="noopener" title="The log of the step the carve stopped at">${esc(s.step_log.step)} log</a>` : '', ...(s.links||[]).map(l=>`<a href="${esc(l.url)}">${esc(cv.relabel(l))}</a>`)].filter(Boolean).join(' · ');
-    setSlot(slot('head'), `<h2 id="h-${esc(s.id)}">${esc(cv.title)}<span class="st ${s.state}">${s.state.toUpperCase()}</span>${s.stale?`<span class="st stale" title="No update for ${Math.round(s.age_secs/60)} min: has its producer stopped?">STALE</span>`:''}${SEC_ID ? '' : `<a class="solo" href="${secHref(s.id)}" title="This section on a page of its own, where only its progress moves">on its own ↗</a>`}</h2>`);
+    const meta = [goals, cv.worker, cv.owner ?? (s.owner?esc(s.owner):''), SOLO ? '' : 'updated '+ago(s.age_secs), s.step_log ? `<a href="${esc(s.step_log.url)}" target="_blank" rel="noopener" title="The log of the step the carve stopped at">${esc(s.step_log.step)} log</a>` : '', ...(s.links||[]).map(l=>`<a href="${esc(l.url)}">${esc(cv.relabel(l))}</a>`)].filter(Boolean).join(' · ');
+    setSlot(slot('head'), `<h2 id="h-${esc(s.id)}">${esc(cv.title)}<span class="st ${s.state}">${s.state.toUpperCase()}</span>${s.stale?`<span class="st stale" title="No update for ${Math.round(s.age_secs/60)} min: has its producer stopped?">STALE</span>`:''}${SOLO || grouped.has(s.id) ? '' : `<a class="solo" href="${secHref(s.id)}" title="This section on a page of its own, where only its progress moves">on its own ↗</a>`}</h2>`);
     setSlot(slot('meta'), meta ? `<p class="meta">${meta}</p>` : '');
     setSlot(slot('note'), s.note ? `<p class="chart-sub">${esc(s.note)}</p>` : '');
     setSlot(slot('alerts'), (s.alerts||[]).length ? `<ul class="salerts">${s.alerts.map(a=>`<li>${esc(a)}</li>`).join('')}</ul>` : '');
     setSlot(slot('warns'), s.superseded ? `<div class="swarns"><p>Superseded: ${esc(s.superseded.why)}${s.superseded.agent ? ` · <a href="/page/agent.html?name=${encodeURIComponent(s.superseded.agent)}">its log</a>` : ''}${s.superseded.by?` · <a href="${SEC_ID ? secHref(s.superseded.by) : '#sec-'+esc(s.superseded.by)}">its section</a> · <a href="/page/agent.html?name=${encodeURIComponent(s.superseded.by)}">its log</a>`:''}</p>${(s.warnings||[]).length?`<ul>${s.warnings.map(a=>`<li>${esc(a)}</li>`).join('')}</ul>`:''}</div>` : '');
     setSlot(slot('phases'), `<div class="phases">${ph.map(p => phaseRow(s, p)).join('')}</div>`);
     const R = s.running || [];
-    if (SEC_ID) {
+    if (VIEW === 'section') {
       const r = slot('running'), d = r.firstChild; r.hidden = !R.length;
       const sum = `Running now: ${R.length} process${R.length === 1 ? '' : 'es'}`;
       if (d.firstChild.textContent !== sum) d.firstChild.textContent = sum;
@@ -371,6 +380,7 @@ function drawSections(all){
     sectionChart(s, slot('chartbox'));
   });
   if (SEC_ID) document.title = carveView(secs[0]).title + ' · monitor';
+  if (GROUP) document.title = GROUP + ' · monitor';
 }
 
 // A carve's section is written by its driver, named after the batch whose job dir holds the carve. A retry
@@ -473,10 +483,13 @@ function drawFinishedLinks(){
 // The page draws its cards after fetching, so the browser's own jump to #anchor comes before the target
 // exists (2026-12-02: Needs you's link to a failed carve on done.html did nothing). Every draw calls this;
 // it scrolls once per hash, as soon as the target exists, unless the reader has scrolled meanwhile.
-let hashDone = !location.hash, hashY = window.scrollY;
+// The browser's own jump (to a target in the static HTML, e.g. #t-disk) is not the reader scrolling: compare
+// only from the load event on, and jump only once the status has been drawn.
+let hashDone = !location.hash, hashY = null;
+window.addEventListener('load', () => { hashY = window.scrollY; });
 function jumpToHash(){
-  if (hashDone) return;
-  if (Math.abs(window.scrollY - hashY) > 40) { hashDone = true; return; }
+  if (hashDone || !last) return;
+  if (hashY != null && Math.abs(window.scrollY - hashY) > 40) { hashDone = true; return; }
   // section cards move into their agent's group once agents.json is in: wait for it
   if ($id('agents-box') && (typeof agentsData === 'undefined' || !agentsData)) return;
   const t = $id(decodeURIComponent(location.hash.slice(1)));

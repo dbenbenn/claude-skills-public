@@ -65,7 +65,7 @@ function agentCard(a){
       <span class="badge ${stCls}">${esc(String(a.state).toUpperCase())}</span>
       <span class="badge">${esc(shortModel(a.model) || '?')}</span>
       <span class="badge ${a.auth === 'key' ? 'key' : 'sub'}" title="${a.auth === 'key' ? 'API key: pays per token' : 'Claude subscription'}">${a.auth === 'key' ? 'API KEY' : 'SUBSCRIPTION'}</span>
-      <span class="when">${esc(when)}</span></div>
+      <span class="when">${esc(when)}</span>${typeof GROUP !== 'undefined' && !GROUP ? `<a class="solo" href="${groupHref(a.name)}" title="This agent and its sections on a page of their own, where only their progress moves">on its own ↗</a>` : ''}</div>
     <div class="cost">${fmtUsd(a.cost)}<small>${a.cost_exact === false ? 'estimate' : a.budget ? 'of $' + a.budget : ''}</small></div>
     ${a.last_text ? `<div class="last" title="${esc(a.last_text)}">${esc(a.last_text)}</div>` : ''}
     ${goals ? `<div class="goals"><span>goal${a.goals.length > 1 ? 's' : ''}:</span>${goals}</div>` : ''}
@@ -98,9 +98,10 @@ function drawAgents(){
   if (!box || !agentsData) return;
   const A = agentsData;
   // the main page shows the running agents, the Finished page the ones that ended in the last 24 h
-  const list = VIEW === 'main' ? A.running : A.recent;
+  if (VIEW === 'section' && !GROUP) return;
+  const list = GROUP ? agentsOf('group') : VIEW === 'main' ? A.running : A.recent;
   const extra = document.createElement('div');
-  extra.innerHTML = (list.length ? '' : `<p class="empty">${VIEW === 'main' ? 'No headless agent is running.' : 'No headless agent finished in the last 24 h.'}</p>`) +
+  extra.innerHTML = (list.length ? '' : `<p class="empty">${GROUP ? `No headless agent <code>${esc(GROUP)}</code> running or finished in the last 24 h. <a href="/">The whole monitor</a>` : VIEW === 'main' ? 'No headless agent is running.' : 'No headless agent finished in the last 24 h.'}</p>`) +
     (VIEW === 'main' && A.recent.length ? `<p class="more"><a href="/page/done.html#t-agents">${A.recent.length} finished in the last 24 h →</a></p>` : '');
   box.replaceChildren(...list.map(agentGroup), ...extra.childNodes);
   if (VIEW === 'main') drawQueue(A.queue);
@@ -108,6 +109,7 @@ function drawAgents(){
   if (last && typeof drawSections === 'function') drawSections(last.sections || []);
   if (typeof drawNeeds === 'function') drawNeeds();
   if (typeof drawFinishedLinks === 'function') drawFinishedLinks();
+  if (GROUP) return;
   document.getElementById('agents-sub').textContent = (VIEW === 'main' ? `${A.running.length} running · ` : `${A.recent.length} finished in the last 24 h · `) +
     `${A.hidden ? A.hidden + ' older hidden · ' : ''}cost is list price (estimate until the run ends)`;
 }

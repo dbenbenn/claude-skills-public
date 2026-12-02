@@ -101,7 +101,7 @@ function drawGlance(){
     // row 2 (2026-12-02, dbenbenn: the quota chart was too small, load and swap could shrink): load, swap and
     // disk as stacked mini tiles, the stalls chart, and the 7-day quota as a wide chart
     el.innerHTML = chartTile('mem', 'Memory', 'wide') + chartTile('cpu', 'CPU', 'wide') + '<div class="gmini" id="gmini"></div>' +
-      (lp ? chartTile('psi', 'Stalls', 'mid') : '') + '<div class="gt gc gq" id="gt-quota"><div class="gh"><a class="gl" href="#t-quota" title="The quota card below">Quota, 7 days ›</a>' +
+      (lp ? chartTile('psi', 'Stalls', 'mid') : '') + '<div class="gt gc gq" id="gt-quota"><div class="gh"><span class="gl">Quota, 7 days</span>' +
       '<span class="gv" id="gv-quota"></span><span class="gs" id="gs-quota"></span></div><div class="gplot" id="gc-quota"></div></div>';
   }
   // memory: trouble is memory and swap nearly gone together (the banner's rule), not a full page cache
@@ -134,12 +134,16 @@ function drawGlance(){
       spark: sparkSvg(recent.filter(x => x.swap != null).map(x => [x.t, x.swap]), 120, 18, null, 'swap used, last 3 h')});
   }
   const dn = sy.disk && sy.disk.now;
-  if (dn) tiles.push({label: 'Disk', value: `${dn.free.toFixed(0)}<small> GiB free</small>`, sub: `of ${dn.total.toFixed(0)}`, href: '#t-disk',
+  if (dn) tiles.push({label: 'Disk', value: `${dn.free.toFixed(0)}<small> GiB free</small>`, sub: `of ${dn.total.toFixed(0)}`, href: '/page/system.html#t-disk',
     level: dn.free < 20 ? 'alarm' : dn.free < 40 ? 'warn' : '', title: 'The banner warns below 20 GiB free; the OAI queue stops launching below 40'});
   const q = last.quota ? last.quota.series : [], qn = [...q].reverse().find(x => x[3] != null);
   setTile('quota', {value: qn ? `${qn[3].toFixed(0)}<small> %</small>` : '—', sub: qn && qn[4] ? `resets ${fmtAt(qn[4])}` : '',
     level: qn && qn[3] >= 90 ? 'alarm' : qn && qn[3] >= 75 ? 'warn' : ''});
   if (typeof quotaChart === 'function') quotaChart('gc-quota', 3, 7 * 86400, '7-day window', true);
+  // where the numbers come from (the Quota card said so until it was dropped, 2026-12-02)
+  const qq = last.quota || {};
+  $id('gt-quota').title = qq.source === 'api' ? `From the subscription usage endpoint, polled every 5 min (last poll ${ago(Math.round(now - qq.api_t))}). Solid lines: past resets; dashed: the next`
+    : `From the newest rate-limit record in the agents' transcripts` + (qq.api_error ? `; the usage endpoint is failing: ${qq.api_error}` : '');
   $id('gmini').innerHTML = tiles.map(tileHtml).join('');
 }
 
