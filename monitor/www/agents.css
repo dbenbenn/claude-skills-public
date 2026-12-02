@@ -50,3 +50,13 @@
 .pl .livespark .spark{display:block;margin:0}
 
 .pl.idle .items{color:var(--text-muted);white-space:normal}
+
+/* an agent's group: its card, its carve sections (open), its other sections (folded) */
+.aggroup{border-top:1px solid var(--grid);padding-bottom:4px}.aggroup:first-child{border-top:0}
+.aggroup .ag{border-top:0}
+.agsecs,.agfold{margin-left:18px}
+.agsecs>.card,.agfoldbox>.card{border:1px solid var(--grid);margin:0 0 10px;padding:12px 14px}
+.agsecs>.card h2,.agfoldbox>.card h2{font-size:15px}
+.agfold{margin-top:0;margin-bottom:8px}
+.agfold>summary{cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:2px 0}
+.agfold[open]>summary{margin-bottom:6px}

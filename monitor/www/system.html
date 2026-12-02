@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>monitor: system</title>
+<link rel="icon" id="favicon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/vendor/uPlot.min.css">
+<link rel="stylesheet" href="/agents.css">
+<link rel="stylesheet" href="/glance.css">
+<script src="/vendor/uPlot.iife.min.js"></script>
+<link rel="stylesheet" href="/main.css"></head>
+<!-- The detailed System resources card on its own page (2026-12-02, dbenbenn: the glance charts at the top of the
+     main page are nearly all he needs). Same main.js, data-view="system": only drawSystem has elements to fill. -->
+<body data-view="system"><main>
+<h1 id="h1">monitor: system</h1>
+<p class="sub" id="upd">Loading…</p>
+<div class="alarm" id="alarm" role="alert" hidden></div>
+<nav class="nav" aria-label="Views"><a href="/">← Back to the monitor</a><a href="/#t-disk">Disk</a><a href="/#t-quota">Quota</a><a href="/page/done.html">Finished</a><a href="/page/publishing.html">Publishing</a></nav>
+<section class="card" aria-labelledby="t-sys">
+<h2 id="t-sys">System resources</h2>
+<p class="chart-sub">The whole machine, split by what uses it; sampled every 30 s · times in Berlin time (CET/CEST). Memory: each category's own process memory (file cache excluded): Lean (Lean, lake, the Lean slots), queue workers (the queue supervisor, headless agents and detached carve drivers), Claude sessions (interactive ones and their tools); the rest is everything else in use.</p>
+<div class="toolbar">
+  <div class="seg" role="group" aria-label="Time range" id="ranges"></div>
+  <button id="zoomed" hidden>Zoomed in · back to range</button>
+  <span class="hint">Drag across a chart to zoom · double-click to reset · hover for values</span>
+</div>
+<div class="grid2">
+<div class="chart"><h3>Memory in use</h3><p class="chart-sub" id="s-mem"></p><div id="c-mem"></div></div>
+<div class="chart"><h3>Swap in use</h3><p class="chart-sub" id="s-swap"></p><div id="c-swap"></div></div>
+<div class="chart"><h3>CPU in use</h3><p class="chart-sub" id="s-cpu"></p><div id="c-cpu"></div></div>
+<div class="chart"><h3>System load (1-min average)</h3><p class="chart-sub" id="s-load"></p><div id="c-load"></div></div>
+<div class="chart wide"><h3>Stall pressure</h3><p class="chart-sub" id="s-psi"></p><div id="c-psi"></div></div>
+</div>
+<h3 style="margin-top:16px">Lean processes</h3><div id="lean"></div>
+<div id="cleared-box" hidden><h3 style="margin-top:16px" id="t-cleared">Cleared alerts (last 24 h)</h3>
+<p class="chart-sub">Trouble that was in the red banner and has stopped: the condition is gone, the racing jobs are no longer both running, or an OOM kill is over an hour old. Repeats are one row with their worst reading.</p>
+<ul class="cleared" id="cleared"></ul></div>
+</section>
+</main>
+<script src="/main.js"></script></body></html>

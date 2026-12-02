@@ -23,7 +23,7 @@ function liveSpark(d){
   const tip = `${n} of ${ph.total} bundles, statements and pieces live` +
     (still ? `, unchanged since ${fmtAt(since)}` : ` (last change ${fmtAt(since)})`) +
     (first ? `; the first went live ${fmtAt(first[0])}` : '') + '. Click for the full chart';
-  return `<a class="livespark" href="${hrefFor(isLive((last && last.sections || []).find(x => x.id === d.section) || {state: 'running'}), 'h-' + d.section)}" title="${esc(tip)}">${sparkSvg(h, 96, 20, null, 'items live over time')}</a>`;
+  return `<a class="livespark" href="${hrefFor(secOnMain((last && last.sections || []).find(x => x.id === d.section) || {state: 'running', id: d.section}), 'h-' + d.section)}" title="${esc(tip)}">${sparkSvg(h, 96, 20, null, 'items live over time')}</a>`;
 }
 const fmtUsd = c => c == null ? '—' : '$' + (c >= 100 ? c.toFixed(0) : c.toFixed(2));
 const shortModel = m => (m || '').replace(/^claude-/, '');
@@ -38,7 +38,7 @@ function stagesHtml(d){
   const ci = d.stages.findIndex(s => s.name === d.current);
   const shown = d.stages.map((s, i) => ci >= 0 && i > ci && s.status === 'running' ? {...s, status: 'pending', stale: true} : s);
   // the label links to the carve's section card (its charts, alerts and step log)
-  const nm = sec ? `<a href="${hrefFor(isLive(sec), 'h-' + d.section)}" title="This carve's section: progress charts, alerts, logs">${esc(d.name)}</a>` : esc(d.name);
+  const nm = sec ? `<a href="${hrefFor(secOnMain(sec), 'h-' + d.section)}" title="This carve's section: progress charts, alerts, logs">${esc(d.name)}</a>` : esc(d.name);
   const lab = d.earlier ? `<span class="lab earlier" title="carve of the earlier batch ${esc(d.earlier)}, which this retry resumes">${nm}</span>` : `<span class="lab">${nm}</span>`;
   return `<div class="pl">${lab}<div class="stages" role="list">` +
     shown.map(s => `<i role="listitem" class="${s.status}${s.name === d.current ? ' cur' : ''}" title="${esc(s.name)}: ${s.stale ? 'interrupted by a stop; runs again after ' + esc(d.current) : s.status}">${esc(s.name)}</i>`).join('') +
@@ -74,18 +74,38 @@ function agentCard(a){
   </article>`;
 }
 
+// One group per agent (2026-12-02, dbenbenn: an agent's card, its carve's card and its own sections were far
+// apart): the agent card, then its carve sections and any of its sections with an alert (.agsecs), then its other
+// sections (the queue worker's goal count, the wrapper's cost) folded into one line (.agfold). main.js
+// drawSections places the section cards into these boxes; a group is kept across refreshes so the cards and
+// their charts inside it survive, and only the agent card's HTML is replaced when it changes.
+function agentGroup(a){
+  let g = document.getElementById('grp-' + a.name);
+  if (!g) {
+    g = document.createElement('div'); g.className = 'aggroup'; g.id = 'grp-' + a.name;
+    g.innerHTML = '<div class="agcard"></div><div class="agsecs"></div><details class="agfold" hidden><summary></summary><div class="agfoldbox"></div></details>';
+    const d = g.querySelector('.agfold'), k = 'monitor.agfold.' + a.name;
+    d.open = store.get(k, '0') === '1';
+    d.ontoggle = () => { store.set(k, d.open ? '1' : '0'); if (d.open && last) keepScroll(() => drawSections(last.sections || [])); };
+  }
+  const c = g.firstChild, html = agentCard(a);
+  if (c._html !== html) { c._html = html; c.innerHTML = html; }
+  return g;
+}
+
 function drawAgents(){
   const box = document.getElementById('agents-box');
   if (!box || !agentsData) return;
   const A = agentsData;
   // the main page shows the running agents, the Finished page the ones that ended in the last 24 h
-  if (VIEW === 'main') {
-    box.innerHTML = (A.running.length ? A.running.map(agentCard).join('') : '<p class="empty">No headless agent is running.</p>') +
-      (A.recent.length ? `<p class="more"><a href="/page/done.html#t-agents">${A.recent.length} finished in the last 24 h →</a></p>` : '');
-    drawQueue(A.queue);
-  } else {
-    box.innerHTML = A.recent.length ? A.recent.map(agentCard).join('') : '<p class="empty">No headless agent finished in the last 24 h.</p>';
-  }
+  const list = VIEW === 'main' ? A.running : A.recent;
+  const extra = document.createElement('div');
+  extra.innerHTML = (list.length ? '' : `<p class="empty">${VIEW === 'main' ? 'No headless agent is running.' : 'No headless agent finished in the last 24 h.'}</p>`) +
+    (VIEW === 'main' && A.recent.length ? `<p class="more"><a href="/page/done.html#t-agents">${A.recent.length} finished in the last 24 h →</a></p>` : '');
+  box.replaceChildren(...list.map(agentGroup), ...extra.childNodes);
+  if (VIEW === 'main') drawQueue(A.queue);
+  // a group that left took its section cards with it; a new one is still empty: place them again
+  if (last && typeof drawSections === 'function') drawSections(last.sections || []);
   if (typeof drawNeeds === 'function') drawNeeds();
   if (typeof drawFinishedLinks === 'function') drawFinishedLinks();
   document.getElementById('agents-sub').textContent = (VIEW === 'main' ? `${A.running.length} running · ` : `${A.recent.length} finished in the last 24 h · `) +
@@ -125,15 +145,13 @@ async function loadAgents(){
   const first = !agentsData;
   try { agentsData = await (await fetch('/agents.json?' + Date.now())).json(); } catch (e) { return; }
   keepScroll(() => {
-    drawAgents();
-    // the carve sections name the agent working on them (main.js carveView), known only from agents.json
-    if (first && last && typeof drawSections === 'function') drawSections(last.sections || []);
+    drawAgents();   // also places the section cards (main.js drawSections), which name their agent (carveView)
   });
 }
 
 // ---- quota ----
 const quotaCharts = {};
-function quotaChart(id, col, spanSecs, title){
+function quotaChart(id, col, spanSecs, title, small){   // small: the glance tile (no legend, shorter)
   const q = last && last.quota ? last.quota.series : [];
   const el = document.getElementById(id);
   if (quotaCharts[id]) { quotaCharts[id].destroy(); delete quotaCharts[id]; }
@@ -154,12 +172,13 @@ function quotaChart(id, col, spanSecs, title){
   // carry the latest value to now, or end on a gap (legend "—") once the window stopped being reported
   if (xs[xs.length-1] < now) { xs.push(now); ys.push(q[q.length-1][col] != null ? ys[ys.length-1] : null); }
   const opts = {
-    width: Math.max(260, el.clientWidth), height: 190,
+    width: Math.max(small ? 180 : 260, el.clientWidth), height: small ? 128 : 190,
     tzDate: ts => uPlot.tzDate(new Date(ts*1e3), TZ),
-    cursor: {y: false, points: {size: 6}}, legend: {live: true},
+    padding: small ? [6, 8, 0, 0] : undefined,
+    cursor: {y: false, points: {size: 6}}, legend: small ? {show: false} : {live: true},
     scales: {x: {time: true, range: () => [xmin, xmax]}, y: {range: [0, 100]}},
     axes: [{stroke: css('--text-muted'), grid: {stroke: css('--grid'), width: 1}, ticks: {stroke: css('--grid')}, font: '11px system-ui', values: xTicks, space: 60},
-           {stroke: css('--text-muted'), grid: {stroke: css('--grid'), width: 1}, ticks: {show: false}, font: '11px system-ui', size: 46, values: (u, v) => v.map(x => x + '%')}],
+           {stroke: css('--text-muted'), grid: {stroke: css('--grid'), width: 1}, ticks: {show: false}, font: '11px system-ui', size: small ? 36 : 46, space: small ? 24 : 30, values: (u, v) => v.map(x => x + '%')}],
     series: [{value: (u, v, si, idx) => idx == null ? 'latest' : fmtAt(v)},
              {label: title, stroke: css('--series-1'), fill: css('--series-1') + '22', width: 2, paths: uPlot.paths.stepped({align: 1}),
               // not hovering: the latest sample, as the other charts show

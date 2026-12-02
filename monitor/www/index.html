@@ -11,7 +11,7 @@
 <h1 id="h1">monitor</h1>
 <p class="sub" id="upd">Loading…</p>
 <div class="alarm" id="alarm" role="alert" hidden></div>
-<nav class="nav" aria-label="Views"><a href="#t-needs">Needs you</a><a href="#t-missions">Missions</a><a href="#t-handoffs">Hand-offs</a><a href="#t-agents">Headless agents</a><a href="#sections">Work in progress</a><a href="#t-sys">System</a><a href="#t-disk">Disk</a><a href="#t-quota">Quota</a><a href="/page/done.html" id="nav-done">Finished</a><a href="/page/publishing.html">Publishing</a></nav>
+<nav class="nav" aria-label="Views"><a href="#t-needs">Needs you</a><a href="#t-missions">Missions</a><a href="#t-handoffs">Hand-offs</a><a href="#t-agents">Headless agents</a><a href="#sections">Work in progress</a><a href="/page/system.html">System</a><a href="#t-disk">Disk</a><a href="#t-quota">Quota</a><a href="/page/done.html" id="nav-done">Finished</a><a href="/page/publishing.html">Publishing</a></nav>
 <section class="glance" id="glance" aria-label="At a glance"></section>
 <section class="card" aria-labelledby="t-needs">
 <h2 id="t-needs">Needs you</h2>
@@ -36,26 +36,6 @@
 <div id="sections"></div>
 <p class="more card" id="done-link"></p>
 <p class="meta" id="problems" hidden></p>
-<section class="card" aria-labelledby="t-sys">
-<h2 id="t-sys">System resources</h2>
-<p class="chart-sub">The whole machine, split by what uses it; sampled every 30 s · times in Berlin time (CET/CEST). Memory: each category's own process memory (file cache excluded): Lean (Lean, lake, the Lean slots), queue workers (the queue supervisor, headless agents and detached carve drivers), Claude sessions (interactive ones and their tools); the rest is everything else in use.</p>
-<div class="toolbar">
-  <div class="seg" role="group" aria-label="Time range" id="ranges"></div>
-  <button id="zoomed" hidden>Zoomed in · back to range</button>
-  <span class="hint">Drag across a chart to zoom · double-click to reset · hover for values</span>
-</div>
-<div class="grid2">
-<div class="chart"><h3>Memory in use</h3><p class="chart-sub" id="s-mem"></p><div id="c-mem"></div></div>
-<div class="chart"><h3>Swap in use</h3><p class="chart-sub" id="s-swap"></p><div id="c-swap"></div></div>
-<div class="chart"><h3>CPU in use</h3><p class="chart-sub" id="s-cpu"></p><div id="c-cpu"></div></div>
-<div class="chart"><h3>System load (1-min average)</h3><p class="chart-sub" id="s-load"></p><div id="c-load"></div></div>
-<div class="chart wide"><h3>Stall pressure</h3><p class="chart-sub" id="s-psi"></p><div id="c-psi"></div></div>
-</div>
-<h3 style="margin-top:16px">Lean processes</h3><div id="lean"></div>
-<div id="cleared-box" hidden><h3 style="margin-top:16px" id="t-cleared">Cleared alerts (last 24 h)</h3>
-<p class="chart-sub">Trouble that was in the red banner and has stopped: the condition is gone, the racing jobs are no longer both running, or an OOM kill is over an hour old. Repeats are one row with their worst reading.</p>
-<ul class="cleared" id="cleared"></ul></div>
-</section>
 <section class="card" aria-labelledby="t-disk">
 <h2 id="t-disk">Disk</h2>
 <p class="chart-sub" id="disk-sub">Loading…</p>

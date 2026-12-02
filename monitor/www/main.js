@@ -234,7 +234,7 @@ async function load(){
   if (!s.updated) return;
   last = s;
   keepScroll(() => {
-    $id('h1').textContent = (s.host||'machine') + (VIEW === 'done' ? ' monitor: finished work' : VIEW === 'section' ? ' monitor: one section' : ' monitor');
+    $id('h1').textContent = (s.host||'machine') + (VIEW === 'done' ? ' monitor: finished work' : VIEW === 'section' ? ' monitor: one section' : VIEW === 'system' ? ' monitor: system' : ' monitor');
     if (VIEW !== 'section') $id('upd').textContent = 'Updated ' + fmtAt(s.updated) + ' · refreshes every 30 s';
     const al = $id('alarm');
     al.hidden = !s.alerts.length;
@@ -289,19 +289,66 @@ function sectionCard(s){
   }
   return card;
 }
+// The shown agent a section belongs to (agents.js groups): a carve it works on (its card's carve rows, or the
+// carve dir under its own dir), its own section (<agent>), its wrapper's (headless-<agent>), or one whose owner
+// is its queue worker. Main page: the running agents; Finished page: the ones that ended.
+function sectionOwner(s, A){
+  if (!A) return null;
+  for (const a of A) {
+    const carve = s.id.startsWith('carve-') && ((a.phases && a.phases.dirs.some(d => d.section === s.id)) || (s.agent && s.agent.name === a.name));
+    const own = s.id === a.name || s.id === 'headless-' + a.name || (s.owner || '').startsWith('queue worker ' + a.name + ',') || s.owner === 'queue worker ' + a.name;
+    if (carve || own) return {name: a.name, carve};
+  }
+  return null;
+}
+const agentsOf = which => typeof agentsData !== 'undefined' && agentsData ? agentsData[which] : null;
+// whether a section is drawn on the main page: live, or belonging to a running agent (its failed carve, say)
+const secOnMain = s => isLive(s) || !!sectionOwner(s, agentsOf('running'));
+
 function drawSections(all){
   const box = $id('sections');
   if (!box) return;
-  const secs = SEC_ID ? all.filter(s => s.id === SEC_ID) : all.filter(s => isLive(s) === (VIEW === 'main'));
+  const secs = SEC_ID ? all.filter(s => s.id === SEC_ID) : all.filter(s => secOnMain(s) === (VIEW === 'main'));
   const keep = new Set(secs.map(s => 'sec-' + s.id));
-  for (const c of [...box.children]) if (!keep.has(c.id)) {
+  for (const c of [...document.querySelectorAll('section.card[id^="sec-"]')]) if (!keep.has(c.id)) {
     const k = c.id.slice(4); if (secCharts[k]) { secCharts[k].destroy(); delete secCharts[k]; delete secZoom[k]; }
     c.remove();
   }
-  if (!secs.length){ box.innerHTML = `<section class="card" id="sec-empty"><p class="empty">${SEC_ID ? `No section <code>${esc(SEC_ID)}</code> right now: it ended more than a day ago or never existed. <a href="/">The whole monitor</a>` : VIEW === 'main' ? 'No work in progress has a section right now.' : 'Nothing has finished in the last 24 hours.'}</p></section>`; return; }
-  secs.forEach((s, i) => {
+  // where each card goes: its agent's group (open: a live carve, or anything with an alert or STALE; folded: the
+  // rest, so on the Finished page every finished carve), else the sections list
+  const A = SEC_ID ? null : agentsOf(VIEW === 'main' ? 'running' : 'recent');
+  const place = new Map(), folded = new Map();
+  for (const s of secs) {
+    const o = sectionOwner(s, A), g = o && $id('grp-' + o.name);
+    const open = o && ((o.carve && isLive(s)) || (s.alerts || []).length || s.stale);
+    const target = !g ? box : g.querySelector(open ? '.agsecs' : '.agfoldbox');
+    if (g && !open) { if (!folded.has(g)) folded.set(g, []); folded.get(g).push(s); }
+    if (!place.has(target)) place.set(target, []);
+    place.get(target).push(s);
+  }
+  for (const g of document.querySelectorAll('.aggroup')) {
+    const f = folded.get(g) || [], d = g.querySelector('.agfold');
+    d.hidden = !f.length;
+    const sum = f.length ? `${f.length === 1 ? 'Its other section' : `Its ${f.length} other sections`}: ` + f.map(s => {
+      const p = (s.phases || [])[0]; return `${carveView(s).title}${p ? ` (${p.name} ${p.done.toLocaleString()} / ${p.total.toLocaleString()})` : ''}`; }).join(' · ') : '';
+    if (d.firstChild.textContent !== sum) d.firstChild.textContent = sum;
+  }
+  const loose = place.get(box) || [];
+  const empty = $id('sec-empty');
+  if (!loose.length) {
+    const msg = SEC_ID ? `No section <code>${esc(SEC_ID)}</code> right now: it ended more than a day ago or never existed. <a href="/">The whole monitor</a>`
+      : secs.length ? 'Every section here belongs to a headless agent and is shown under it above.'
+      : VIEW === 'main' ? 'No work in progress has a section right now.' : 'Nothing has finished in the last 24 hours.';
+    if (!empty) box.insertAdjacentHTML('afterbegin', `<section class="card" id="sec-empty"><p class="empty"></p></section>`);
+    const p = $id('sec-empty').querySelector('p'); if (p.innerHTML !== msg) p.innerHTML = msg;
+  } else if (empty) empty.remove();
+  if (!secs.length) return;
+  for (const [target, list] of place) list.forEach((s, i) => {
     const card = sectionCard(s);
-    if (box.children[i] !== card) box.insertBefore(card, box.children[i] || null);
+    if (target.children[i] !== card) target.insertBefore(card, target.children[i] || null);
+  });
+  secs.forEach(s => {
+    const card = sectionCard(s);
     const slot = k => card.querySelector('.slot-' + k);
     const ph = s.phases||[];
     const cv = carveView(s);
@@ -362,7 +409,8 @@ function phaseRow(s, p){
 function chosenPhase(s){
   const H = s.history||{}, ph = (s.phases||[]).filter(p => (H[p.name]||[]).length > 1);
   if (selected[s.id] && ph.some(p=>p.name===selected[s.id])) return selected[s.id];
-  const p = ph.find(p=>p.state==='running') || ph[ph.length-1];
+  // the last running phase is the most detailed (a carve: Build (modules) rather than Steps; dbenbenn 2026-12-02)
+  const p = ph.filter(p=>p.state==='running').pop() || ph[ph.length-1];
   return p ? p.name : null;
 }
 
@@ -429,9 +477,12 @@ let hashDone = !location.hash, hashY = window.scrollY;
 function jumpToHash(){
   if (hashDone) return;
   if (Math.abs(window.scrollY - hashY) > 40) { hashDone = true; return; }
+  // section cards move into their agent's group once agents.json is in: wait for it
+  if ($id('agents-box') && (typeof agentsData === 'undefined' || !agentsData)) return;
   const t = $id(decodeURIComponent(location.hash.slice(1)));
   if (!t) return;
   hashDone = true;
+  for (let p = t.parentElement; p; p = p.parentElement) if (p.tagName === 'DETAILS') p.open = true;
   const go = () => { t.scrollIntoView({block: 'start'}); hashY = window.scrollY; };
   go(); requestAnimationFrame(go);   // again after uPlot sizes new charts
 }

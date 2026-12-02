@@ -20,13 +20,12 @@ const gTick = v => Number.isInteger(v) || Math.abs(v) >= 10 ? v.toFixed(0) : v.t
 const gAlpha = (c, a) => /^#[0-9a-f]{6}$/i.test(c) ? c + a : c;
 
 function tileHtml({label, value, sub, href, level, spark, title}){
-  return `<a class="gt${level ? ' ' + level : ''}" href="${href}" title="${esc(title || 'Details below')}">
-    <span class="gl">${esc(label)}</span><span class="gv">${value}</span>
-    <span class="gs">${esc(sub || '')}</span>${spark || ''}</a>`;
+  return `<a class="gt gm${level ? ' ' + level : ''}" href="${href}" title="${esc(title || 'Details below')}">
+    <span class="gh"><span class="gl">${esc(label)}</span><span class="gv">${value}</span><span class="gs">${esc(sub || '')}</span></span>${spark || ''}</a>`;
 }
 
 function chartTile(id, label, cls){
-  return `<div class="gt gc ${cls || ''}" id="gt-${id}"><div class="gh"><a class="gl" href="#t-sys" title="The detailed chart, with any range">${esc(label)} ›</a>
+  return `<div class="gt gc ${cls || ''}" id="gt-${id}"><div class="gh"><a class="gl" href="/page/system.html#t-sys" title="The detailed charts, with any range, on the System page">${esc(label)} ›</a>
     <span class="gv" id="gv-${id}"></span><span class="gs" id="gs-${id}"></span></div>
     <div class="gkey" id="gk-${id}"></div><div class="gplot" id="gc-${id}"></div></div>`;
 }
@@ -99,8 +98,11 @@ function drawGlance(){
   if (key !== gKey) {
     for (const u of Object.values(gCharts)) u.destroy();
     gCharts = {}; gKey = key;
-    el.innerHTML = chartTile('mem', 'Memory', 'wide') + chartTile('cpu', 'CPU', 'wide') + chartTile('load', 'Load') +
-      (hasSwap ? chartTile('swap', 'Swap') : '') + (lp ? chartTile('psi', 'Stalls') : '') + '<div class="gmini" id="gmini"></div>';
+    // row 2 (2026-12-02, dbenbenn: the quota chart was too small, load and swap could shrink): load, swap and
+    // disk as stacked mini tiles, the stalls chart, and the 7-day quota as a wide chart
+    el.innerHTML = chartTile('mem', 'Memory', 'wide') + chartTile('cpu', 'CPU', 'wide') + '<div class="gmini" id="gmini"></div>' +
+      (lp ? chartTile('psi', 'Stalls', 'mid') : '') + '<div class="gt gc gq" id="gt-quota"><div class="gh"><a class="gl" href="#t-quota" title="The quota card below">Quota, 7 days ›</a>' +
+      '<span class="gv" id="gv-quota"></span><span class="gs" id="gs-quota"></span></div><div class="gplot" id="gc-quota"></div></div>';
   }
   // memory: trouble is memory and swap nearly gone together (the banner's rule), not a full page cache
   const memUsed = gSum(r.mem), avail = sy.free_gib, swapFree = sy.swap_free_gib || 0;
@@ -111,16 +113,6 @@ function drawGlance(){
   setTile('cpu', {value: cpu == null ? '—' : `${cpu.toFixed(1)}<small> / ${cores} cores</small>`, sub: 'busy now; scale fits the 3 h'});
   // scaled to what is visible, so a core or two of use is not lost against all of them
   gStacked('cpu', 128, recent, x => x.cpu, 'cores', (u, mn, mx) => [0, Math.min(cores, Math.max(1, Math.ceil((mx || 0) * 1.15)))]);
-  setTile('load', {value: r.load1.toFixed(2), sub: `1-min avg · ${cores} cores`, level: r.load1 > cores * 1.5 ? 'warn' : ''});
-  gLines('load', 116, recent.map(x => x.t), [{label: 'load', color: '--series-1', ys: recent.map(x => x.load1), fill: true}], 'load',
-    (u, mn, mx) => [0, Math.max(1, Math.ceil((mx || 0) * 1.15))], v => v.toFixed(2));
-  if (hasSwap) {
-    const used = sy.swap_total_gib - sy.swap_free_gib;
-    setTile('swap', {value: `${used.toFixed(1)}<small> / ${sy.swap_total_gib.toFixed(0)} GiB</small>`, sub: 'Lean spills here',
-      level: used > sy.swap_total_gib * 0.5 ? 'warn' : ''});
-    gLines('swap', 116, recent.map(x => x.t), [{label: 'swap used', color: '--series-5', ys: recent.map(x => x.swap ?? null), fill: true}], 'GiB',
-      (u, mn, mx) => [0, Math.max(1, Math.min(sy.swap_total_gib, Math.ceil((mx || 0) * 1.3)))], v => v.toFixed(1) + ' GiB');
-  }
   if (lp) {
     setTile('psi', {value: `${Math.max(lp[3], lp[5]).toFixed(1)}<small> %</small>`, sub: 'worst of memory, I/O',
       level: lp[3] > 5 || lp[5] > 20 ? 'alarm' : ''});
@@ -131,17 +123,23 @@ function drawGlance(){
         {label: 'CPU', color: '--series-1', ys: pr.map(x => x[1])}], '%',
       (u, mn, mx) => [0, Math.max(5, Math.ceil((mx || 0) * 1.15))], v => v.toFixed(1) + '%');
   }
-  // disk and quota change over days, not hours: tiles
-  const tiles = [];
+  // load, swap and disk: mini tiles, a value and the last 3 h (disk: its free space) as a sparkline
+  const tiles = [], sysHref = '/page/system.html#t-sys';
+  tiles.push({label: 'Load', value: r.load1.toFixed(2), sub: `${cores} cores`, href: sysHref, level: r.load1 > cores * 1.5 ? 'warn' : '',
+    title: '1-minute load average; the System page has the chart', spark: sparkSvg(recent.map(x => [x.t, x.load1]), 120, 18, null, 'load, last 3 h')});
+  if (hasSwap) {
+    const used = sy.swap_total_gib - sy.swap_free_gib;
+    tiles.push({label: 'Swap', value: `${used.toFixed(1)}<small> / ${sy.swap_total_gib.toFixed(0)} GiB</small>`, sub: 'Lean spills here', href: sysHref,
+      level: used > sy.swap_total_gib * 0.5 ? 'warn' : '', title: 'Swap in use; the System page has the chart',
+      spark: sparkSvg(recent.filter(x => x.swap != null).map(x => [x.t, x.swap]), 120, 18, null, 'swap used, last 3 h')});
+  }
   const dn = sy.disk && sy.disk.now;
-  if (dn) tiles.push({label: 'Disk', value: `${dn.free.toFixed(0)}<small> GiB free</small>`, sub: `${dn.used.toFixed(0)} of ${dn.total.toFixed(0)} GiB used`, href: '#t-disk',
+  if (dn) tiles.push({label: 'Disk', value: `${dn.free.toFixed(0)}<small> GiB free</small>`, sub: `of ${dn.total.toFixed(0)}`, href: '#t-disk',
     level: dn.free < 20 ? 'alarm' : dn.free < 40 ? 'warn' : '', title: 'The banner warns below 20 GiB free; the OAI queue stops launching below 40'});
   const q = last.quota ? last.quota.series : [], qn = [...q].reverse().find(x => x[3] != null);
-  if (qn) {
-    const qs = q.filter(x => x[3] != null && x[0] >= now - 7 * 86400).map(x => [x[0], x[3]]);
-    tiles.push({label: 'Quota, 7 days', value: `${qn[3].toFixed(0)}<small> %</small>`, sub: qn[4] ? `resets ${fmtDate(qn[4])}` : '', href: '#t-quota',
-      level: qn[3] >= 90 ? 'alarm' : qn[3] >= 75 ? 'warn' : '', spark: sparkSvg(qs, 120, 22, 100, '7-day quota, last 7 days')});
-  }
+  setTile('quota', {value: qn ? `${qn[3].toFixed(0)}<small> %</small>` : '—', sub: qn && qn[4] ? `resets ${fmtAt(qn[4])}` : '',
+    level: qn && qn[3] >= 90 ? 'alarm' : qn && qn[3] >= 75 ? 'warn' : ''});
+  if (typeof quotaChart === 'function') quotaChart('gc-quota', 3, 7 * 86400, '7-day window', true);
   $id('gmini').innerHTML = tiles.map(tileHtml).join('');
 }
 
@@ -171,11 +169,11 @@ function drawNeeds(){
   for (const s of last.sections || []) {
     for (const a of s.alerts || []) {
       const t = (s.alert_since || {})[a];
-      rows.push({text: `<a href="${hrefFor(isLive(s), 'h-' + s.id)}">${esc(carveView(s).title)}</a>${s.state === 'running' ? '' : ' (' + esc(s.state) + ')'}: <span class="atext">${esc(a)}</span>` +
+      rows.push({text: `<a href="${hrefFor(secOnMain(s), 'h-' + s.id)}">${esc(carveView(s).title)}</a>${s.state === 'running' ? '' : ' (' + esc(s.state) + ')'}: <span class="atext">${esc(a)}</span>` +
         (t ? ` <span class="nage" title="${s.state === 'failed' ? 'stopped' : 'first seen'} ${esc(fmtAt(t))}">· ${esc(ago(Math.max(0, Math.round(Date.now() / 1000 - t))))}</span>` : '') +
         (s.step_log ? ` · <a href="${esc(s.step_log.url)}" target="_blank" rel="noopener">${esc(s.step_log.step)} log</a>` : ''), tag: 'alert'});
     }
-    if (s.stale) rows.push({text: `<a href="${hrefFor(isLive(s), 'h-' + s.id)}">${esc(carveView(s).title)}</a> is stale: no update for ${Math.round(s.age_secs / 60)} min`, tag: 'stale'});
+    if (s.stale) rows.push({text: `<a href="${hrefFor(secOnMain(s), 'h-' + s.id)}">${esc(carveView(s).title)}</a> is stale: no update for ${Math.round(s.age_secs / 60)} min`, tag: 'stale'});
   }
   for (const p of last.problems || []) rows.push({text: 'Unreadable section file: ' + esc(p), tag: 'section'});
   const Q = agentsData && agentsData.queue;

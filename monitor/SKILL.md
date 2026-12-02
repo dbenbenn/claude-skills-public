@@ -199,7 +199,8 @@ person", so the page reads top-down by what wants attention (`www/glance.js`, `w
 4. **Hand-offs** (below): long waits a headless agent handed over before exiting.
 5. **Headless agents**: queue tiles (the need-a-person tile links to Needs you), the running agents;
    the finished ones fold into a `<details>` whose open state the browser remembers.
-6. The work-in-progress sections, then the detailed **System resources**, **Disk** and **Quota** cards.
+6. The work-in-progress sections not under an agent, then the **Disk** and **Quota** cards (System resources is
+   on `/page/system.html` since 2026-12-02).
 
 **Missions in flight.** `GET /missions.json` serves `MONITOR_HOME/missions.json`, written by the mission
 tracker (`~/claude/claude-private/tools/mission-tracker`, user unit `mission-tracker.service`; its README
@@ -275,6 +276,19 @@ and leaves Needs you; an agent that ended failed keeps the alert. Each alert's f
 `state/alerts_seen.json`; `alert_since` = that or the section's last update, whichever is earlier, shown as
 "· 21 min ago" in Needs you. Agent-card carve labels link to their section. Both pages jump to `#anchor` once
 the target is drawn (`jumpToHash` in main.js; the browser's own jump came before the cards existed).
+
+**Agent groups, System page, glance row 2** (2026-12-02; dbenbenn: an agent's card, its useless bookkeeping
+sections and its carve, the useful one, were far apart). On the main and Finished pages each shown headless agent
+(running / finished) is a group in the agents card (`agents.js` `agentGroup`, kept across refreshes): the agent
+card, then `.agsecs` with its live carve sections and any of its sections with an alert or STALE, then `.agfold`, a
+`<details>` (open state remembered per agent) with its other sections, summarized on one line. Ownership
+(`main.js` `sectionOwner`): a carve listed on its card or whose `agent` it is; the sections `<agent>`,
+`headless-<agent>`, or owned by `queue worker <agent>`. `drawSections` places every card (the rest stay under
+"Work in progress"); `secOnMain` decides the page (live, or belonging to a running agent) and every cross-page link
+uses it. A section chart defaults to the last running phase (Build (modules), not Steps). The System resources
+card is on its own page, `/page/system.html` (`data-view="system"`, main.js only); the glance chart titles link
+there. Glance row 2 (8-column grid): load, swap and disk as stacked mini tiles with 3 h sparklines, the stalls
+chart, and the 7-day quota as a wide chart (`quotaChart(..., small)`) with its reset markers.
 
 **One section on its own** (2026-11-17; dbenbenn keeps one carve's card open on a second monitor, and any change
 elsewhere drew the eye): `/page/section.html?id=<section id>`, linked as "on its own ↗" in every section heading.
