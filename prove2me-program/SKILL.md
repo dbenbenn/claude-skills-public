@@ -309,8 +309,15 @@ cited in the description (dbenbenn: a general requirement; `mission_captain.md` 
 `∃ pl externs, lib.Placeable pl ∧ GuardUniform pl ∧ MemzeroOk externs ∧ MemsetOk externs ∧
 Link.PlacedLib.LinkOk lib pl externs` (`Poly1305Debian.exists_placement_hooks`, in
 `p2m-standalone/poly1305-debian-readings`). A shared hook contract gets its own
-(`Libc.exists_hookOk_explicitBzeroSpec`). Publish it as a standalone companion after Submit, as libsodium did, prove it, and link it from
-the live description after approval.
+(`Libc.exists_hookOk_explicitBzeroSpec`).
+
+**Put it in the mission, as a conjunct of each goal** (dbenbenn 2026-12-02, ChaCha20-Poly1305: "why
+don't we include those as part of the mission?"): the goal reads "the hypotheses hold together ∧
+under them the contracts hold", and the satisfiability statement is a milestone ordered just before
+the goals. On the goal's proof path it is a genuine step, not an auxiliary result, and no proof of the
+goal can exist over vacuous hypotheses. Its witness must supply hooks for every hook contract, so it
+covers any new shared libc contract too. (libsodium and earlier missions published it as a
+standalone companion after Submit; do not repeat that.)
 
 ## After Submit: proving
 
