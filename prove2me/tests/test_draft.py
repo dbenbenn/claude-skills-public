@@ -18,7 +18,7 @@ class FakeProposal:
     """A Draft that stores what is posted; editing an item clears its confirmation, as live."""
     def __init__(self, items, miles, desc, order, goal):
         self.items, self.miles = items, miles
-        self.prop = {'id': 'P', 'status': 'Draft', 'description': desc, 'item_order': order, 'main_item_id': goal}
+        self.prop = {'id': 'P', 'status': 'Draft', 'description': desc, 'item_order': order, 'goal_item_ids': [goal]}
         self.writes = []
 
     def call(self, m, p, b=None):

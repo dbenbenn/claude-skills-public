@@ -156,7 +156,7 @@ def run(mission, go=False, call=None, repo=None):
     if got:
         todo.append(('desc', mid, 'description', new, got))
     milestones = _milestones(call, mid)
-    tids = [_tid(mrec.get('main_theorem'))] + [_tid(m.get('theorem')) or m.get('theorem_id') for m in milestones]
+    tids = [_tid(g) for g in mrec.get('goals') or [mrec.get('main_theorem')]] + [_tid(m.get('theorem')) or m.get('theorem_id') for m in milestones]
     if repo:
         tids += _bundle_ids(call, repo)
     names = {}

@@ -207,6 +207,11 @@ def same(a, b):
     return norm(a) == norm(b)
 
 
+def goals(M):
+    """The mission's goal item keys: M.GOAL (platform 0.14.0 lists goals as `goal_item_ids`)."""
+    return [M.GOAL]
+
+
 def diff(M, mdir, call, st):
     """[(key, what)] for everything that differs; also returns the live proposal."""
     items, miles, order, desc = desired(M, mdir)
@@ -242,8 +247,8 @@ def diff(M, mdir, call, st):
         bad.append(('description', 'text'))
     if d.get('item_order') != [ids.get(k) for k in order]:
         bad.append(('item_order', 'order'))
-    if d.get('main_item_id') != ids.get(M.GOAL):
-        bad.append(('goal', 'main_item_id'))
+    if (d.get('goal_item_ids') or []) != [ids.get(g) for g in goals(M)]:
+        bad.append(('goal', 'goal_item_ids'))
     return bad, d, lm
 
 
@@ -916,7 +921,7 @@ def main():
         do('PATCH', '/mission-proposals/' + pid, {'description': desc}, 'description')
     if todo & {'item_order', 'goal'} or any(w == 'missing item' for _, w in bad):
         do('PATCH', '/mission-proposals/' + pid, {'item_order': [st['items'].get(k) for k in order]}, 'order')
-        do('PATCH', '/mission-proposals/' + pid, {'main_item_id': st['items'].get(M.GOAL)}, 'goal')
+        do('PATCH', '/mission-proposals/' + pid, {'goal_item_ids': [st['items'].get(g) for g in goals(M)]}, 'goal')
     if go and conf_before:
         d2 = call('GET', '/mission-proposals/' + pid)
         d2 = d2.get('proposal', d2)
