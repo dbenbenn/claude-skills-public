@@ -49,7 +49,7 @@ def _items(mdir):
     import draft
     M = draft.load(mdir)
     items, miles, order, _ = draft.desired(M, mdir)
-    keys = [k for k in order if k in miles or k == M.GOAL]
+    keys = [k for k in order if k in miles or k in draft.goals(M)]
     out, n = [], 0
     # definitions bundles first: their source audit (source_audit.py on `Def_<name>`) inventories
     # what the source defines and checks each object has a literal definition (2026-09-29)
@@ -71,7 +71,7 @@ def _items(mdir):
             title = T.get('milestone_title') or T.get('title') or name
         # the human reviews on the platform, where milestones are M1, M2, ... in item order and
         # the goal has no number; a Lean name alone does not say which one (dbenbenn, 2026-09-29)
-        if k in miles and k != M.GOAL:
+        if k in miles and k not in draft.goals(M):
             n += 1
             label = 'M%d — %s' % (n, title)
         else:

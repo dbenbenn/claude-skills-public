@@ -22,6 +22,8 @@ data, not code: MISSION_DIR/mission.py defines
                stage-all and source_audit.py, from its published statement in Theorems/
   GOAL         the goal theorem's short name (never a milestone); 'ref:<theorem_name>' when the
                goal is already published
+  GOALS        optional: every goal in display order (at most 5, platform 0.14.0's goal_item_ids),
+               GOAL being the first; draft.goals(M) is the list every check uses
   READBACK_MODEL optional id of the model that wrote the read-backs (default claude-opus-5-5)
   NOT_LEAN     optional set of backticked names in the prose that are not Lean (C identifiers, file
                names, an upstream name the republication changed); the dead-reference check skips them
@@ -158,15 +160,15 @@ def desired(M, mdir):
     for R in M.REFERENCES:
         # a referenced definition bundle is an item, not an attack target: no milestone_title
         # a published goal is a reference too (QFS): it keeps its milestone text for the audits
-        if R.get('milestone_title') and 'ref:' + R['theorem_name'] != M.GOAL:
+        if R.get('milestone_title') and 'ref:' + R['theorem_name'] not in goals(M):
             miles['ref:' + R['theorem_name']] = (R['milestone_title'], R['milestone_description'])
     for T in M.THEOREMS:
-        if T['name'] != M.GOAL:
+        if T['name'] not in goals(M):
             miles[T['name']] = (T['milestone_title'], T['milestone_description'])
     order = getattr(M, 'ORDER', None) or ([D['name'] for D in M.DEFINITIONS]
              + ['ref:' + R['theorem_name'] for R in M.REFERENCES] + [T['name'] for T in M.THEOREMS])
-    # the goal is always last, also when it is a published reference
-    order = [k for k in order if k != M.GOAL] + [M.GOAL]
+    # the goals are always last, in GOALS order, also when one is a published reference
+    order = [k for k in order if k not in goals(M)] + goals(M)
     desc = open(os.path.join(mdir, 'description.md'), encoding='utf-8').read()
     return items, miles, order, desc
 
@@ -208,8 +210,10 @@ def same(a, b):
 
 
 def goals(M):
-    """The mission's goal item keys: M.GOAL (platform 0.14.0 lists goals as `goal_item_ids`)."""
-    return [M.GOAL]
+    """The mission's goal item keys, in display order: M.GOALS when the mission has several (platform
+    0.14.0: `goal_item_ids`, at most 5; a source with several main results gets one goal each), else
+    [M.GOAL]. M.GOAL is then the first of GOALS."""
+    return list(getattr(M, 'GOALS', None) or [M.GOAL])
 
 
 def diff(M, mdir, call, st):
@@ -277,7 +281,7 @@ def unneeded_refs(M, mdir, items, miles, call):
     keep = getattr(M, 'KEEP_REFS', {}) or {}
     imp = lambda t: (set(re.findall(r'^(?:public\s+)?(?:meta\s+)?import\s+Definitions\.Def_(\w+)', t or '', re.M)),
                      set(re.findall(r"^(?:public\s+)?(?:meta\s+)?import\s+Theorems\.(Thm_[\w']+)", t or '', re.M)))
-    roots = {M.GOAL} | set(miles)
+    roots = set(goals(M)) | set(miles)
     defs, thms, seen_pre = set(), set(), []
     for k in roots:
         it = items.get(k) or {}
@@ -719,18 +723,21 @@ def goal_unquoted(M, items):
     the quoted source sentence -- is not uploaded. Unless its natural-language statement quotes the
     sentence, the Draft shows the goal only as a paraphrase, and the live-Draft quote recheck
     never sees it (QFS and Monod, 2026-09-27)."""
-    it = items.get(M.GOAL) or {}
-    if it.get('kind') != 'theorem':
-        return []                               # a published goal: its NLS is patched by hand
-    T = [T for T in M.THEOREMS if T['name'] == M.GOAL][0]
-    nls = norm(it.get('natural_language_statement'))
-    q = re.search(r'“(.+?)”', norm(T.get('milestone_description')))
-    if q and norm(q.group(1))[:80] in nls:
-        return []
-    if not q and '“' in nls:
-        return []
-    return [(M.GOAL, "goal's natural-language statement does not quote the source sentence "
-                     '(the goal has no milestone, so that is the only place it can appear)')]
+    out = []
+    for g in goals(M):
+        it = items.get(g) or {}
+        if it.get('kind') != 'theorem':
+            continue                            # a published goal: its NLS is patched by hand
+        T = [T for T in M.THEOREMS if T['name'] == g][0]
+        nls = norm(it.get('natural_language_statement'))
+        q = re.search(r'“(.+?)”', norm(T.get('milestone_description')))
+        if q and norm(q.group(1))[:80] in nls:
+            continue
+        if not q and '“' in nls:
+            continue
+        out.append((g, "goal's natural-language statement does not quote the source sentence "
+                       '(the goal has no milestone, so that is the only place it can appear)'))
+    return out
 
 
 def declared_name_mismatch(items):
