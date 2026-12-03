@@ -4641,3 +4641,24 @@ def test_split_ifs_with_names_are_binders_not_references():
     assert not C._tactic_binder_name(*at('  split_ifs with H\n  · rw [H]\n', 'H', 1))
     assert not C._tactic_binder_name(*at('  split_ifs\n  exact H\n', 'H'))
     assert not C._tactic_binder_name(*at('  split_ifs with a <;> exact H\n', 'H'))
+
+
+# Batteries' `open private x from Solutions.F.M` copied into a carved file names a port module
+# ("unknown module Solutions.OAIQ684.…", q684 2026-12-03). A carved file holds the declaration
+# itself (deprivatized), so the command goes.
+
+def test_an_open_private_command_is_dropped():
+    from p2mlib.leaninfo import Command, Pos
+    p = Pos(1, 0, 0)
+    def cmd(i, kind, decl_kind=None, names=()):
+        return Command(index=i, kind=kind, start=p, end=p, namespace='', opens=[], attrs=[],
+                       names=list(names), decl_kind=decl_kind, context=[(None, [])], idents=[])
+    cmds = [cmd(0, 'Lean.Parser.Command.declaration', 'definition', ['keep']),
+            cmd(1, 'Batteries.Tactic.openPrivate')]
+    info = type('I', (), {'commands': cmds})()
+    g = type('G', (), {'infos': {'M': info}, '_scoped_cmds': set(),
+                       'scope_opens': staticmethod(lambda *a: [])})()
+    carver = C.Carver.__new__(C.Carver)
+    carver.g = g
+    drop = carver._drops('M', {0}, {'keep'})
+    assert 1 in drop and 0 not in drop

@@ -4129,6 +4129,10 @@ class Carver:
                     drop.add(c.index)
                 elif not _is_local(leanedit.text(info, c.index)):
                     keep_global.add(c.index)
+            elif c.short_kind == 'openPrivate':
+                # Batteries' `open private x from Solutions.F.M` names a port module, which a carved
+                # file cannot ("unknown module", q684 2026-12-03); the file holds x itself
+                drop.add(c.index)
             elif c.short_kind in SEAL_COMMANDS:
                 # `unseal compactMean` with compactMean carved elsewhere: "Unknown constant" (GRHLean
                 # level-2 bundle T010, 2026-11-27); it goes with its targets, like an attribute
