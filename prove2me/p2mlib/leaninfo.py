@@ -29,6 +29,7 @@ import re
 import shutil
 import struct
 import subprocess
+import time
 from dataclasses import dataclass, field
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -392,8 +393,8 @@ def build_module(path, module, olean, ilean, options=BUILD_OPTIONS, ws=None, tim
     # (lean-cap gives untimed calls two since 2026-10-28)
     env = dict(os.environ, LEAN_NUM_THREADS='1')
 
-    def info(extra, o, i):
-        args = ['lake', 'env', exe, path, '--idents', '--module', module, '--no-decls'] + \
+    def info(extra, o, i, bound=()):
+        args = list(bound) + ['lake', 'env', exe, path, '--idents', '--module', module, '--no-decls'] + \
             ['-D' + x for x in tuple(options) + extra] + ['--olean', o, '--ilean', i]
         r = subprocess.run(args, cwd=ws, capture_output=True, text=True, timeout=timeout, env=env)
         out = r.stdout.strip().split('\n')[-1] if r.stdout.strip() else ''
@@ -421,6 +422,7 @@ def build_module(path, module, olean, ilean, options=BUILD_OPTIONS, ws=None, tim
         # oaiq-122: LeanInfo elaborates synchronously (Elab.async false, to read every value), which spends more
         # heartbeats than `lean`'s asynchronous proofs; a module the verifier would accept failed here. Build it as
         # `lean` does, then take the reading with the limit lifted (written to scratch outputs, then dropped).
+        t0 = time.monotonic()
         r = subprocess.run(['lake', 'env', 'lean', '-o', olean, '-i', ilean] + ['-D' + o for o in options] + [path],
                            cwd=ws, capture_output=True, text=True, timeout=timeout, env=env)
         if r.returncode:
@@ -428,10 +430,14 @@ def build_module(path, module, olean, ilean, options=BUILD_OPTIONS, ws=None, tim
             lerrs = [l for l in (r.stdout + r.stderr).split('\n') if re.match(r'\S.*:\d+:\d+: error', l)]
             return False, secs, lerrs or ['%s:1:0: error: lean exit %s' % (path, r.returncode)]
         o, i = olean + '.reading.olean', ilean + '.reading.ilean'
-        data, secs, errs = info(('maxHeartbeats=0',), o, i)
+        # the unlimited reading can loop where `lean` does not (q684: 20 min, once 4.9 h), and subprocess's timeout
+        # kills only `lake env`: GNU timeout kills the whole group
+        wall = time.monotonic() - t0
+        bound = int(min(timeout, max(600, 20 * wall)))
+        data, secs, errs = info(('maxHeartbeats=0',), o, i, ('timeout', '-s', 'KILL', str(bound)))
         drop(o, i)
         if errs:
-            return True, secs, []        # built; `carve.py graph` reads it itself
+            return True, secs or wall, []        # built; `carve.py graph` reads it itself
     os.makedirs(CACHE, exist_ok=True)
     with open(os.path.join(CACHE, key + '.json'), 'w') as f:
         json.dump(data, f)

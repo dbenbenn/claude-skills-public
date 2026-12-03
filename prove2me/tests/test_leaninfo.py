@@ -356,6 +356,31 @@ def test_build_module_falls_back_to_lean_on_heartbeats(monkeypatch, tmp_path):
     assert os.listdir(str(tmp_path / 'cache'))
 
 
+def test_build_module_bounds_the_unlimited_reading_and_keeps_the_build(monkeypatch, tmp_path):
+    # q684: a `def` whose compiler pass looped under synchronous elaboration ran 20 min (4.9 h in an earlier carve) in
+    # the maxHeartbeats=0 reading. subprocess's own timeout kills only `lake env`, so GNU timeout wraps the call.
+    monkeypatch.setattr(LI, 'CACHE', str(tmp_path / 'cache'))
+    monkeypatch.setattr(LI, 'native_tool', lambda ws: '/bin/leaninfo')
+    ws = _ws(tmp_path)
+    f = tmp_path / 'ws' / 'M.lean'
+    f.write_text('structure S where\n')
+    seen = []
+    inner = _hb_fake(f, seen)
+
+    def fake(args, **k):
+        if '-DmaxHeartbeats=0' in args:
+            seen.append(args)
+            return _Done(rc=-9, out='')        # killed at the bound
+        return inner(args, **k)
+    monkeypatch.setattr(LI.subprocess, 'run', fake)
+    out = str(tmp_path / 'out' / 'M')
+    ok, secs, errs = LI.build_module(str(f), 'P.M', out + '.olean', out + '.ilean', ws=ws)
+    assert ok and errs == [] and os.path.exists(out + '.olean'), (ok, errs)
+    reading = seen[-1]
+    assert reading[:3] == ['timeout', '-s', 'KILL'] and 600 <= int(reading[3]) <= 3000, reading[:5]
+    assert not os.path.exists(str(tmp_path / 'cache')) or not os.listdir(str(tmp_path / 'cache'))
+
+
 def test_build_module_reports_lean_errors_when_lean_fails_too(monkeypatch, tmp_path):
     monkeypatch.setattr(LI, 'CACHE', str(tmp_path / 'cache'))
     monkeypatch.setattr(LI, 'native_tool', lambda ws: '/bin/leaninfo')
