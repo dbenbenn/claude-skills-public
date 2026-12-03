@@ -111,8 +111,7 @@ function drawAgents(){
   // the main page shows the running agents, the Finished page the ones that ended in the last 24 h
   if (VIEW === 'section' && !GROUP) return;
   const list = GROUP ? agentsOf('group') : VIEW === 'main' ? A.running : A.recent;
-  const extraHtml = (list.length ? '' : `<p class="empty">${GROUP ? `No headless agent <code>${esc(GROUP)}</code> running or finished in the last 24 h. <a href="/">The whole monitor</a>` : VIEW === 'main' ? 'No headless agent is running.' : 'No headless agent finished in the last 24 h.'}</p>`) +
-    (VIEW === 'main' && A.recent.length ? `<p class="more"><a href="/page/done.html#t-agents">${A.recent.length} finished in the last 24 h →</a></p>` : '');
+  const extraHtml = (list.length ? '' : `<p class="empty">${GROUP ? `No headless agent <code>${esc(GROUP)}</code> running or finished in the last 24 h. <a href="/">The whole monitor</a>` : VIEW === 'main' ? 'No headless agent is running.' : 'No headless agent finished in the last 24 h.'}</p>`);
   // Keyed update: a group is moved only when it is out of place, never detached and re-added as a matter of
   // course, since a detached iframe reloads (2026-12-02: the embedded log reset its filter and scroll every 15 s)
   const want = [...list.map(agentGroup)];
@@ -128,8 +127,11 @@ function drawAgents(){
   if (typeof drawNeeds === 'function') drawNeeds();
   if (typeof drawFinishedLinks === 'function') drawFinishedLinks();
   if (GROUP) return;
-  document.getElementById('agents-sub').textContent = (VIEW === 'main' ? `${A.running.length} running · ` : `${A.recent.length} finished in the last 24 h · `) +
-    `${A.hidden ? A.hidden + ' older hidden · ' : ''}cost is list price (estimate until the run ends)`;
+  // the link to the finished ones sits in this line at the top of the card (2026-12-03, dbenbenn: at the bottom
+  // it was too hard to find)
+  const sub = (VIEW === 'main' ? `${A.running.length} running · ` + (A.recent.length ? `<a href="/page/done.html#t-agents">${A.recent.length} finished in the last 24 h →</a> · ` : '')
+      : `${A.recent.length} finished in the last 24 h · `) + `${A.hidden ? A.hidden + ' older hidden · ' : ''}cost is list price (estimate until the run ends)`;
+  const se = document.getElementById('agents-sub'); if (se.innerHTML !== sub) se.innerHTML = sub;
 }
 
 // one queue group as a list row (also the Needs-you card's)
