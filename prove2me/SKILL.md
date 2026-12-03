@@ -117,6 +117,9 @@ human only at the decision points marked in the expansions: the item list, the g
 
 **Standing permissions** (dbenbenn's; act, then report in a line). Disproofs, restating to match the
 source, a mission's repo, stale live text and the paper's own Lean sit with their steps; the rest:
+- submit a disproof of any false Open statement, on our missions and on other captains' alike, and post
+  comments on any mission's discussion (dbenbenn 2026-12-03: "Disproofs are always allowed; not
+  'destructive' in any sense. And sure you can always post a comment too.");
 - submit any proof we have, including another route to a proved theorem (2026-10-02; Expansion 10's
   meaningfully-different rule still applies);
 - publish a new statement that a reduction needs (a cited result in full as its Open leaf) and
