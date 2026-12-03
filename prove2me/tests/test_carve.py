@@ -4675,3 +4675,17 @@ def test_scope_opens_reads_a_token_through_the_namespaces_already_open():
     info = NS(commands=[op('V', 'CR'), op('SB')])
     c = NS(context=[(None, [0, 1])], heads=[], idents=[], namespace='A.W')
     assert g.scope_opens(info, c, 'M') == ['A.V', 'A.V.CR', 'A.V.CR.SB']
+
+
+def test_a_dropped_open_private_leaves_aliases_for_the_short_names_it_gave():
+    # q684: `open private prefixWitnesses from …MonomialHistory` in another namespace; the command
+    # was dropped and the bundle failed "Unknown identifier `prefixWitnesses`"
+    from types import SimpleNamespace as NS
+    M = 'Solutions.F.History'
+    carver = C.Carver.__new__(C.Carver)
+    carver.g = NS(consts={'_private.%s.0.A.B.prefixW' % M: {}, '_private.%s.0.A.C.Phase.emit' % M: {},
+                          '_private.%s.0.A.B.gone' % M: {}, '_private.Solutions.F.Other.0.A.D.prefixW': {}})
+    out = carver._private_aliases('open private prefixW Phase.emit gone from\n  %s' % M,
+                                  {'A.B.prefixW', 'A.C.Phase.emit', 'A.D.prefixW'})
+    assert out == 'open _root_.A.B (prefixW)\nopen _root_.A.C (Phase.emit)'
+    assert carver._private_aliases('open private gone from %s' % M, set()) == ''

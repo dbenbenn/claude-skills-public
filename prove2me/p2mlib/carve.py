@@ -4218,6 +4218,22 @@ class Carver:
         return drop
 
     # ---------------------------------------------------------- one module
+    def _private_aliases(self, text, have):
+        """What a dropped `open private a b from M` gave: `open _root_.N (a)` for each name whose
+        declaration `N.a` of M the carved file has (deprivatized there), else nothing."""
+        head = re.match(r'\s*open\s+private\s+(.*?)\s+from\s+(.*)', text, re.S)
+        if not head:
+            return ''
+        out = []
+        for a in head.group(1).split():
+            for mod in head.group(2).split():
+                pre = '_private.%s.0.' % mod
+                for n in sorted(self.g.consts):
+                    full = pubname(n)
+                    if n.startswith(pre) and full.endswith('.' + a) and full in have:
+                        out.append('open _root_.%s (%s)' % (full[:-len(a) - 1], a))
+        return '\n'.join(dict.fromkeys(out))
+
     def _module(self, m, kept, drop, have, alive, deprivatize, sorry, rename):
         g, info = self.g, self.g.infos[m]
         keep_names = self.keep_names
@@ -4246,6 +4262,12 @@ class Carver:
         inst_names = getattr(g, 'instance_names', None) or {}
         reactivated, local_attrs = set(), set()
         for c in info.commands:
+            if c.short_kind == 'openPrivate' and c.index in drop:
+                alias = self._private_aliases(leanedit.text(info, c.index), have)
+                if alias:
+                    drop.discard(c.index)
+                    reps[c.index] = alias
+                continue
             if c.index in drop:
                 continue
             edits = []
