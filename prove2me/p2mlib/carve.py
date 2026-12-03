@@ -918,12 +918,13 @@ class Graph:
         d = self.consts[n]['m']
         return d == m if n.startswith('_private.') else self.sees(m, d)
 
-    def open_targets(self, tok, ns, m):
-        """The project namespaces `open tok`, written in namespace ns of module m, opened."""
+    def open_targets(self, tok, ns, m, opened=()):
+        """The project namespaces `open tok`, written in namespace ns of module m with `opened`
+        already open, opened."""
         if tok.startswith('_root_.'):
             cands = [tok[len('_root_.'):]]
         else:
-            cands = [join(p, tok) for p in prefixes(ns)]
+            cands = list(dict.fromkeys([join(p, tok) for p in prefixes(ns)] + [join(o, tok) for o in opened]))
         return [c for c in cands if self.ns_existed(c, m)]
 
     def scope_opens(self, info, c, m):
@@ -935,12 +936,12 @@ class Graph:
             if oc.short_kind == 'open':
                 for idn in oc.idents or []:
                     if idn['role'] == 'open':
-                        out += self.open_targets(idn['name'], oc.namespace, m)
+                        out += self.open_targets(idn['name'], oc.namespace, m, out)
         for h in c.heads or []:
             if _head_kind(h) == 'open':
                 for idn in c.idents or []:
                     if idn['role'] == 'open' and h['start'] <= idn['start'] < h['end']:
-                        out += self.open_targets(idn['name'], c.namespace, m)
+                        out += self.open_targets(idn['name'], c.namespace, m, out)
         return list(dict.fromkeys(out))
 
     def scope_vars(self, info, c):

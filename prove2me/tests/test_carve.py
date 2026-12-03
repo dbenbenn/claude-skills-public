@@ -4662,3 +4662,16 @@ def test_an_open_private_command_is_dropped():
     carver.g = g
     drop = carver._drops('M', {0}, {'keep'})
     assert 1 in drop and 0 not in drop
+
+
+def test_scope_opens_reads_a_token_through_the_namespaces_already_open():
+    # q684: `open VPVNP CompressorRecords` then `open ShrinkBlockInputs` in a bundle without
+    # CompressorRecords.ShrinkBlockInputs. The two later tokens read through earlier opens; missed,
+    # the dead one passed for a Mathlib namespace and stayed ("unknown namespace `ShrinkBlockInputs`")
+    from types import SimpleNamespace as NS
+    g = C.Graph.__new__(C.Graph)
+    g.ns_existed = lambda x, m, before=None: x in ('A.V', 'A.V.CR', 'A.V.CR.SB')
+    op = lambda *toks: NS(short_kind='open', namespace='A.W', idents=[{'role': 'open', 'name': t} for t in toks])
+    info = NS(commands=[op('V', 'CR'), op('SB')])
+    c = NS(context=[(None, [0, 1])], heads=[], idents=[], namespace='A.W')
+    assert g.scope_opens(info, c, 'M') == ['A.V', 'A.V.CR', 'A.V.CR.SB']
