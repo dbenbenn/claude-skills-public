@@ -237,6 +237,24 @@ automated; do it by hand and say so in the hand-over).
   one byte past a block boundary with `mres = 0`, which `MresOk` forbids, so `∃ Rep, GcmOk Rep` was
   false; `GcmView` lacked "|C| is a multiple of 16". A caveat auditor caught it, not the checks.
 
+- **A whole library: a native harness.** `#eval` is too slow once a closure has thousands of words and
+  hooks that call back. ChaCha20-Poly1305 (2026-12-03, `chacha20-poly1305-boringssl-aarch64/lean/`) used a
+  lake project requiring `arm64-semantics-p2m` by path, the bundles copied in under a non-`Definitions`
+  module name, and a `lean_exe` driving `V2.fetchMem`/`V2.execDecoded` with Lean-function hooks: an
+  allocator that unmaps on `free` (use after free faults), `pthread_*` with failure injection, a callback
+  such as `pthread_once`'s routine run as program code on a scratch stack of its own. Map only the
+  contract's footprint, the stack frame exactly as the contract states it. Three traps cost an evening:
+  the semantics' memory is a closure chain, one layer per stored byte, so materialize the writable
+  regions every few hundred steps and mark the builders `@[noinline]` (the compiler otherwise floats the
+  rebuild into the lookup closure and redoes it on every read); serve read-only segments once per call;
+  and make the harness refuse overlapping test regions, since the later mapping silently wins (three
+  pointer-edge "failures" that day were test layouts, a wrapping output landing on the key).
+- **Frames from a static bound, checked by execution.** A linear scan of `sp` adjustments is wrong
+  when the compiler places an epilogue before a call site in address order (it gave 5,376 for a
+  function that needs 5,456). For single-frame functions take every call as made below the whole frame
+  and every tail call (`b`, `br`) after it is released, add 4096 per hook call, follow indirect calls
+  through the method tables by hand, and run each contract with exactly that frame mapped.
+
 A disproof found while the proposal is In review stops the review; `prove2me` says what to do.
 
 ## What the source audit is for
