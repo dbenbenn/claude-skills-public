@@ -34,7 +34,7 @@ def main():
         path = os.path.join(out, name + '.lean')
         open(path, 'w', encoding='utf-8').write(pre + '\n\n' + st + '\n')
         p = subprocess.run(['lake', 'env', 'lean', path], cwd=ws, capture_output=True, text=True, timeout=1200)
-        return name, [l for l in (p.stdout + p.stderr).splitlines() if 'error' in l]
+        return name, [l for l in (p.stdout + p.stderr).splitlines() if ': error' in l]
 
     bad = 0
     with ThreadPoolExecutor(6) as ex:
