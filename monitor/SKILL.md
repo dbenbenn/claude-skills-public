@@ -288,7 +288,9 @@ card, then `.agsecs` with its live carve sections and any of its sections with a
 uses it. A section chart defaults to the last running phase (Build (modules), not Steps). The System resources
 card is on its own page, `/page/system.html` (`data-view="system"`, main.js only); the glance chart titles link
 there. Glance row 2 (8-column grid): load, swap and disk as stacked mini tiles with 3 h sparklines, the stalls
-chart, and the 7-day quota as a wide chart (`quotaChart(..., small)`) with its reset markers.
+chart, and the 7-day quota as a wide chart (`quotaChart(..., small)`) with its reset markers. Since 2026-12-04 (dbenbenn) the quota chart shares the glance cursor (sync key `glance`, matched by time, so
+hovering a 3 h chart marks that moment on the quota chart and the reverse) and has a key line with the time and the value in force
+then (`agents.js` `quotaKey`; "—" right of now, where the chart runs on to the next reset).
 
 Later on 2026-12-02 (dbenbenn): the Quota card is gone (the glance chart replaced it; its source and any endpoint
 error are the glance tile's tooltip), the Disk card moved to the System page (now "System and disk"; the glance

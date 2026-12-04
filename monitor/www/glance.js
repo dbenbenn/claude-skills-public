@@ -102,7 +102,7 @@ function drawGlance(){
     // disk as stacked mini tiles, the stalls chart, and the 7-day quota as a wide chart
     el.innerHTML = chartTile('mem', 'Memory', 'wide') + chartTile('cpu', 'CPU', 'wide') + '<div class="gmini" id="gmini"></div>' +
       (lp ? chartTile('psi', 'Stalls', 'mid') : '') + '<div class="gt gc gq" id="gt-quota"><div class="gh"><span class="gl">Quota, 7 days</span>' +
-      '<span class="gv" id="gv-quota"></span><span class="gs" id="gs-quota"></span></div><div class="gplot" id="gc-quota"></div></div>';
+      '<span class="gv" id="gv-quota"></span><span class="gs" id="gs-quota"></span></div><div class="gkey" id="gk-quota"></div><div class="gplot" id="gc-quota"></div></div>';
   }
   // memory: trouble is memory and swap nearly gone together (the banner's rule), not a full page cache
   const memUsed = gSum(r.mem), avail = sy.free_gib, swapFree = sy.swap_free_gib || 0;

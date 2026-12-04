@@ -194,10 +194,13 @@ function quotaChart(id, col, spanSecs, title, small){   // small: the glance til
   // carry the latest value to now, or end on a gap (legend "—") once the window stopped being reported
   if (xs[xs.length-1] < now) { xs.push(now); ys.push(q[q.length-1][col] != null ? ys[ys.length-1] : null); }
   const opts = {
-    width: Math.max(small ? 180 : 260, el.clientWidth), height: small ? 128 : 190,
+    width: Math.max(small ? 180 : 260, el.clientWidth), height: small ? 116 : 190,
     tzDate: ts => uPlot.tzDate(new Date(ts*1e3), TZ),
     padding: small ? [6, 8, 0, 0] : undefined,
-    cursor: {y: false, points: {size: 6}}, legend: small ? {show: false} : {live: true},
+    // the glance tile shares the glance charts' cursor (synced by time) and reads it in its key line, as they do
+    cursor: small ? {y: false, sync: {key: 'glance'}, drag: {x: false, y: false, setScale: false}, points: {size: 5}} : {y: false, points: {size: 6}},
+    select: small ? {show: false} : undefined,
+    legend: small ? {show: false} : {live: true},
     scales: {x: {time: true, range: () => [xmin, xmax]}, y: {range: [0, 100]}},
     axes: [{stroke: css('--text-muted'), grid: {stroke: css('--grid'), width: 1}, ticks: {stroke: css('--grid')}, font: '11px system-ui', values: xTicks, space: 60},
            {stroke: css('--text-muted'), grid: {stroke: css('--grid'), width: 1}, ticks: {show: false}, font: '11px system-ui', size: small ? 36 : 46, space: small ? 24 : 30, values: (u, v) => v.map(x => x + '%')}],
@@ -205,7 +208,7 @@ function quotaChart(id, col, spanSecs, title, small){   // small: the glance til
              {label: title, stroke: css('--series-1'), fill: css('--series-1') + '22', width: 2, paths: uPlot.paths.stepped({align: 1}),
               // not hovering: the latest sample, as the other charts show
               value: (u, v, si, idx) => { const r = idx == null ? u.data[1][lastIdx(u)] : v; return r == null ? '—' : r.toFixed(1) + '%'; }}],
-    hooks: {draw: [u => {         // reset markers: solid for past resets, dashed for the coming one
+    hooks: {setCursor: small ? [u => quotaKey(id, u, xs, ys)] : [], draw: [u => {         // reset markers: solid for past resets, dashed for the coming one
       const c = u.ctx; c.save(); c.lineWidth = 1; c.strokeStyle = css('--text-muted'); c.fillStyle = css('--text-muted'); c.font = '11px system-ui';
       for (const t of resets) { const x = Math.round(u.valToPos(t, 'x', true)); if (x < u.bbox.left || x > u.bbox.left + u.bbox.width) continue;
         c.setLineDash(t === next ? [4, 4] : []); c.beginPath(); c.moveTo(x, u.bbox.top); c.lineTo(x, u.bbox.top + u.bbox.height); c.stroke();
@@ -213,6 +216,19 @@ function quotaChart(id, col, spanSecs, title, small){   // small: the glance til
       c.restore(); }]},
   };
   quotaCharts[id] = new uPlot(opts, [xs, ys], el);
+  if (small) quotaKey(id, quotaCharts[id], xs, ys);
+}
+
+// the glance quota tile's key: the time under the cursor and the step value in force then (the latest when not hovering)
+function quotaKey(id, u, xs, ys){
+  const k = document.getElementById(id.replace(/^gc-/, 'gk-'));
+  if (!k) return;
+  const left = u.cursor.left, t = left == null || left < 0 ? null : u.posToVal(left, 'x');
+  let j = xs.length - 1;
+  if (t != null) { while (j > 0 && xs[j] > t) j--; if (xs[j] > t) j = -1; }
+  const v = j >= 0 && !(t > xs[xs.length - 1]) ? ys[j] : null;   // right of now (up to the next reset) has no value yet
+  k.innerHTML = (t == null ? '' : `<span class="gkt">${esc(fmtAt(t))}</span>`) +
+    `<span><i style="background:var(--series-1)"></i>7-day <b>${v == null ? '—' : v.toFixed(1) + '%'}</b></span>`;
 }
 
 function drawQuota(){
