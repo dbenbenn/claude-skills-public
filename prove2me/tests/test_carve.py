@@ -1602,6 +1602,27 @@ def test_a_patch_only_a_frozen_file_would_take_fails_gen_and_a_thawed_file_takes
     run2('gen', str(cfg2))
 
 
+
+def test_gen_noncomputable_accepts_a_patch_the_published_copy_carries(tmp_path):
+    """q684: `noncomputable` is added after the patches, so the published copy of a patched definition
+    reads `noncomputable def`; the patch is still carried and `gen` must not call it frozen-only."""
+    old = 'def quad (n : Nat)'
+    pat = tmp_path / 'patches.json'
+    pat.write_text(json.dumps([{'literal_old': old, 'literal_new': '-- patched\n' + old, 'why': 'x'}]))
+    cfg, work, out, run = _carve_cli(tmp_path, 'first', patches=str(pat), noncomputable=True)
+    run('plan', str(cfg))
+    run('gen', str(cfg))
+    assert '-- patched\nnoncomputable ' + old in (out / 'lib' / 'Def_CDB002.lean').read_text()
+    pub = tmp_path / 'published'
+    pub.mkdir()
+    for b in ('CDB000', 'CDB002'):
+        (pub / ('Def_%s.lean' % b)).write_bytes((out / 'lib' / ('Def_%s.lean' % b)).read_bytes())
+    frozen = {'plan': str(work / 'plan.json'), 'bundles': ['CDB000', 'CDB002'], 'lib': str(pub)}
+    cfg2, work2, out2, run2 = _carve_cli(tmp_path, 'second', frozen=frozen, patches=str(pat), noncomputable=True)
+    run2('plan', str(cfg2))
+    run2('gen', str(cfg2))
+    assert (out2 / 'lib' / 'Def_CDB002.lean').read_bytes() == (pub / 'Def_CDB002.lean').read_bytes()
+
 def test_gen_refuses_a_frozen_bundle_without_a_published_copy(tmp_path):
     cfg, work, out, run = _carve_cli(tmp_path, 'first')
     run('plan', str(cfg))

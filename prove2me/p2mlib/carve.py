@@ -5683,7 +5683,9 @@ def generate(g, plan, out, what=('bundles', 'stubs', 'pieces'), names=None, exte
             if pt['literal_old'] in txt:
                 txt = txt.replace(pt['literal_old'], pt['literal_new'])
                 old, new = pt['literal_old'], pt['literal_new']
-                if published is None or old not in published or (new and old in new and new in published):
+                carried = noncomputable_definitions(new) if noncomputable else new   # added after the patches (q684)
+                if published is None or old not in published or (new and old in new and
+                                                                (new in published or carried in published)):
                     used.add(old)          # written, or the published copy carries it already
                 else:
                     frozen_hits.append((old, base))
