@@ -20,7 +20,8 @@ openai/math at `adc7f12`.
 ## Search first
 
 - **Search prove2.me before publishing anything**, for the goal and for each named result
-  (`/theorems?theorem_name=`, `/definitions?q=`, by title). Someone else's existing statement is
+  (`/theorems?theorem_name=`, `/definitions?q=`, by title, and by meaning with the local `fp "…"`:
+  SKILL.md, Expansion 2, *Local search*). Someone else's existing statement is
   imported or proved, never published a second time. If the goal overlaps published work or is
   already proved, see "After publishing" (**Overlap with someone else's published work**, **A goal
   someone else has already proved**). Also ask whether a *stronger* Proved result of the same family

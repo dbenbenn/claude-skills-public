@@ -403,12 +403,30 @@ macro, a number recalled from a remembered sequence. When you cite result $N$, o
 ## Expansion 2 — the library search
 
 `GET /theorems?q=…` and `?tags=…` on the platform, and `grep` in Mathlib, for the goal, each
-definition and each cited result. Someone else can close your goal while a Draft sits for days:
+definition and each cited result. **Search by meaning too, with `fp`** (see *Local search* below): the
+platform's `q=` matches words, and a result stated without its name ("five colour", Euler's formula for
+plane graphs, Hurwitz inside an OpenAI port) is invisible to it. Someone else can close your goal while a Draft sits for days:
 on one mission the entire theorem, including its hard half, was published and proved by another
 captain during a week of prose audits, unnoticed because the search was never re-run. One call
 per session and one before Submit. When the goal is already proved elsewhere the mission dies
 even if the decomposition is better; what survives is any public definition or reusable lemma
 the other development kept private, published on its own merits.
+
+**Local search: `~/claude/formalpedia-tools/fp`** (dbenbenn, 2026-12-04; github.com/dbenbenn/formalpedia-search).
+Full-text plus embedding search over every public prove2.me statement and definition, from the daily
+Formalpedia export, refreshed each night (`fp-refresh.timer`). Use it before any `GET /theorems?q=` sweep:
+- `fp "plain description of the statement"`: the best way to find a result whatever its name; describe the
+  *mathematics* ("a locally uniform limit of zero-free holomorphic functions is zero-free or identically
+  zero"), and try two or three formulations (classical and cohomological, set and measure, …). In a
+  20-query test, a correct statement was in the top 5 for 15 plain descriptions and 17 names; misses were
+  formulations unlike the stored one (Hilbert 90 as cocycles) and statements with no description. A
+  reranker sometimes puts a lemma just above the theorem it serves: read the top five, not only the first.
+- `fp "Name's theorem"`, `fp --fts '"jordan" AND "curve"'` for names and exact words;
+  `--status Proved`, `--kind definition`, `--author @x`, `-n 30`, `--json` for scripts.
+- `fp --show NAME` prints the description and the Lean statement. `[import Mathlib]` in a hit marks a
+  whole-Mathlib statement (heavy to import; see the narrow-imports rule).
+- The mirror can be up to a day old: confirm a hit's status and id with the API before importing it.
+  If `fp` says semantic search or the reranker is unavailable, `systemctl --user restart fp-embed fp-rerank`.
 
 **Search the neighbouring Lean projects too** (dbenbenn, 2026-09-24), which none of the above
 covers: **Lean Pool**, canonical repository `Vilin97/lean-pool` (other copies are forks — check
@@ -1101,8 +1119,9 @@ the first retry, many at 300–2,000 lines a stub where the record had estimated
   symplectic plane instead of Williamson and John. q162: monotonicity of c_EHZ alone, by Clarke's dual
   principle, published standalone (54be58ac). q212: a 130-line count giving e ≥ v instead of
   Hanany–Puder's limit theorem.
-- **Search prove2.me for the prerequisite and for its textbook ingredients**, by their standard names and
-  by any namespace whose hits look related. q188: Arveson and Wittstock were already Proved. q210: the
+- **Search prove2.me for the prerequisite and for its textbook ingredients**, by their standard names,
+  by a plain description of each with `fp "…"` (Expansion 2, *Local search*), and by any namespace whose
+  hits look related. q188: Arveson and Wittstock were already Proved. q210: the
   approximate functional equation was there as Riemann–Siegel (`RSInt`). q310, q340, q291: minimax
   (`AGT.zero_sum_minimax`), hypergraph Ramsey, the Jordan curve theorem, invariance of domain,
   Janiszewski, and the Riemann mapping and Carathéodory–Torhorst theorems (q363); for any planar step, also the disk-crossing lemma `RepellingPairs.walks_meet_of_cyclicallyOrdered`
