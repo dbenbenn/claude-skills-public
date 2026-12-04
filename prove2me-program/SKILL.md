@@ -337,6 +337,13 @@ goal can exist over vacuous hypotheses. Its witness must supply hooks for every 
 covers any new shared libc contract too. (libsodium and earlier missions published it as a
 standalone companion after Submit; do not repeat that.)
 
+**Prove the witness before Submit**, as the first draft-mode queue target (prove2me, Expansion 10).
+The native harness executes the code with C implementations of the hooks; it never checks that the
+Lean hook contracts can hold *together*. ChaCha20-Poly1305 (2026-12-04): `Libc_Pthread`'s no-fail
+`pthread_key_create` produced thread-specific data from nothing, so with `setspecific`/`getspecific`
+no `Libc.Pthread` satisfied all three, and nonVacuous and both goals were disproved the day after
+Submit. A witness proof would have hit that at once.
+
 ## After Submit: proving
 
 - **Framework first, then fan out.** DeepMind's ProofLib tactics and DSL macros are banned in

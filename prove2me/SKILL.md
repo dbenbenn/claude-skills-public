@@ -915,6 +915,21 @@ does not.
 
 ## Expansion 10 — the human audit and Submit
 
+**Queue draft proofs before hand-over** (dbenbenn, 2026-11-29: catch a false statement before the
+Submit, not after). Once the statement text is stable (read-backs clean, audit-forced fixes made), add
+oai-queue `mission_targets` with `"draft": true` and the mission's `repo`: they prove against the
+workspace stubs, never submit, look for falsity first and write `FALSE.md` + `HOLD` in their records
+when a statement breaks. Order them to find falsity fast: the goal's reduction to its milestones, the
+non-vacuity / satisfiability statement (its witness exercises every hook contract together), one
+representative per family, then the rest. After Submit, `after_submit` turns the same groups into
+ordinary targets (drop `draft`); their repo work carries over. `tracker.py add` refuses a mission with no
+draft targets unless given `--no-draft-proofs REASON`, and the card alerts on a missing run or a
+FALSE.md. ChaCha20-Poly1305 (2026-12-04) went to review without them, and the queue disproved
+nonVacuous and both goals on the first day: `Libc_Pthread`'s no-fail `key_create`, `setspecific`
+and `getspecific` were jointly unsatisfiable, which the native harness could not show (it executes the
+code, not the hook contracts' joint consistency). A repaired, withdrawn Draft gets draft runs on its
+corrected items too.
+
 **Register the Draft with the mission tracker at hand-over**, where the machine has one (the monitoring
 page's Missions card; `tracker.py add KEY --proposal ID --repo DIR --memory FILE`, with this mission's
 own `--after-submit` and `--after-approval` tasks: its readings package, its queue groups, its pending
