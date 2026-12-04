@@ -340,8 +340,10 @@ The code is `monitor.py` (sampling, sections, history, the HTTP server), `sectio
 library and CLI) and `www/index.html` (the page, read fresh on every request, so page edits need no
 restart). Charts use uPlot 1.6.30 (MIT), vendored in `www/vendor/` and served by the monitor itself so
 the page needs no internet; range buttons, drag-to-zoom and a synced cursor are wired in the page.
-To look at the page headless on NixOS use `google-chrome --headless=new --no-sandbox --disable-gpu --virtual-time-budget=6000 --screenshot=…` against a throwaway instance (`MONITOR_PORT=8799 MONITOR_HOME=/tmp/monhome python3 monitor.py`; kill it afterwards, never the system unit; a page that scrolls itself may screenshot blank, use `--dump-dom` or screenshot the dumped DOM). If Playwright is ever needed, ask
-dbenbenn for a `playwright-driver.browsers` package. Tests: `python3 -m pytest -q ~/.claude/skills/monitor/tests`.
+To look at the page headless on NixOS use `google-chrome --headless=new --no-sandbox --disable-gpu --virtual-time-budget=6000 --screenshot=…` against a throwaway instance (`MONITOR_PORT=8799 MONITOR_HOME=/tmp/monhome python3 monitor.py`; kill it afterwards, never the system unit; a page that scrolls itself may screenshot blank, use `--dump-dom` or screenshot the dumped DOM). Python Playwright is installed on bosgame
+(nixos-config: `playwright` in python3 plus `playwright-driver.browsers`) and is better for hovers and clicks; a shell that
+lacks `PLAYWRIGHT_BROWSERS_PATH` (a session started by a systemd unit) gets it with `. /etc/set-environment`. Node has no
+playwright module here. Tests: `python3 -m pytest -q ~/.claude/skills/monitor/tests`.
 After changing `monitor.py` the service must restart: `systemctl --user restart monitor` (a user unit of claude on bosgame since 2026-11-28; no sudo needed; until then a system unit on nixos that only dbenbenn
 could restart). Commit and push this skill (claude-skills-public) in the same turn.
 
