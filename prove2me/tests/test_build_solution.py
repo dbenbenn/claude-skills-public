@@ -204,3 +204,14 @@ def test_dev_theorem_warns_when_the_development_declares_the_target(capsys):
     BS.dev_theorem('namespace TaoBR\ntheorem restr_zero_of_restr_dev : True := trivial\nend TaoBR\n',
                    'TaoBR.restr_zero_of_restr')
     assert capsys.readouterr().err == ''
+
+
+def test_solution_header_renames_a_fully_qualified_statement():
+    # q721 2026-12-04: ChachaPolyBoringssl statements are published as
+    # `theorem ChachaPolyBoringssl.internalOkAll_CRYPTO_memcmp : …` after `open ChachaPolyBoringssl`;
+    # only the short form was found ("cannot find `theorem internalOkAll_CRYPTO_memcmp`")
+    fs = 'theorem NS.foo_bar :\n    P := by\n  sorry'
+    assert BS.rename_to_solution(fs, 'NS', 'foo_bar') == 'theorem solution :\n    P := by\n  sorry'
+    fs = 'namespace NS\n\ntheorem foo_bar : P := by sorry\n\nend NS'
+    assert BS.rename_to_solution(fs, 'NS', 'foo_bar').strip() == 'theorem solution : P := by sorry'
+    assert BS.rename_to_solution('theorem NS.foo_bar_baz : P := by sorry', 'NS', 'foo_bar') is None

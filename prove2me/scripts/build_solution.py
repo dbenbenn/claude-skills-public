@@ -34,6 +34,16 @@ sys.path.insert(0, os.path.dirname(HERE))
 from p2mlib.leantext import import_names  # noqa: E402
 
 
+def rename_to_solution(fs, ns, short):
+    """The published statement `fs` with its theorem renamed to a root-level `solution`: its own
+    `namespace NS ... end NS` lines dropped, and `theorem short` or `theorem NS.short` (a fully
+    qualified name after `open NS`) renamed. None when neither is there."""
+    fs = '\n'.join(l for l in fs.split('\n') if l.strip() not in ('namespace ' + ns, 'end ' + ns))
+    fs2, n = re.subn(r'\btheorem\s+(?:' + re.escape(ns) + r'\.)?' + re.escape(short) + r'(?![\w.\'])',
+                     'theorem solution', fs, count=1)
+    return fs2 if n == 1 else None
+
+
 def published(name):
     r = [t for t in (call('GET', '/theorems?theorem_name=' + name).get('theorems') or [])
          if t.get('theorem_name') == name]
@@ -280,9 +290,8 @@ def main():
     fs = t['formal_statement']
     # a root-level `solution` (prune_solution and the verifier look for exactly that name); the
     # statement's own `namespace NS ... end NS` becomes `open NS`, so its bare names still resolve
-    fs = '\n'.join(l for l in fs.split('\n') if l.strip() not in ('namespace ' + ns, 'end ' + ns))
-    fs2, n = re.subn(r'\btheorem\s+' + re.escape(short) + r'\b', 'theorem solution', fs, count=1)
-    if n != 1:
+    fs2 = rename_to_solution(fs, ns, short)
+    if fs2 is None:
         sys.exit('cannot find `theorem %s` in the published formal_statement' % short)
     tactic = ('exact %s %s' % (dev, a.args)) if a.args else ('apply %s <;> assumption' % dev)
     fs2, n = re.subn(r':=\s*by\s+sorry\s*', lambda _: ':= by\n  %s\n' % tactic, fs2, count=1)
