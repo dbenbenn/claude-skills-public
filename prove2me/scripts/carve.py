@@ -90,6 +90,9 @@ CONFIG.json (paths may use ~):
    "bundles_import_statements": true,         # default: a target/forced theorem that definitions
                                               # need is published as a statement and the bundles
                                               # needing it import it (false: a CarveError)
+   "noncomputable": true,                     # every def/abbrev/instance written is noncomputable:
+                                              # for files the compiler, not elaboration, makes
+                                              # slow (profile: "process pre-definitions"; q684)
    "patches": "patches.json",                 # [{literal_old, literal_new, why}] applied to every
                                               # generated file: proof fixes, never source edits
    "measured": {"plan": "work/plan_measured.json", "bundle_times": "work/bundle_times.json",
@@ -494,7 +497,7 @@ def run_gen(cfg, g, P, kinds, names):
                    names, cfg.get('external', ()), cfg.get('collapse_mathlib', True),
                    patches, repairs=recorded_repairs(cfg), frozen_text=frozen_text,
                    frozen_stubs=frozen_stubs, monomorphic=set(cfg.get('monomorphic', ())),
-                   target_stubs=target_stubs(cfg, P))
+                   target_stubs=target_stubs(cfg, P), noncomputable=bool(cfg.get('noncomputable')))
     for f in r['files']:
         print('%9d  %s' % (r['sizes'][f], f))
     for f, c in r['stale_repairs']:

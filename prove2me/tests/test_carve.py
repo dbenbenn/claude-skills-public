@@ -1265,6 +1265,31 @@ def test_patches_apply_to_every_generated_file(g, plan, tmp_path):
     assert res2['patches_unused'] == ['NO SUCH TEXT']
 
 
+def test_noncomputable_definitions_marks_every_def_a_bundle_or_piece_declares():
+    # q684 (2026-12-04): a bundle spent 325 of 442 s compiling code no proof runs (types that need heavy
+    # whnf make the compiler slow); with an explicit `noncomputable` on each definition it took 142 s.
+    # `noncomputable section` still compiles what it can, so it does not help.
+    text = ('def a : Nat := 1\nabbrev b := a\ninstance : Inhabited Nat := ⟨a⟩\n'
+            '@[simp] protected def c := 2\nprivate instance d : Inhabited Bool := ⟨true⟩\n'
+            'noncomputable def e := 3\ntheorem t : a = 1 := rfl\nstructure S where\n  x : Nat\n'
+            '  def_ : Nat\nderiving instance Repr for S\npartial def f : Nat := f\n')
+    assert C.noncomputable_definitions(text) == (
+        'noncomputable def a : Nat := 1\nnoncomputable abbrev b := a\n'
+        'noncomputable instance : Inhabited Nat := ⟨a⟩\n@[simp] protected noncomputable def c := 2\n'
+        'private noncomputable instance d : Inhabited Bool := ⟨true⟩\nnoncomputable def e := 3\n'
+        'theorem t : a = 1 := rfl\nstructure S where\n  x : Nat\n  def_ : Nat\n'
+        'deriving instance Repr for S\npartial def f : Nat := f\n')
+
+
+def test_gen_marks_definitions_noncomputable_when_asked(g, plan, tmp_path):
+    res = C.generate(g, plan, str(tmp_path / 'a'))
+    plain = ''.join(open(f).read() for f in res['files'])
+    res2 = C.generate(g, plan, str(tmp_path / 'b'), noncomputable=True)
+    marked = ''.join(open(f).read() for f in res2['files'])
+    assert re.search(r'(?m)^(def|abbrev) ', plain) and not re.search(r'(?m)^(def|abbrev) ', marked)
+    assert marked == C.noncomputable_definitions(marked)
+
+
 def test_monomorphic_nodes_are_stated_and_proved_at_type(g, plan, tmp_path):
     # q151 (2026-11-02): 34 statements of a Lie-group carve failed the verifier's CoeT fallback (types of
     # 10^7-10^8 nodes unshared) while every goal was stated over `Type`; a node listed `monomorphic` has

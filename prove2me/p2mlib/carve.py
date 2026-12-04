@@ -5622,9 +5622,20 @@ def gen_piece(g, plan, node, collapse_mathlib=True, mono=False, target_stub=None
     return monomorphize(txt) if mono else txt
 
 
+_COMPILED_DECL = re.compile(r'(?m)^((?:@\[[^\]\n]*\][ \t]*)*(?:(?:private|protected)[ \t]+)*)((?:def|abbrev|instance)\b)')
+
+
+def noncomputable_definitions(text):
+    """`text` with `noncomputable` on every `def`, `abbrev` and `instance` starting a line (config
+    `noncomputable`). No proof runs the code Lean would compile for them, and where their types need
+    heavy `whnf` the compiler dominates a file (q684, 2026-12-04: 442 s -> 142 s for one bundle).
+    `noncomputable section` still compiles what it can."""
+    return _COMPILED_DECL.sub(r'\1noncomputable \2', text)
+
+
 def generate(g, plan, out, what=('bundles', 'stubs', 'pieces'), names=None, external=(),
              collapse_mathlib=True, patches=(), repairs=None, frozen_text=None, frozen_stubs=None,
-             monomorphic=(), target_stubs=None):
+             monomorphic=(), target_stubs=None, noncomputable=False):
     """Write out/lib/Def_<bundle>.lean, out/lib/Thm_<slug>.lean (not for `external` nodes,
     published by someone else) and out/solutions/Sol_<slug>.lean. Returns {'files', 'sizes',
     'over_cap'} (files over prove2.me's 1 MiB cap), 'patches_unused'}.
@@ -5643,6 +5654,9 @@ def generate(g, plan, out, what=('bundles', 'stubs', 'pieces'), names=None, exte
     fallback refuses universe-polymorphic statements with huge types, and a goal stated over `Type`
     never needs its intermediates polymorphic). List the pieces importing such a node too: a
     polymorphic declaration there cannot call it. Bundles keep their universes.
+
+    `noncomputable`: mark every definition of the generated files (`noncomputable_definitions`);
+    frozen files are written as published.
 
     `frozen_stubs`: {file name: text} of live statements, written the same way (a live statement
     cannot change).
@@ -5673,6 +5687,8 @@ def generate(g, plan, out, what=('bundles', 'stubs', 'pieces'), names=None, exte
                     used.add(old)          # written, or the published copy carries it already
                 else:
                     frozen_hits.append((old, base))
+        if noncomputable:
+            txt = noncomputable_definitions(txt)
         # q259: prove2.me's token scanner times out on very long lines; break them before the repairs, which
         # measure recorded from the file it compiled (this one), and never in a frozen file (written as published)
         wrapped, left = wrap_long_lines(txt)
