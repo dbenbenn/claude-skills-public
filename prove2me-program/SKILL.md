@@ -236,6 +236,10 @@ automated; do it by hand and say so in the hand-over).
   into `Rep` and test every other clause on it. AES-GCM's `ViewStep` (2026-11-28) admitted a context
   one byte past a block boundary with `mres = 0`, which `MresOk` forbids, so `∃ Rep, GcmOk Rep` was
   false; `GcmView` lacked "|C| is a multiple of 16". A caveat auditor caught it, not the checks.
+  **Entailment `⊢` in DeepMind's separation logic is exact, not affine**: `P ⊢ Q` means every heap of `P`
+  *is* a heap of `Q`. A side condition saying "`Rep` shows these cells" is `Rep env o ⊢ cells ∗ anyHeap`,
+  never `Rep env o ⊢ cells`; the bare form, next to an `InitOk` that puts the whole load image into `Rep`,
+  made the no-leaks goal unsatisfiable (`ViewOk`, 2026-12-07, found by the bundle read-back).
 
 - **A whole library: a native harness.** `#eval` is too slow once a closure has thousands of words and
   hooks that call back. ChaCha20-Poly1305 (2026-12-03, `chacha20-poly1305-boringssl-aarch64/lean/`) used a
