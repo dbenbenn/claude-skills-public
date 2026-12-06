@@ -74,7 +74,7 @@ ITEMS.md Part 0, one row per function of the object:
   its condition, `errno` and other side channels, and limits.
 - **Its callers in the program**, for the internal ones: they bound what its contract must give.
 
-This table drives the design: the goal is stated over the public API; a public function's contract covers
+This table drives the design: the goal is stated over the public API, **every function a user can call** (dbenbenn, 2026-12-06: "anything a user can call should be covered"; so helpers that are public in an installed header, such as `OPENSSL_malloc` or `ERR_put_error`, are in the goal too, not only milestones); a public function's contract covers
 its documented behaviour, including failures and read-only arguments, whoever calls it inside the library;
 an internal function's contract only has to serve its callers (prove2me-program, Milestone granularity).
 Record where the binary is stricter or looser than the documentation; those are the notes the gap review
