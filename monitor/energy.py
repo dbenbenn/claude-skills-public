@@ -13,7 +13,7 @@ tax], ...]}, 't', 'error', 'error_t'}, 40 days.
 Usage: read from Home Assistant's REST API (the household's HA polls the Enphase gateway every minute), as a
 non-admin read-only user whose long-lived token is in ~/.config/home-assistant/token (0600, never in a repo).
 `usage_loop` GETs /api/states once a minute (only ever GET: a non-admin token can still call services) and keeps
-every `sensor.solar_*` and `sensor.house_*` in W, kW (as W), % or kWh, except the per-panel inverters, as
+every `sensor.solar_*` and `sensor.house_*` in W, kW (as W), %, kWh or Wh (as kWh), except the per-panel inverters, as
 state/usage.json {'t', 'error', 'entities': {id: {name, unit}}, 'rows': [[t, {id: value}]]}, 7 days. Which entity
 is solar, battery or house load is decided on the page (energy.js), once the entity list is known.
 """
@@ -107,7 +107,7 @@ HA_PREFIXES = ('sensor.solar_', 'sensor.house_')
 HA_SKIP = ('sensor.solar_inverter_',)     # 11 per-panel sensors: not charted yet
 # the Envoy's own daily and weekly counters are broken (today = lifetime; carey-claude hid them 2026-12-08)
 HA_SKIP_RE = re.compile(r'_energy_(production|consumption)_(today|last_seven_days)$')
-HA_UNITS = {'W': (1.0, 'W'), 'kW': (1000.0, 'W'), '%': (1.0, '%'), 'kWh': (1.0, 'kWh')}
+HA_UNITS = {'W': (1.0, 'W'), 'kW': (1000.0, 'W'), '%': (1.0, '%'), 'kWh': (1.0, 'kWh'), 'Wh': (0.001, 'kWh')}
 USAGE_EVERY = 60
 USAGE_KEEP = 7 * 86400
 

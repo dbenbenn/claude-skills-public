@@ -355,7 +355,8 @@ and `sensor.house_*` in W, kW (as W), % or kWh, minus the per-panel inverters an
 counters, in `state/usage.json` `{t, error, entities: {id: {name, unit}}, rows: [[t, {id: value}]]}`, 7 days. The page
 (energy.js `usage`) finds its series by id pattern: solar (`_current_power_production`, clamped at 0), home use
 (`_current_power_consumption`), battery (the sum of `_encharge_<n>_power`, + = discharging) in kW on one chart, and
-the charge (`sensor.solar_envoy_<n>_battery`, %) on its own; today's kWh from HA's `sensor.house_consumption_today`.
+the energy stored (`_available_battery_energy`, Wh stored as kWh; older rows charge % x `_battery_capacity`) on its
+own chart, scaled to the capacity, with the reserve (`_reserve_battery_energy`) in its subtitle; today's kWh from HA's `sensor.house_consumption_today`.
 No grid line: the gateway's net figures miss the batteries' grid charging; true import/export needs a P1 reader.
 
 ## Changing the monitor

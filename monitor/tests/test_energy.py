@@ -80,6 +80,7 @@ def test_fetch_states_filters_and_converts(tmp_path, monkeypatch):
     tok.write_text('abc\n')
     states = [{'entity_id': 'sensor.solar_envoy_current_power_production', 'state': '1.5', 'attributes': {'unit_of_measurement': 'kW', 'friendly_name': 'P'}},
               {'entity_id': 'sensor.solar_encharge_1_battery', 'state': '64', 'attributes': {'unit_of_measurement': '%'}},
+              {'entity_id': 'sensor.solar_envoy_available_battery_energy', 'state': '1000', 'attributes': {'unit_of_measurement': 'Wh'}},
               {'entity_id': 'sensor.solar_envoy_lifetime', 'state': '9', 'attributes': {'unit_of_measurement': 'MWh'}},
               {'entity_id': 'sensor.solar_x', 'state': 'unavailable', 'attributes': {'unit_of_measurement': 'W'}},
               {'entity_id': 'light.kitchen', 'state': 'on', 'attributes': {}}]
@@ -97,7 +98,8 @@ def test_fetch_states_filters_and_converts(tmp_path, monkeypatch):
     got = EN.fetch_states('http://ha', str(tok))
     assert seen['auth'] == 'Bearer abc'
     assert got == {'sensor.solar_envoy_current_power_production': (1500.0, 'P', 'W'),
-                   'sensor.solar_encharge_1_battery': (64.0, 'sensor.solar_encharge_1_battery', '%')}
+                   'sensor.solar_encharge_1_battery': (64.0, 'sensor.solar_encharge_1_battery', '%'),
+                   'sensor.solar_envoy_available_battery_energy': (1.0, 'sensor.solar_envoy_available_battery_energy', 'kWh')}
     tok.write_text('')
     import pytest
     with pytest.raises(RuntimeError):

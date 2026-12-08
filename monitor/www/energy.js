@@ -104,7 +104,12 @@ function usage(){
   const E = Object.keys(U.entities || {}), find = re => E.find(e => re.test(e));
   const prod = find(/_current_power_production$/), cons = find(/_current_power_consumption$/);
   const bats = E.filter(e => /_encharge_\d+_power$/.test(e)), soc = find(/^sensor\.solar_envoy_\d+_battery$/);
-  const S = {x: [], solar: [], home: [], batt: [], soc: []};
+  const stored = find(/_available_battery_energy$/), capE = find(/_battery_capacity$/);
+  const S = {x: [], solar: [], home: [], batt: [], soc: [], kwh: []};
+  const capLast = [...U.rows].reverse().find(r => r[1][capE] != null);
+  S.cap = capLast ? capLast[1][capE] : null;                 // kWh (stored from Wh)
+  const resE = find(/_reserve_battery_energy$/), resLast = [...U.rows].reverse().find(r => r[1][resE] != null);
+  S.reserve = resLast ? resLast[1][resE] : null;              // kWh the batteries keep back (backup reserve)
   for (const [t, v] of U.rows) {
     S.x.push(t);
     S.solar.push(v[prod] == null ? null : Math.max(0, v[prod]) / 1000);    // the Envoy reads a few W negative at night
@@ -112,6 +117,8 @@ function usage(){
     const b = bats.filter(e => v[e] != null);
     S.batt.push(b.length ? b.reduce((a, e) => a + v[e], 0) / 1000 : null);
     S.soc.push(v[soc] ?? null);
+    // kWh stored; rows from before it was recorded (2026-12-08) fall back to charge % x capacity
+    S.kwh.push(v[stored] ?? (v[soc] != null && S.cap ? v[soc] / 100 * S.cap : null));
   }
   const lastRow = U.rows[U.rows.length - 1][1];
   S.today = {use: lastRow['sensor.house_consumption_today'], solar: lastRow['sensor.solar_production_today']};
@@ -178,7 +185,7 @@ function drawGlance(){
   if (S) {
     const i = S.x.length - 1;
     $('gv-use').innerHTML = `${kw(S.home[i])}<small> kW used</small>`;
-    $('gs-use').textContent = `solar ${kw(S.solar[i])} kW · battery ${S.soc[i] == null ? '—' : S.soc[i].toFixed(0) + '%'}` +
+    $('gs-use').textContent = `solar ${kw(S.solar[i])} kW · battery ${S.kwh[i] == null ? '—' : S.kwh[i].toFixed(1) + ' kWh'}${S.soc[i] == null ? '' : ' (' + S.soc[i].toFixed(0) + '%)'}` +
       (S.today.use != null ? ` · today ${S.today.use.toFixed(1)} kWh used` : '');
     $('gt-use').title = 'From Home Assistant, which reads the Enphase gateway every minute. Battery: out = discharging into the house, in = charging.' +
       (S.error ? ' Last poll failed: ' + S.error : '');
@@ -217,7 +224,11 @@ function drawPage(){
   us.innerHTML = [['24h', '24 hours'], ['7d', '7 days']].map(([v, l]) => `<button type="button" data-v="${v}" aria-pressed="${v === urange}">${l}</button>`).join('');
   us.onclick = e => { const b = e.target.closest('button'); if (!b) return; urange = b.dataset.v; store.set('urange', urange); drawPage(); };
   useChart('p-use', $('c-use'), $('k-use'), S, span, 280, false, powerDefs(), 'kW', powerRange);
-  useChart('p-soc', $('c-soc'), $('k-soc'), S, span, 130, false, [['--series-3', 'battery charge', 'soc', v => v == null ? '—' : v.toFixed(0)]], '%', () => [0, 100]);
+  const pct = i => S.soc[i ?? S.x.length - 1];
+  useChart('p-soc', $('c-soc'), $('k-soc'), S, span, 150, false, [['--series-3', 'stored', 'kwh', v => v == null ? '—' : v.toFixed(1)]], 'kWh',
+    () => [0, S.cap || 10]);
+  $('soc-sub').textContent = S.cap ? `of ${S.cap.toFixed(1)} kWh usable capacity (both batteries); now ${S.kwh[i] == null ? '—' : S.kwh[i].toFixed(1)} kWh, ${pct() == null ? '—' : pct().toFixed(0) + '%'}` +
+    (S.reserve != null ? `; the batteries keep ${S.reserve.toFixed(1)} kWh in reserve and do not discharge below it` : '') : '';
 }
 
 async function load(){
