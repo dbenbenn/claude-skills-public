@@ -99,9 +99,10 @@ def price_loop(home):
         time.sleep(EVERY)
 
 
-# the LAN address on port 80: the bosgame-monitor user is 'local access only' by Carey's design, so HA refuses its
-# token over Tailscale (401); carey-claude 2026-12-08
-HA_URL = os.environ.get('HA_URL', 'http://192.168.86.221')
+# the LAN address on port 80, by its local name (homeassistant.home.arpa, on the house's AdGuard DNS since
+# 2026-12-08): the bosgame-monitor user is 'local access only' by Carey's design, so HA refuses its token over
+# Tailscale (401); carey-claude 2026-12-08
+HA_URL = os.environ.get('HA_URL', 'http://homeassistant.home.arpa')
 HA_TOKEN = os.path.expanduser('~/.config/home-assistant/token')
 HA_PREFIXES = ('sensor.solar_', 'sensor.house_')
 HA_SKIP = ('sensor.solar_inverter_',)     # 11 per-panel sensors: not charted yet

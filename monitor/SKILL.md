@@ -353,7 +353,7 @@ a dashed now line, stepped; "with tax" = market + 21% VAT + energy tax incl. VAT
 
 **Usage** comes from the household's Home Assistant, which already polls the Enphase gateway every minute: the
 `usage_loop` thread GETs `/api/states` once a minute (only ever GET: a non-admin HA token can still call services) at
-`HA_URL`, the HA box's LAN address on port 80, as a non-admin "local access only" user (so HA refuses the token over
+`HA_URL`, the HA box's LAN address on port 80 by its local name `homeassistant.home.arpa` (house AdGuard DNS), as a non-admin "local access only" user (so HA refuses the token over
 Tailscale with 401) whose long-lived token is in `~/.config/home-assistant/token` (0600; never in a repo). After a
 401 or 403 it stops until the token file changes: HA counts each refusal as a failed login. It keeps `sensor.solar_*`
 and `sensor.house_*` in W, kW (as W), % or kWh, minus the per-panel inverters and the Envoy's broken daily/weekly
