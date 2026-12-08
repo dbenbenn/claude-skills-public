@@ -20,7 +20,7 @@ const SERIES = [['--series-2', 'with tax', consumer], ['--series-1', 'market', r
 
 let D = null, charts = {}, key = '';
 const RANGES = [['2d', 'Today and tomorrow'], ['7d', '7 days'], ['30d', '30 days']];
-let range = store.get('range', '2d');
+let range = store.get('range', '2d'), urange = store.get('urange', '24h');
 
 // local midnight of t's day: today's first quarter in the data, or step back to it
 function midnight(t){ const d = day(t); let m = t - (t % Q); while (day(m - Q) === d) m -= Q; return m; }
@@ -94,12 +94,65 @@ function ahead(rows){
   for (const r of fut) { if (consumer(r) < consumer(lo)) lo = r; if (consumer(r) > consumer(hi)) hi = r; }
   return {lo, hi, until: fut[fut.length - 1][0] + Q};
 }
-// until the usage chart is drawn (it waits for the entity list): what the recorder has, or why it has nothing
+// ---- Home energy, from Home Assistant (energy.py usage_loop): solar, home use and battery power in kW on one
+// chart (+ battery = discharging), the batteries' charge in % on its own. Entities are found by their id pattern.
+const PW = [['--series-5', 'solar', 'solar'], ['--series-1', 'home use', 'home'], ['--series-3', 'battery', 'batt']];
+const kw = v => v == null ? '—' : v.toFixed(2);
+function usage(){
+  const U = D.usage;
+  if (!U || !(U.rows || []).length) return null;
+  const E = Object.keys(U.entities || {}), find = re => E.find(e => re.test(e));
+  const prod = find(/_current_power_production$/), cons = find(/_current_power_consumption$/);
+  const bats = E.filter(e => /_encharge_\d+_power$/.test(e)), soc = find(/^sensor\.solar_envoy_\d+_battery$/);
+  const S = {x: [], solar: [], home: [], batt: [], soc: []};
+  for (const [t, v] of U.rows) {
+    S.x.push(t);
+    S.solar.push(v[prod] == null ? null : Math.max(0, v[prod]) / 1000);    // the Envoy reads a few W negative at night
+    S.home.push(v[cons] == null ? null : v[cons] / 1000);
+    const b = bats.filter(e => v[e] != null);
+    S.batt.push(b.length ? b.reduce((a, e) => a + v[e], 0) / 1000 : null);
+    S.soc.push(v[soc] ?? null);
+  }
+  const lastRow = U.rows[U.rows.length - 1][1];
+  S.today = {use: lastRow['sensor.house_consumption_today'], solar: lastRow['sensor.solar_production_today']};
+  S.error = U.error; S.t = U.rows[U.rows.length - 1][0];
+  return S;
+}
 function useMsg(){
   const U = D.usage;
-  if (!U || !(U.rows || []).length) return 'Not connected yet' + (U && U.error ? ': ' + U.error : ': waiting for Home Assistant access.');
-  return `Recording ${Object.keys(U.entities || {}).length} solar and battery sensors from Home Assistant every minute; the chart comes next.` + (U.error ? ' Last poll failed: ' + U.error : '');
+  return 'Not connected yet' + (U && U.error ? ': ' + U.error : ': waiting for Home Assistant access.');
 }
+const zeroHook = u => {
+  if (u.scales.y.min >= 0) return;
+  const c = u.ctx, y = u.valToPos(0, 'y', true);
+  c.save(); c.strokeStyle = css('--text-muted'); c.lineWidth = devicePixelRatio;
+  c.beginPath(); c.moveTo(u.bbox.left, y); c.lineTo(u.bbox.left + u.bbox.width, y); c.stroke(); c.restore();
+};
+function battWord(v){ return v == null ? '—' : Math.abs(v) < 0.02 ? 'idle' : v > 0 ? `${kw(v)} out` : `${kw(-v)} in`; }
+function useChart(id, el, keyEl, S, span, height, small, defs, unit, yRange, fmt){
+  const now = Date.now() / 1000, x0 = now - span;
+  const ax = {stroke: css('--text-muted'), grid: {stroke: css('--grid'), width: 1}, font: small ? '10.5px system-ui' : '11.5px system-ui'};
+  const keyAt = i => (i == null ? '' : `<span class="gkt">${esc((day(S.x[i]) !== day(now) ? wday(S.x[i]) + ' ' : '') + hm(S.x[i]))}</span>`) +
+    defs.map(([c, l, k, f]) => `<span><i style="background:var(${c})"></i>${esc(l)} <b>${(f || fmt)(S[k][i ?? S.x.length - 1])}</b></span>`).join('') + `<span>${unit}</span>`;
+  if (charts[id]) charts[id].destroy();
+  charts[id] = new uPlot({
+    width: Math.max(200, el.clientWidth), height,
+    tzDate: ts => uPlot.tzDate(new Date(ts*1e3), TZ),
+    padding: [6, 8, 0, 0],
+    cursor: {y: false, points: {size: 5}, ...(small ? {drag: {x: false, y: false, setScale: false}} : {drag: {x: true, y: false}})},
+    select: {show: !small}, legend: {show: false},
+    scales: {x: {time: true, range: () => [x0, now]}, y: {range: yRange}},
+    axes: [{...ax, ticks: {stroke: css('--grid'), size: 3}, size: small ? 22 : 30, space: small ? 52 : 70,
+            values: (u, sp) => sp.map(t => hm(t) === '00:00' ? wday(t) : hm(t))},
+           {...ax, ticks: {show: false}, size: small ? 30 : 40, gap: 3, space: 22, label: unit, labelSize: 13, labelGap: 0,
+            labelFont: (small ? '10.5px' : '11.5px') + ' system-ui'}],
+    series: [{}, ...defs.map(([c]) => ({stroke: css(c), width: small ? 1.75 : 2, points: {show: false}}))],
+    hooks: {draw: [zeroHook], setCursor: [u => { keyEl.innerHTML = keyAt(u.cursor.idx); }]},
+  }, [S.x, ...defs.map(([, , k]) => S[k])], el);
+  keyEl.innerHTML = keyAt(null);
+}
+const powerDefs = () => PW.map(([c, l, k]) => [c, l, k, k === 'batt' ? battWord : kw]);
+const powerRange = (u, mn, mx) => [Math.min(0, Math.floor((mn || 0) * 2) / 2), Math.max(0.5, Math.ceil((mx || 0) * 1.1 * 2) / 2)];
 const when = t => (day(t) === day(Date.now()/1000) ? '' : 'tomorrow ') + hm(t);
 
 function drawGlance(){
@@ -111,7 +164,8 @@ function drawGlance(){
     key = k;
     el.innerHTML = `<div class="gt gc wide" id="gt-price"><div class="gh"><a class="gl" href="/page/energy.html" title="Longer ranges and a table on the Energy page">Electricity price ›</a>
       <span class="gv" id="gv-price"></span><span class="gs" id="gs-price"></span></div><div class="gkey" id="gk-price"></div><div class="gplot" id="gc-price"></div></div>
-      <div class="gt gc wide" id="gt-use"><div class="gh"><a class="gl" href="/page/energy.html#t-use">Home energy ›</a><span class="gv"></span><span class="gs"></span></div>
+      <div class="gt gc wide" id="gt-use"><div class="gh"><a class="gl" href="/page/energy.html#t-use" title="7 days and the battery charge on the Energy page">Home energy ›</a>
+      <span class="gv" id="gv-use"></span><span class="gs" id="gs-use"></span></div><div class="gkey" id="gk-use"></div><div class="gplot" id="gc-use"></div>
       <p class="e-wait" id="use-wait"></p></div>`;
     priceChart('glance', $('gc-price'), $('gk-price'), rows, 128, true);
   }
@@ -119,7 +173,17 @@ function drawGlance(){
   $('gs-price').textContent = a ? `low ${ct(consumer(a.lo))} ${when(a.lo[0])} · high ${ct(consumer(a.hi))} ${when(a.hi[0])}` : (P.error || '');
   $('gt-price').title = 'Day-ahead price per quarter hour, EPEX NL. "with tax" adds 21% VAT and the energy tax; no supplier markup. ' +
     (P.error ? 'Last fetch failed: ' + P.error : '');
-  $('use-wait').textContent = useMsg();
+  const S = usage();
+  $('use-wait').textContent = S ? '' : useMsg(); $('use-wait').hidden = !!S;
+  if (S) {
+    const i = S.x.length - 1;
+    $('gv-use').innerHTML = `${kw(S.home[i])}<small> kW used</small>`;
+    $('gs-use').textContent = `solar ${kw(S.solar[i])} kW · battery ${S.soc[i] == null ? '—' : S.soc[i].toFixed(0) + '%'}` +
+      (S.today.use != null ? ` · today ${S.today.use.toFixed(1)} kWh used` : '');
+    $('gt-use').title = 'From Home Assistant, which reads the Enphase gateway every minute. Battery: out = discharging into the house, in = charging.' +
+      (S.error ? ' Last poll failed: ' + S.error : '');
+    useChart('g-use', $('gc-use'), $('gk-use'), S, 86400, 128, true, powerDefs(), 'kW', powerRange);
+  }
 }
 
 function drawPage(){
@@ -142,7 +206,18 @@ function drawPage(){
       const mean = v.reduce((s, x) => s + x, 0) / v.length, mm = rs.reduce((s, r) => s + r[1], 0) / rs.length;
       return `<tr><td>${esc(wday(rs[0][0]))}</td><td>${ct(consumer(lo))} <small>${hm(lo[0])}</small></td><td>${ct(mean)}</td><td>${ct(consumer(hi))} <small>${hm(hi[0])}</small></td><td>${ct(mm)}</td></tr>`;
     }).join('') + '</tbody></table>';
-  $('use-sub').textContent = useMsg();
+  const S = usage();
+  $('use-box').hidden = !S;
+  if (!S) { $('use-sub').textContent = useMsg(); return; }
+  const i = S.x.length - 1;
+  $('use-sub').textContent = `Now: ${kw(S.home[i])} kW used, ${kw(S.solar[i])} kW solar, battery ${S.batt[i] == null || Math.abs(S.batt[i]) < 0.02 ? 'idle' : battWord(S.batt[i]).replace(' ', ' kW ')} at ${S.soc[i] == null ? '—' : S.soc[i].toFixed(0) + '%'}` +
+    (S.today.use != null ? `; today ${S.today.use.toFixed(1)} kWh used` : '') + (S.today.solar != null ? `, ${S.today.solar.toFixed(1)} kWh solar` : '') +
+    `. Recorded since ${wday(S.x[0])} ${hm(S.x[0])}.` + (S.error ? ' Last poll failed: ' + S.error : '');
+  const us = $('use-ranges'), span = urange === '7d' ? 7 * 86400 : 86400;
+  us.innerHTML = [['24h', '24 hours'], ['7d', '7 days']].map(([v, l]) => `<button type="button" data-v="${v}" aria-pressed="${v === urange}">${l}</button>`).join('');
+  us.onclick = e => { const b = e.target.closest('button'); if (!b) return; urange = b.dataset.v; store.set('urange', urange); drawPage(); };
+  useChart('p-use', $('c-use'), $('k-use'), S, span, 280, false, powerDefs(), 'kW', powerRange);
+  useChart('p-soc', $('c-soc'), $('k-soc'), S, span, 130, false, [['--series-3', 'battery charge', 'soc', v => v == null ? '—' : v.toFixed(0)]], '%', () => [0, 100]);
 }
 
 async function load(){
@@ -150,7 +225,7 @@ async function load(){
   drawGlance(); drawPage();
 }
 load();
-setInterval(load, 300000);
+setInterval(load, 120000);     // usage is polled every minute; the price changes per quarter hour
 // the now line moves; redraw it every minute without refetching
 setInterval(() => { for (const u of Object.values(charts)) u.redraw(false); }, 60000);
 let w = document.documentElement.clientWidth;

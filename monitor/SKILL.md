@@ -347,12 +347,16 @@ a dashed now line, stepped; "with tax" = market + 21% VAT + energy tax incl. VAT
 `/page/energy.html` (2 d / 7 d / 30 d, a per-day table). Tests `tests/test_energy.py`.
 
 **Usage** comes from the household's Home Assistant, which already polls the Enphase gateway every minute: the
-`usage_loop` thread GETs `/api/states` once a minute (`HA_URL`, default the HA box's Tailscale name) as a non-admin
-user whose long-lived token is in `~/.config/home-assistant/token` (0600; never in a repo), and keeps every
-`sensor.solar_*` in W, kW (stored as W) or % in `state/usage.json` `{t, error, entities: {id: {name, unit}}, rows:
-[[t, {id: value}]]}`, 7 days. Until it has rows, the tile and the page show its error ("Not connected yet: ...").
-The chart that picks solar, battery and house load out of those entities comes once the entity list is seen. The
-local "grid" counters miss the batteries' grid charging, so chart production and battery power, not grid.
+`usage_loop` thread GETs `/api/states` once a minute (only ever GET: a non-admin HA token can still call services) at
+`HA_URL`, the HA box's LAN address on port 80, as a non-admin "local access only" user (so HA refuses the token over
+Tailscale with 401) whose long-lived token is in `~/.config/home-assistant/token` (0600; never in a repo). After a
+401 or 403 it stops until the token file changes: HA counts each refusal as a failed login. It keeps `sensor.solar_*`
+and `sensor.house_*` in W, kW (as W), % or kWh, minus the per-panel inverters and the Envoy's broken daily/weekly
+counters, in `state/usage.json` `{t, error, entities: {id: {name, unit}}, rows: [[t, {id: value}]]}`, 7 days. The page
+(energy.js `usage`) finds its series by id pattern: solar (`_current_power_production`, clamped at 0), home use
+(`_current_power_consumption`), battery (the sum of `_encharge_<n>_power`, + = discharging) in kW on one chart, and
+the charge (`sensor.solar_envoy_<n>_battery`, %) on its own; today's kWh from HA's `sensor.house_consumption_today`.
+No grid line: the gateway's net figures miss the batteries' grid charging; true import/export needs a P1 reader.
 
 ## Changing the monitor
 

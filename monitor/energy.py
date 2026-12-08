@@ -12,7 +12,8 @@ tax], ...]}, 't', 'error', 'error_t'}, 40 days.
 
 Usage: read from Home Assistant's REST API (the household's HA polls the Enphase gateway every minute), as a
 non-admin read-only user whose long-lived token is in ~/.config/home-assistant/token (0600, never in a repo).
-`usage_loop` GETs /api/states once a minute and keeps every `sensor.solar_*` whose unit is W, kW or %, as
+`usage_loop` GETs /api/states once a minute (only ever GET: a non-admin token can still call services) and keeps
+every `sensor.solar_*` and `sensor.house_*` in W, kW (as W), % or kWh, except the per-panel inverters, as
 state/usage.json {'t', 'error', 'entities': {id: {name, unit}}, 'rows': [[t, {id: value}]]}, 7 days. Which entity
 is solar, battery or house load is decided on the page (energy.js), once the entity list is known.
 """
@@ -98,10 +99,15 @@ def price_loop(home):
         time.sleep(EVERY)
 
 
-HA_URL = os.environ.get('HA_URL', 'https://homeassistant.tail45d5fc.ts.net')
+# the LAN address on port 80: the bosgame-monitor user is 'local access only' by Carey's design, so HA refuses its
+# token over Tailscale (401); carey-claude 2026-12-08
+HA_URL = os.environ.get('HA_URL', 'http://192.168.86.221')
 HA_TOKEN = os.path.expanduser('~/.config/home-assistant/token')
-HA_PREFIX = 'sensor.solar_'
-HA_UNITS = {'W': 1.0, 'kW': 1000.0, '%': 1.0}
+HA_PREFIXES = ('sensor.solar_', 'sensor.house_')
+HA_SKIP = ('sensor.solar_inverter_',)     # 11 per-panel sensors: not charted yet
+# the Envoy's own daily and weekly counters are broken (today = lifetime; carey-claude hid them 2026-12-08)
+HA_SKIP_RE = re.compile(r'_energy_(production|consumption)_(today|last_seven_days)$')
+HA_UNITS = {'W': (1.0, 'W'), 'kW': (1000.0, 'W'), '%': (1.0, '%'), 'kWh': (1.0, 'kWh')}
 USAGE_EVERY = 60
 USAGE_KEEP = 7 * 86400
 
@@ -120,13 +126,14 @@ def fetch_states(url=HA_URL, token_file=HA_TOKEN):
     for e in states:
         eid, a = e.get('entity_id', ''), e.get('attributes') or {}
         unit = a.get('unit_of_measurement')
-        if not eid.startswith(HA_PREFIX) or unit not in HA_UNITS:
+        if not eid.startswith(HA_PREFIXES) or eid.startswith(HA_SKIP) or HA_SKIP_RE.search(eid) or unit not in HA_UNITS:
             continue
+        k, u = HA_UNITS[unit]
         try:
-            v = float(e['state']) * HA_UNITS[unit]
+            v = float(e['state']) * k
         except (TypeError, ValueError):            # 'unavailable', 'unknown'
             continue
-        out[eid] = (v, a.get('friendly_name') or eid, '%' if unit == '%' else 'W')
+        out[eid] = (v, a.get('friendly_name') or eid, u)
     return out
 
 
