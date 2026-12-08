@@ -60,3 +60,45 @@ def test_energy_json_flattens_days(tmp_path):
     body = json.loads(EN.energy_json(str(tmp_path)))
     rows = body['prices']['rows']
     assert len(rows) == 192 and rows == sorted(rows) and body['usage'] is None and body['prices']['error'] is None
+
+
+def test_usage_keeps_solar_power_and_errors(tmp_path):
+    p = str(tmp_path / 'state' / 'usage.json')
+    t0 = at(2026, 12, 8, 12)
+    EN.update_usage(p, now=t0, fetch=lambda: {'sensor.solar_envoy_current_power_production': (1500.0, 'Production', 'W')})
+
+    def down():
+        raise OSError('unreachable')
+    cur = EN.update_usage(p, now=t0 + 60, fetch=down)
+    assert cur['error'] == 'unreachable' and len(cur['rows']) == 1
+    cur = EN.update_usage(p, now=t0 + 8 * 86400, fetch=lambda: {})
+    assert len(cur['rows']) == 1 and cur['entities']['sensor.solar_envoy_current_power_production']['unit'] == 'W'
+
+
+def test_fetch_states_filters_and_converts(tmp_path, monkeypatch):
+    tok = tmp_path / 'token'
+    tok.write_text('abc\n')
+    states = [{'entity_id': 'sensor.solar_envoy_current_power_production', 'state': '1.5', 'attributes': {'unit_of_measurement': 'kW', 'friendly_name': 'P'}},
+              {'entity_id': 'sensor.solar_encharge_1_battery', 'state': '64', 'attributes': {'unit_of_measurement': '%'}},
+              {'entity_id': 'sensor.solar_envoy_lifetime', 'state': '9', 'attributes': {'unit_of_measurement': 'MWh'}},
+              {'entity_id': 'sensor.solar_x', 'state': 'unavailable', 'attributes': {'unit_of_measurement': 'W'}},
+              {'entity_id': 'light.kitchen', 'state': 'on', 'attributes': {}}]
+    seen = {}
+
+    class R:
+        def __enter__(self): return self
+        def __exit__(self, *a): pass
+        def read(self, *a): return json.dumps(states).encode()
+
+    def fake_open(req, timeout):
+        seen['auth'] = req.get_header('Authorization')
+        return R()
+    monkeypatch.setattr(EN.urllib.request, 'urlopen', fake_open)
+    got = EN.fetch_states('http://ha', str(tok))
+    assert seen['auth'] == 'Bearer abc'
+    assert got == {'sensor.solar_envoy_current_power_production': (1500.0, 'P', 'W'),
+                   'sensor.solar_encharge_1_battery': (64.0, 'sensor.solar_encharge_1_battery', '%')}
+    tok.write_text('')
+    import pytest
+    with pytest.raises(RuntimeError):
+        EN.fetch_states('http://ha', str(tok))

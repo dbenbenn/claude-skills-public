@@ -94,6 +94,12 @@ function ahead(rows){
   for (const r of fut) { if (consumer(r) < consumer(lo)) lo = r; if (consumer(r) > consumer(hi)) hi = r; }
   return {lo, hi, until: fut[fut.length - 1][0] + Q};
 }
+// until the usage chart is drawn (it waits for the entity list): what the recorder has, or why it has nothing
+function useMsg(){
+  const U = D.usage;
+  if (!U || !(U.rows || []).length) return 'Not connected yet' + (U && U.error ? ': ' + U.error : ': waiting for Home Assistant access.');
+  return `Recording ${Object.keys(U.entities || {}).length} solar and battery sensors from Home Assistant every minute; the chart comes next.` + (U.error ? ' Last poll failed: ' + U.error : '');
+}
 const when = t => (day(t) === day(Date.now()/1000) ? '' : 'tomorrow ') + hm(t);
 
 function drawGlance(){
@@ -113,7 +119,7 @@ function drawGlance(){
   $('gs-price').textContent = a ? `low ${ct(consumer(a.lo))} ${when(a.lo[0])} · high ${ct(consumer(a.hi))} ${when(a.hi[0])}` : (P.error || '');
   $('gt-price').title = 'Day-ahead price per quarter hour, EPEX NL. "with tax" adds 21% VAT and the energy tax; no supplier markup. ' +
     (P.error ? 'Last fetch failed: ' + P.error : '');
-  $('use-wait').textContent = D.usage ? '' : 'Not connected yet: waiting for access to the Enphase gateway.';
+  $('use-wait').textContent = useMsg();
 }
 
 function drawPage(){
@@ -136,7 +142,7 @@ function drawPage(){
       const mean = v.reduce((s, x) => s + x, 0) / v.length, mm = rs.reduce((s, r) => s + r[1], 0) / rs.length;
       return `<tr><td>${esc(wday(rs[0][0]))}</td><td>${ct(consumer(lo))} <small>${hm(lo[0])}</small></td><td>${ct(mean)}</td><td>${ct(consumer(hi))} <small>${hm(hi[0])}</small></td><td>${ct(mm)}</td></tr>`;
     }).join('') + '</tbody></table>';
-  $('use-sub').textContent = D.usage ? '' : 'Not connected yet. The Enphase IQ Gateway needs a local access token; this section fills in once it is set up.';
+  $('use-sub').textContent = useMsg();
 }
 
 async function load(){

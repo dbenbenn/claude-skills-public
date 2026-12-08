@@ -346,9 +346,13 @@ local), history 4 days a loop. `/energy.json` serves `{prices: {rows, t, error, 
 a dashed now line, stepped; "with tax" = market + 21% VAT + energy tax incl. VAT, no supplier markup) and
 `/page/energy.html` (2 d / 7 d / 30 d, a per-day table). Tests `tests/test_energy.py`.
 
-**Usage is not wired yet.** The house's Enphase IQ Gateway (firmware 8) answers `/info` without auth, but its
-data endpoints need an Enphase-issued JWT; the local details and the open choice of route are in the private
-memory `enphase-gateway`. The glance tile says "Not connected yet" until `usage` is filled.
+**Usage** comes from the household's Home Assistant, which already polls the Enphase gateway every minute: the
+`usage_loop` thread GETs `/api/states` once a minute (`HA_URL`, default the HA box's Tailscale name) as a non-admin
+user whose long-lived token is in `~/.config/home-assistant/token` (0600; never in a repo), and keeps every
+`sensor.solar_*` in W, kW (stored as W) or % in `state/usage.json` `{t, error, entities: {id: {name, unit}}, rows:
+[[t, {id: value}]]}`, 7 days. Until it has rows, the tile and the page show its error ("Not connected yet: ...").
+The chart that picks solar, battery and house load out of those entities comes once the entity list is seen. The
+local "grid" counters miss the batteries' grid charging, so chart production and battery power, not grid.
 
 ## Changing the monitor
 

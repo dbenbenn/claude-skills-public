@@ -986,6 +986,7 @@ def main():
     threading.Thread(target=disk_loop, args=(home,), daemon=True).start()
     threading.Thread(target=usage_loop, args=(home,), daemon=True).start()
     threading.Thread(target=EN.price_loop, args=(home,), daemon=True).start()
+    threading.Thread(target=EN.usage_loop, args=(home,), daemon=True).start()
     while True:
         try:
             step(home)

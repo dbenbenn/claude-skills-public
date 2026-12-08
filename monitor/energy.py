@@ -10,7 +10,11 @@ is one supplier's. A day's prices never change once published (about 12:45 CET t
 fetched until it is there and then kept: state/prices.json {'days': {'YYYY-MM-DD': [[t, market, vat, markup,
 tax], ...]}, 't', 'error', 'error_t'}, 40 days.
 
-Usage: not wired yet; it waits for the Enphase IQ Gateway's address and a local token (see SKILL.md).
+Usage: read from Home Assistant's REST API (the household's HA polls the Enphase gateway every minute), as a
+non-admin read-only user whose long-lived token is in ~/.config/home-assistant/token (0600, never in a repo).
+`usage_loop` GETs /api/states once a minute and keeps every `sensor.solar_*` whose unit is W, kW or %, as
+state/usage.json {'t', 'error', 'entities': {id: {name, unit}}, 'rows': [[t, {id: value}]]}, 7 days. Which entity
+is solar, battery or house load is decided on the page (energy.js), once the entity list is known.
 """
 import datetime
 import json
@@ -93,13 +97,74 @@ def price_loop(home):
         time.sleep(EVERY)
 
 
+HA_URL = os.environ.get('HA_URL', 'https://homeassistant.tail45d5fc.ts.net')
+HA_TOKEN = os.path.expanduser('~/.config/home-assistant/token')
+HA_PREFIX = 'sensor.solar_'
+HA_UNITS = {'W': 1.0, 'kW': 1000.0, '%': 1.0}
+USAGE_EVERY = 60
+USAGE_KEEP = 7 * 86400
+
+
+def fetch_states(url=HA_URL, token_file=HA_TOKEN):
+    """{entity_id: (value in W or %, friendly name, unit)} for the solar sensors HA has now."""
+    with open(token_file) as f:
+        tok = f.read().strip()
+    if not tok:
+        raise RuntimeError('no Home Assistant token yet (~/.config/home-assistant/token is empty)')
+    req = urllib.request.Request(url.rstrip('/') + '/api/states',
+                                 headers={'Authorization': 'Bearer ' + tok, 'User-Agent': 'home-monitor/1.0'})
+    with urllib.request.urlopen(req, timeout=20) as r:
+        states = json.load(r)
+    out = {}
+    for e in states:
+        eid, a = e.get('entity_id', ''), e.get('attributes') or {}
+        unit = a.get('unit_of_measurement')
+        if not eid.startswith(HA_PREFIX) or unit not in HA_UNITS:
+            continue
+        try:
+            v = float(e['state']) * HA_UNITS[unit]
+        except (TypeError, ValueError):            # 'unavailable', 'unknown'
+            continue
+        out[eid] = (v, a.get('friendly_name') or eid, '%' if unit == '%' else 'W')
+    return out
+
+
+def update_usage(path, now=None, fetch=fetch_states):
+    now = int(now or time.time())
+    cur = _load(path)
+    rows, ents = cur.setdefault('rows', []), cur.setdefault('entities', {})
+    try:
+        got = fetch()
+        for eid, (v, name, unit) in got.items():
+            ents[eid] = {'name': name, 'unit': unit}
+        rows.append([now, {eid: round(v, 1) for eid, (v, _, _) in got.items()}])
+        cur.update(error=None)
+    except Exception as e:                     # no token, HA unreachable, a changed reply: keep what we have
+        cur['error'] = str(e)[:300]
+    cur['rows'] = [r for r in rows if r[0] >= now - USAGE_KEEP]
+    cur['t'] = now
+    _save(path, cur)
+    return cur
+
+
+def usage_loop(home):
+    p = os.path.join(home, 'state', 'usage.json')
+    while True:
+        try:
+            update_usage(p)
+        except Exception as e:                 # noqa: BLE001
+            print('usage update failed: %r' % e, flush=True)
+        time.sleep(USAGE_EVERY)
+
+
 def energy_json(home):
-    """The body of /energy.json: {'prices': {'rows': [[t, market, vat, markup, tax]], 't', 'error'}, 'usage': None}."""
+    """The body of /energy.json: {'prices': {'rows': [[t, market, vat, markup, tax]], 't', 'error'},
+    'usage': {'rows', 'entities', 't', 'error'} or None before the first poll}."""
     cur = _load(os.path.join(home, 'state', 'prices.json'))
     rows = [r for d in sorted(cur.get('days', {})) for r in cur['days'][d]]
     return json.dumps({'prices': {'rows': rows, 't': cur.get('t'), 'error': cur.get('error'),
                                   'source': 'EPEX day-ahead NL via Frank Energie'},
-                       'usage': None}).encode()
+                       'usage': _load(os.path.join(home, 'state', 'usage.json')) or None}).encode()
 
 
 def _load(p):
