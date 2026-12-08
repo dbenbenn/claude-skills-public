@@ -38,7 +38,7 @@ function setTile(id, {value, sub, level}){
 // the key line under a chart's title: one swatch and value per series, at the cursor (with its time) or the latest sample
 function setKey(id, t, items){
   const when = t == null || t === 'now' ? '' : `<span class="gkt">${esc(fmtT(t))}</span>`;
-  $id('gk-' + id).innerHTML = when + items.map(([c, l, v]) => `<span><i style="background:var(${c})"></i>${esc(l)} <b>${v}</b></span>`).join('');
+  $id('gk-' + id).innerHTML = when + items.map(([c, l, v, dashed]) => `<span><i${dashed ? ` class="dash" style="border-color:var(${c})"` : ` style="background:var(${c})"`}></i>${esc(l)} <b>${v}</b></span>`).join('');
 }
 
 function gChart(id, height, series, data, yRange, yLabel, onCursor){
@@ -66,14 +66,17 @@ function gChart(id, height, series, data, yRange, yLabel, onCursor){
 }
 
 // stacked areas: cumulative sums, drawn top category first so each lower one paints over it
-function gStacked(id, height, rows, pick, unit, yRange){
+function gStacked(id, height, rows, pick, unit, yRange, line){
   const x = rows.map(r => r.t), cum = []; let acc = x.map(() => 0);
   for (const g of G_GROUPS) { acc = acc.map((a, i) => { const v = pick(rows[i]); return v == null ? null : (a ?? 0) + (v[g] ?? 0); }); cum.push(acc); }
   const order = G_GROUPS.map((g, i) => i).reverse();
   const series = order.map(i => { const c = css(G_CAT[G_GROUPS[i]][0]); return {stroke: c, fill: c, width: 1, points: {show: false}}; });
-  gChart(id, height, series, [x, ...order.map(i => cum[i])], yRange, unit, idx => {
+  // line: one more series drawn over the stack, not added to it (swap on the memory chart), dashed
+  if (line) series.push({stroke: css(line.color), width: 1.75, dash: [5, 4], points: {show: false}});
+  gChart(id, height, series, [x, ...order.map(i => cum[i]), ...(line ? [line.ys] : [])], yRange, unit, idx => {
     const j = idx ?? rows.length - 1, r = rows[j], v = r && pick(r);
-    setKey(id, idx == null ? 'now' : r.t, G_GROUPS.map(g => [G_CAT[g][0], G_CAT[g][1], v ? (v[g] ?? 0).toFixed(1) : '—']));
+    setKey(id, idx == null ? 'now' : r.t, G_GROUPS.map(g => [G_CAT[g][0], G_CAT[g][1], v ? (v[g] ?? 0).toFixed(1) : '—'])
+      .concat(line ? [[line.color, line.label, line.ys[j] == null ? '—' : line.ys[j].toFixed(1), true]] : []));
   });
 }
 
@@ -98,44 +101,25 @@ function drawGlance(){
   if (key !== gKey) {
     for (const u of Object.values(gCharts)) u.destroy();
     gCharts = {}; gKey = key;
-    // row 2 (2026-12-02, dbenbenn: the quota chart was too small, load and swap could shrink): load, swap and
-    // disk as stacked mini tiles, the stalls chart, and the 7-day quota as a wide chart
-    el.innerHTML = chartTile('mem', 'Memory', 'wide') + chartTile('cpu', 'CPU', 'wide') + '<div class="gmini" id="gmini"></div>' +
-      (lp ? chartTile('psi', 'Stalls', 'mid') : '') + '<div class="gt gc gq" id="gt-quota"><div class="gh"><span class="gl">Quota, 7 days</span>' +
+    // one row of three (2026-12-08, dbenbenn: load, disk and stalls dropped for space, swap as a dashed line on
+    // memory): memory, CPU and the 7-day quota; the electricity row below (energy.js) matches it
+    el.innerHTML = chartTile('mem', 'Memory', 'third') + chartTile('cpu', 'CPU', 'third') +
+      '<div class="gt gc gq third" id="gt-quota"><div class="gh"><span class="gl">Quota, 7 days</span>' +
       '<span class="gv" id="gv-quota"></span><span class="gs" id="gs-quota"></span></div><div class="gkey" id="gk-quota"></div><div class="gplot" id="gc-quota"></div></div>';
   }
   // memory: trouble is memory and swap nearly gone together (the banner's rule), not a full page cache
   const memUsed = gSum(r.mem), avail = sy.free_gib, swapFree = sy.swap_free_gib || 0;
-  setTile('mem', {value: `${memUsed.toFixed(1)}<small> / ${r.total.toFixed(0)} GiB</small>`, sub: `${avail} GiB available`,
+  const swapUsed = hasSwap ? sy.swap_total_gib - swapFree : null;
+  setTile('mem', {value: `${memUsed.toFixed(1)}<small> / ${r.total.toFixed(0)} GiB</small>`,
+    sub: `${avail} GiB available`,
     level: avail + swapFree < 4 ? 'alarm' : avail < 4 ? 'warn' : ''});
-  gStacked('mem', 128, recent, x => x.mem, 'GiB', [0, r.total]);
+  const swapMax = Math.max(0, ...recent.map(x => x.swap ?? 0));
+  gStacked('mem', 128, recent, x => x.mem, 'GiB', [0, Math.max(r.total, Math.ceil(swapMax))],
+    hasSwap ? {label: 'swap', color: '--text-secondary', ys: recent.map(x => x.swap ?? null)} : null);
   const cpu = r.cpu ? gSum(r.cpu) : null;
-  setTile('cpu', {value: cpu == null ? '—' : `${cpu.toFixed(1)}<small> / ${cores} cores</small>`, sub: 'busy now; scale fits the 3 h'});
+  setTile('cpu', {value: cpu == null ? '—' : `${cpu.toFixed(1)}<small> / ${cores} cores</small>`, sub: `load ${r.load1.toFixed(2)}`});
   // scaled to what is visible, so a core or two of use is not lost against all of them
   gStacked('cpu', 128, recent, x => x.cpu, 'cores', (u, mn, mx) => [0, Math.min(cores, Math.max(1, Math.ceil((mx || 0) * 1.15)))]);
-  if (lp) {
-    setTile('psi', {value: `${Math.max(lp[3], lp[5]).toFixed(1)}<small> %</small>`, sub: 'worst of memory, I/O',
-      level: lp[3] > 5 || lp[5] > 20 ? 'alarm' : ''});
-    $id('gt-psi').title = 'Share of time tasks waited (10 s average): memory and I/O full (every task waited, what freezes the box), CPU some. The banner fires at memory 5%, I/O 20%';
-    gLines('psi', 116, pr.map(x => x[0]), [
-        {label: 'mem', color: '--series-4', ys: pr.map(x => x[3])},
-        {label: 'I/O', color: '--series-2', ys: pr.map(x => x[5])},
-        {label: 'CPU', color: '--series-1', ys: pr.map(x => x[1])}], '%',
-      (u, mn, mx) => [0, Math.max(5, Math.ceil((mx || 0) * 1.15))], v => v.toFixed(1) + '%');
-  }
-  // load, swap and disk: mini tiles, a value and the last 3 h (disk: its free space) as a sparkline
-  const tiles = [], sysHref = '/page/system.html#t-sys';
-  tiles.push({label: 'Load', value: r.load1.toFixed(2), sub: `${cores} cores`, href: sysHref, level: r.load1 > cores * 1.5 ? 'warn' : '',
-    title: '1-minute load average; the System page has the chart', spark: sparkSvg(recent.map(x => [x.t, x.load1]), 120, 18, null, 'load, last 3 h')});
-  if (hasSwap) {
-    const used = sy.swap_total_gib - sy.swap_free_gib;
-    tiles.push({label: 'Swap', value: `${used.toFixed(1)}<small> / ${sy.swap_total_gib.toFixed(0)} GiB</small>`, sub: 'Lean spills here', href: sysHref,
-      level: used > sy.swap_total_gib * 0.5 ? 'warn' : '', title: 'Swap in use; the System page has the chart',
-      spark: sparkSvg(recent.filter(x => x.swap != null).map(x => [x.t, x.swap]), 120, 18, null, 'swap used, last 3 h')});
-  }
-  const dn = sy.disk && sy.disk.now;
-  if (dn) tiles.push({label: 'Disk', value: `${dn.free.toFixed(0)}<small> GiB free</small>`, sub: `of ${dn.total.toFixed(0)}`, href: '/page/system.html#t-disk',
-    level: dn.free < 20 ? 'alarm' : dn.free < 40 ? 'warn' : '', title: 'The banner warns below 20 GiB free; the OAI queue stops launching below 40'});
   const q = last.quota ? last.quota.series : [], qn = [...q].reverse().find(x => x[3] != null);
   setTile('quota', {value: qn ? `${qn[3].toFixed(0)}<small> %</small>` : '—', sub: qn && qn[4] ? `resets ${fmtAt(qn[4])}` : '',
     level: qn && qn[3] >= 90 ? 'alarm' : qn && qn[3] >= 75 ? 'warn' : ''});
@@ -144,7 +128,6 @@ function drawGlance(){
   const qq = last.quota || {};
   $id('gt-quota').title = qq.source === 'api' ? `From the subscription usage endpoint, polled every 5 min (last poll ${ago(Math.round(now - qq.api_t))}). Solid lines: past resets; dashed: the next`
     : `From the newest rate-limit record in the agents' transcripts` + (qq.api_error ? `; the usage endpoint is failing: ${qq.api_error}` : '');
-  $id('gmini').innerHTML = tiles.map(tileHtml).join('');
 }
 
 // a new width or theme rebuilds the charts (drawGlance's key); phones fire resize while scrolling, so width only
@@ -180,6 +163,9 @@ function drawNeeds(){
     if (s.stale) rows.push({text: `<a href="${hrefFor(secOnMain(s), 'h-' + s.id)}">${esc(carveView(s).title)}</a> is stale: no update for ${Math.round(s.age_secs / 60)} min`, tag: 'stale'});
   }
   for (const p of last.problems || []) rows.push({text: 'Unreadable section file: ' + esc(p), tag: 'section'});
+  // the Disk tile left the main page (2026-12-08); its amber level lives on here
+  const dn = last.system && last.system.disk && last.system.disk.now;
+  if (dn && dn.free < 40) rows.push({text: `<a href="/page/system.html#t-disk">Disk</a>: ${dn.free.toFixed(0)} GiB free; the OAI queue stops launching new work below 40 GiB (the banner warns below 20)`, tag: 'disk'});
   const Q = agentsData && agentsData.queue;
   if (Q && (Q.needs_person || []).length)
     rows.push({text: `OAI queue: ${Q.needs_person.length} group${Q.needs_person.length > 1 ? 's' : ''} the queue will not retry by itself`, tag: 'queue',

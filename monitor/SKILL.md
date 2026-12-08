@@ -191,6 +191,11 @@ person", so the page reads top-down by what wants attention (`www/glance.js`, `w
    The charts are built once and fed new data; a new width, theme or set of tiles rebuilds them (`gKey`).
    About 390 px tall on a 1366 px laptop. Headless Chrome cannot lay out narrower than 500 px, so a
    390 px screenshot shows charts overflowing: check phones at 500.
+   **Since 2026-12-08 (dbenbenn, for space):** two rows of three (`.glance.g3`, one column below 820 px): Memory
+   (stacked, with swap as a dashed line over it; `gStacked(..., line)`), CPU (load in its subtitle) and the 7-day
+   quota; then the electricity row from energy.js: price, home power, battery stored. The load, swap and disk mini
+   tiles and the stalls chart are gone from the main page (all on the System page); a disk under 40 GiB free is now
+   a Needs-you row instead of an amber tile.
 2. **Needs you**: one list of everything waiting for a person: missions waiting on him or ready to
    start, section alerts (with the section's state when not running), STALE sections, unreadable
    section files, the OAI queue's need-a-person groups, and the inboxes (which had their own box

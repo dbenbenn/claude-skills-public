@@ -194,7 +194,7 @@ function quotaChart(id, col, spanSecs, title, small){   // small: the glance til
   // carry the latest value to now, or end on a gap (legend "—") once the window stopped being reported
   if (xs[xs.length-1] < now) { xs.push(now); ys.push(q[q.length-1][col] != null ? ys[ys.length-1] : null); }
   const opts = {
-    width: Math.max(small ? 180 : 260, el.clientWidth), height: small ? 116 : 190,
+    width: Math.max(small ? 180 : 260, el.clientWidth), height: small ? 128 : 190,   // 128: the other glance charts
     tzDate: ts => uPlot.tzDate(new Date(ts*1e3), TZ),
     padding: small ? [6, 8, 0, 0] : undefined,
     // the glance tile shares the glance charts' cursor (synced by time) and reads it in its key line, as they do

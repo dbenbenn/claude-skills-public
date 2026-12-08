@@ -169,24 +169,30 @@ function drawGlance(){
   const k = [document.documentElement.clientWidth, matchMedia('(prefers-color-scheme: dark)').matches, rows.length].join('|');
   if (k !== key) {
     key = k;
-    el.innerHTML = `<div class="gt gc wide" id="gt-price"><div class="gh"><a class="gl" href="/page/energy.html" title="Longer ranges and a table on the Energy page">Electricity price ›</a>
+    el.innerHTML = `<div class="gt gc third" id="gt-price"><div class="gh"><a class="gl" href="/page/energy.html" title="Longer ranges and a table on the Energy page">Electricity price ›</a>
       <span class="gv" id="gv-price"></span><span class="gs" id="gs-price"></span></div><div class="gkey" id="gk-price"></div><div class="gplot" id="gc-price"></div></div>
-      <div class="gt gc wide" id="gt-use"><div class="gh"><a class="gl" href="/page/energy.html#t-use" title="7 days and the battery charge on the Energy page">Home energy ›</a>
+      <div class="gt gc third" id="gt-use"><div class="gh"><a class="gl" href="/page/energy.html#t-use" title="7 days on the Energy page">Home power ›</a>
       <span class="gv" id="gv-use"></span><span class="gs" id="gs-use"></span></div><div class="gkey" id="gk-use"></div><div class="gplot" id="gc-use"></div>
-      <p class="e-wait" id="use-wait"></p></div>`;
+      <p class="e-wait" id="use-wait"></p></div>
+      <div class="gt gc third" id="gt-bat"><div class="gh"><a class="gl" href="/page/energy.html#t-use" title="7 days on the Energy page">Battery ›</a>
+      <span class="gv" id="gv-bat"></span><span class="gs" id="gs-bat"></span></div><div class="gkey" id="gk-bat"></div><div class="gplot" id="gc-bat"></div></div>`;
     priceChart('glance', $('gc-price'), $('gk-price'), rows, 128, true);
   }
   $('gv-price').innerHTML = c ? `${ct(consumer(c))}<small> ct/kWh</small>` : '—';
-  $('gs-price').textContent = a ? `low ${ct(consumer(a.lo))} ${when(a.lo[0])} · high ${ct(consumer(a.hi))} ${when(a.hi[0])}` : (P.error || '');
+  // short, so it fits a third of the row; the full sentence is the tooltip
+  $('gs-price').textContent = a ? `low ${ct(consumer(a.lo))} at ${hm(a.lo[0])}` : (P.error || '');
+  $('gs-price').title = a ? `Cheapest ahead ${when(a.lo[0])} at ${ct(consumer(a.lo))}, dearest ${when(a.hi[0])} at ${ct(consumer(a.hi))} ct/kWh with tax` : '';
   $('gt-price').title = 'Day-ahead price per quarter hour, EPEX NL. "with tax" adds 21% VAT and the energy tax; no supplier markup. ' +
     (P.error ? 'Last fetch failed: ' + P.error : '');
   const S = usage();
-  $('use-wait').textContent = S ? '' : useMsg(); $('use-wait').hidden = !!S;
+  $('use-wait').textContent = S ? '' : useMsg(); $('use-wait').hidden = !!S; $('gt-bat').hidden = !S;
   if (S) {
     const i = S.x.length - 1;
     $('gv-use').innerHTML = `${kw(S.home[i])}<small> kW used</small>`;
-    $('gs-use').textContent = `solar ${kw(S.solar[i])} kW · battery ${S.kwh[i] == null ? '—' : S.kwh[i].toFixed(1) + ' kWh'}${S.soc[i] == null ? '' : ' (' + S.soc[i].toFixed(0) + '%)'}` +
-      (S.today.use != null ? ` · today ${S.today.use.toFixed(1)} kWh used` : '');
+    $('gs-use').textContent = S.today.use != null ? `today ${S.today.use.toFixed(1)} kWh` : '';
+    $('gv-bat').innerHTML = S.kwh[i] == null ? '—' : `${S.kwh[i].toFixed(1)}<small> / ${S.cap ? S.cap.toFixed(0) : '?'} kWh</small>`;
+    $('gs-bat').textContent = (S.soc[i] == null ? '' : `${S.soc[i].toFixed(0)}%`) + (S.reserve != null ? ` · reserve ${S.reserve.toFixed(1)} kWh` : '');
+    useChart('g-bat', $('gc-bat'), $('gk-bat'), S, 86400, 128, true, [['--series-3', 'stored', 'kwh', v => v == null ? '—' : v.toFixed(1)]], 'kWh', () => [0, S.cap || 10]);
     $('gt-use').title = 'From Home Assistant, which reads the Enphase gateway every minute. Battery: out = discharging into the house, in = charging.' +
       (S.error ? ' Last poll failed: ' + S.error : '');
     useChart('g-use', $('gc-use'), $('gk-use'), S, 86400, 128, true, powerDefs(), 'kW', powerRange);
