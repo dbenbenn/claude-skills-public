@@ -19,6 +19,7 @@ is solar, battery or house load is decided on the page (energy.js), once the ent
 import datetime
 import json
 import os
+import re
 import time
 import urllib.request
 import zoneinfo
@@ -147,13 +148,32 @@ def update_usage(path, now=None, fetch=fetch_states):
     return cur
 
 
+def token_stamp(token_file=HA_TOKEN):
+    try:
+        st = os.stat(token_file)
+        return (st.st_mtime_ns, st.st_size)
+    except OSError:
+        return None
+
+
 def usage_loop(home):
+    """Polls once a minute. After a 401 or 403 it stops until the token file changes: HA counts each rejected
+    request as a failed login (a notification to its admin, and an IP ban once ip_ban is on), so a bad token must
+    not be retried every minute (2026-12-08)."""
     p = os.path.join(home, 'state', 'usage.json')
+    rejected = None                            # the token file's stamp when HA last refused it
     while True:
-        try:
-            update_usage(p)
-        except Exception as e:                 # noqa: BLE001
-            print('usage update failed: %r' % e, flush=True)
+        stamp = token_stamp()
+        if rejected is None or stamp != rejected:
+            rejected = None
+            try:
+                cur = update_usage(p)
+                if re.search(r'HTTP Error 40[13]', cur.get('error') or ''):
+                    rejected = stamp
+                    cur['error'] += ' (polling paused until the token file changes)'
+                    _save(p, cur)
+            except Exception as e:             # noqa: BLE001
+                print('usage update failed: %r' % e, flush=True)
         time.sleep(USAGE_EVERY)
 
 
