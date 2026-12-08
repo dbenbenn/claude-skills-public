@@ -20,6 +20,7 @@ import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import agents as AG
+import energy as EN
 import section as S
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -920,6 +921,8 @@ class Handler(BaseHTTPRequestHandler):
                 body = missions_body()
             elif path == '/handoffs.json':
                 body = handoffs_body()
+            elif path == '/energy.json':
+                body = EN.energy_json(State.home)
             elif path == '/publish-jobs.json':
                 body = publish_jobs_body()
             elif path.startswith('/agent/'):
@@ -982,6 +985,7 @@ def main():
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     threading.Thread(target=disk_loop, args=(home,), daemon=True).start()
     threading.Thread(target=usage_loop, args=(home,), daemon=True).start()
+    threading.Thread(target=EN.price_loop, args=(home,), daemon=True).start()
     while True:
         try:
             step(home)

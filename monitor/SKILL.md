@@ -334,6 +334,22 @@ step, and a measure step recorded as running but later than the current step is 
 a reused chart's legend otherwise kept the values of the page's first load (2026-11-05: a tab open
 since the morning showed queue workers at 1.2 GiB beside an 18 GiB band).
 
+## Electricity (2026-12-08)
+
+dbenbenn: "the quarter-hour electricity price" and "our electricity usage" (Enphase solar and batteries, new).
+`energy.py`, a thread of the monitor (`price_loop`, every 10 min), keeps the Dutch day-ahead prices (EPEX NL, 15-min
+since 2025-10-01) in `state/prices.json` by local day, 40 days: from Frank Energie's public GraphQL
+(`marketPrices(date, resolution: PT15M)`, no key; `marketPrice` matched EnergyZero's API to the cent), each quarter
+`[t, market, vat, markup, tax]` in EUR/kWh. A day is fetched until it is there and never again (tomorrow from 12:45
+local), history 4 days a loop. `/energy.json` serves `{prices: {rows, t, error, source}, usage}`. Page code
+`www/energy.js` (an IIFE, safe beside main.js): a third glance row on the main page (price chart today+tomorrow with
+a dashed now line, stepped; "with tax" = market + 21% VAT + energy tax incl. VAT, no supplier markup) and
+`/page/energy.html` (2 d / 7 d / 30 d, a per-day table). Tests `tests/test_energy.py`.
+
+**Usage is not wired yet.** The house's Enphase IQ Gateway (firmware 8) answers `/info` without auth, but its
+data endpoints need an Enphase-issued JWT; the local details and the open choice of route are in the private
+memory `enphase-gateway`. The glance tile says "Not connected yet" until `usage` is filled.
+
 ## Changing the monitor
 
 The code is `monitor.py` (sampling, sections, history, the HTTP server), `section.py` (producer

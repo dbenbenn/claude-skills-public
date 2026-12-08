@@ -71,3 +71,6 @@ a.gt:hover{border-color:var(--text-muted)}
 .tilelink{text-decoration:none;color:inherit;display:contents}
 .hod{font-size:14px;margin:6px 0 2px;overflow-wrap:anywhere}
 .needs .nage{color:var(--text-muted);font-size:12px;white-space:nowrap}
+/* electricity row (energy.js) */
+#energy-glance:empty{display:none}
+.e-wait{margin:auto 0;padding:20px 0;text-align:center;color:var(--text-muted);font-size:13px}
