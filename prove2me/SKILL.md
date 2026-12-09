@@ -686,12 +686,7 @@ quietly superseded: the platform takes disproofs. `POST /verify` with `proof_typ
 directly or through another import, is Proved** (`prove.md`); an Open dependency gives `FAILED`. So a
 large disproof splits like a proof: publish its lemmas, prove them, then import them (MUB6, 2026-12-09:
 c3373031 and 451d0978 Disproved in about a minute each by importing the Proved
-`OAI.MUB6.fourier_and_family_bound`; p2m-standalone/openai-ports/MUB6). Before 0.14.5 the only route was
-a witness bundle (dbenbenn, 2026-11-30), still fine where it fits: a Definitions bundle that names an
-object chosen by `Classical.choose` from a Proved existence statement, the disproof using
-`Classical.choose_spec` (Kaplansky zero-divisor e85efc1b, Def_KaplanskyZeroDivisorWitness;
-p2m-standalone/openai-ports/Kaplansky/witness). Only for a definition
-genuinely chosen from an existence statement; never wrap a non-existence lemma in a bundle. Accepted, it
+`OAI.MUB6.fourier_and_family_bound`; p2m-standalone/openai-ports/MUB6). An accepted disproof
 flips the theorem to `Disproved`, which is what a reader who lands on it deserves to see;
 deprecation says only that someone lost interest. `scripts/submit_verify.py --disprove` sends it.
 When dependants need the disproved item, publish in the same run the corrected form the source's own
