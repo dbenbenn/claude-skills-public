@@ -1687,6 +1687,7 @@ script prints its usage when run with no arguments.
 | `publish_standalone.py` | Publish a folder's standalone statements (POST /submit-problem), wait for the jobs, record ids in published_ids.json, and verify every published field against the folder. |
 | `publish_status.py` | Where has a Submit got to? |
 | `push_records.py` | Commit and push records from the shared p2m-standalone checkout onto origin/main without touching anyone else's state. |
+| `renew_key.py` | Renew the prove2.me API key before it expires (p2mlib.api.renew_key); run daily by a user timer. |
 | `resolve_imports.py` | Make a merged solution file self-contained: import what is published, inline what is not. |
 | `rewire.py` | Make a solution import the published theorems it re-derives, so each is a graph edge. |
 | `skill_snapshot.py` | Materialise the skill at a commit as a read-only snapshot and print its path. |

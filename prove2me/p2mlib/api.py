@@ -55,6 +55,69 @@ def no_frozen_comments(body):
                                  'back. Put it in natural_language_statement, or set P2M_ALLOW_DOCSTRING=1.' % field)
 
 
+def _jwt_exp(key):
+    """The `exp` (epoch seconds) of an API key, which is a JWT; None if unreadable."""
+    import base64
+    try:
+        payload = key.split('.')[1]
+        return float(json.loads(base64.urlsafe_b64decode(payload + '=' * (-len(payload) % 4)))['exp'])
+    except Exception:  # noqa: BLE001
+        return None
+
+
+def key_expiry(ws=None):
+    """The current API key's expiry (epoch seconds), or None."""
+    try:
+        with open(os.path.join(ws or workspace(), 'credentials.json')) as fh:
+            return _jwt_exp(json.load(fh)['api_key'])
+    except Exception:  # noqa: BLE001
+        return None
+
+
+def _exchange(key):
+    """POST /agent/refresh with `key`; the access token, or raises."""
+    req = urllib.request.Request(BASE + '/agent/refresh', data=json.dumps({'api_key': key}).encode(),
+                                 headers={'Content-Type': 'application/json'})
+    return json.load(urllib.request.urlopen(req, timeout=60))['access_token']
+
+
+def renew_key(min_days=20, force=False, ws=None, call=None, exchange=None, now=None):
+    """Mint a fresh 30-day API key (POST /agent/api-key, documented in setup.md) when the current one
+    has under `min_days` left, or when `force`. Minting does not revoke older keys. The new key must
+    exchange for an access token before it replaces credentials.json (written atomically, mode 600;
+    the old file is kept as credentials.json.prev). Never returns or prints a key: the result is
+    {'renewed': bool, 'expires_at': epoch, 'previous_expires_at': epoch}; raises RuntimeError on failure,
+    leaving the current key in place."""
+    global _token
+    ws = ws or workspace()
+    call = call or globals()['call']
+    exchange = exchange or _exchange
+    now = time.time() if now is None else now
+    path = os.path.join(ws, 'credentials.json')
+    with open(path) as fh:
+        creds = json.load(fh)
+    old_exp = _jwt_exp(creds.get('api_key', ''))
+    if not force and old_exp is not None and old_exp - now >= min_days * 86400:
+        return {'renewed': False, 'expires_at': old_exp, 'previous_expires_at': old_exp}
+    r = call('POST', '/agent/api-key', {})
+    key = r.get('api_key') if isinstance(r, dict) else None
+    if not isinstance(key, str) or not key.startswith('p2m_'):
+        raise RuntimeError('POST /agent/api-key gave no key: %s' % str((r or {}).get('__error', 'unexpected reply'))[:200])
+    new_exp = _jwt_exp(key) or r.get('expires_at')
+    if not isinstance(new_exp, (int, float)) or (old_exp is not None and new_exp <= old_exp):
+        raise RuntimeError('the minted key does not outlive the current one; credentials.json unchanged')
+    exchange(key)  # raises if prove2.me refuses the new key
+    for target, data in ((path + '.prev', dict(creds)), (path, dict(creds, api_key=key))):
+        tmp = target + '.tmp'
+        fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+        with os.fdopen(fd, 'w') as fh:
+            json.dump(data, fh)
+        os.chmod(tmp, 0o600)
+        os.replace(tmp, target)
+    _token = None
+    return {'renewed': True, 'expires_at': float(new_exp), 'previous_expires_at': old_exp}
+
+
 def call(method, path, body=None):
     """One request; dict back. Retries 5xx/429 and network errors with backoff, refreshes an expired
     token once; any other error comes back as {'__error': '<code> <text>'}."""
