@@ -681,13 +681,16 @@ conjunction and you publish two of three clauses, the third goes under a new nam
 **A published statement that turns out to be *false* is not the same case**, and must not be
 quietly superseded: the platform takes disproofs. `POST /verify` with `proof_type=disprove` and a
 `solution` proving the negation of the *whole quantified* statement — wrap the binders into one
-`∀` and negate that, not the conclusion. A disproof may import `Definitions.Def_*` and Mathlib
-but **not** `Theorems.Thm_*`, so lemmas it needs must be concatenated into the file. **Exception, approved by
-dbenbenn (2026-11-30): a witness bundle.** A Definitions bundle may import Proved theorems. When the
-counterexample is an object whose existence a Proved statement asserts, publish a bundle that names it
-by `Classical.choose` (and its structure/instances likewise), and let the disproof import only that
-bundle and use `Classical.choose_spec` (Kaplansky zero-divisor e85efc1b: Def_KaplanskyZeroDivisorWitness,
-3 s instead of a 300 s timeout; p2m-standalone/openai-ports/Kaplansky/witness). Only for a definition
+`∀` and negate that, not the conclusion. Since platform 0.14.5 (2026-12-08) a disproof may import
+`Theorems.Thm_*` as well as `Definitions.Def_*` and Mathlib, provided **every theorem it depends on,
+directly or through another import, is Proved** (`prove.md`); an Open dependency gives `FAILED`. So a
+large disproof splits like a proof: publish its lemmas, prove them, then import them (MUB6, 2026-12-09:
+c3373031 and 451d0978 Disproved in about a minute each by importing the Proved
+`OAI.MUB6.fourier_and_family_bound`; p2m-standalone/openai-ports/MUB6). Before 0.14.5 the only route was
+a witness bundle (dbenbenn, 2026-11-30), still fine where it fits: a Definitions bundle that names an
+object chosen by `Classical.choose` from a Proved existence statement, the disproof using
+`Classical.choose_spec` (Kaplansky zero-divisor e85efc1b, Def_KaplanskyZeroDivisorWitness;
+p2m-standalone/openai-ports/Kaplansky/witness). Only for a definition
 genuinely chosen from an existence statement; never wrap a non-existence lemma in a bundle. Accepted, it
 flips the theorem to `Disproved`, which is what a reader who lands on it deserves to see;
 deprecation says only that someone lost interest. `scripts/submit_verify.py --disprove` sends it.
@@ -1508,7 +1511,7 @@ Failures that no local build reproduces. The detail and the case behind each is 
 | "Module compilation timed out" | A cold worker building imported bundles. Retry unchanged, never split, unless an imported *statement* module takes over about 90 s locally (`lean -o`): then every importer fails, and the statement needs restating (its large sides as `abbrev`s in a bundle). If it repeats, time the item *with its .olean* (`prune_solution.py --check` does since 2026-11-17; a plain `lean` does not): writing it can cost several times the elaboration when the file states lemmas with huge elaborated types. q348: 30 s plain, 140 s with the .olean, 15+ timeouts; moving those lemmas into bundles, one per bundle, made the piece 17 s. |
 | `whnf` heartbeat timeout on the server only | A `rfl` proof: rewrite it without the deep unfolding. A definition: `set_option maxHeartbeats 1000000 in`. |
 | Publish: "formal statement does not compile: … Unknown constant `<name>`", local compile clean | A `namespace` command in the *preamble* (2026-10-14). Keep the preamble to imports, `open` and `variable`; put `namespace … end` in `formal_statement`, or name the theorem fully qualified. |
-| "Source too large for token scanner" | The 1 MiB cap. Split into published statements; a disproof cannot import, so golf it. |
+| "Source too large for token scanner" | The 1 MiB cap. Split into published statements, then prove them; a disproof may import them once they are Proved (0.14.5). |
 | "Source too large for import parser" | An imported published bundle is over 1 MiB. No remedy on our side: ask the admins. |
 | `dependency_oom` ("Lean exited with code 137") | Heavy computations in bundles a piece imports together; see `references/openai-ports.md`. |
 

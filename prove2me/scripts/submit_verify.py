@@ -101,7 +101,8 @@ def parse_args(argv):
 
 if __name__ == '__main__':
     # `--disprove` sends proof_type=disprove: the solution must prove the negation of the whole
-    # quantified statement, and may import Definitions.Def_* and Mathlib but not Theorems.Thm_*.
+    # quantified statement; it may import Mathlib, Definitions.Def_* and Theorems.Thm_* whose every
+    # (indirect) theorem dependency is Proved (platform 0.14.5).
     tid, path, epath, ptype, also = parse_args(sys.argv[1:])
     expl = open(epath, encoding='utf-8').read() if epath else None
     try:
