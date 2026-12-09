@@ -65,7 +65,9 @@ function priceChart(id, el, keyEl, rows, height, small){
     width: Math.max(200, el.clientWidth), height,
     tzDate: ts => uPlot.tzDate(new Date(ts*1e3), TZ),
     padding: [6, 8, 0, 0],
-    cursor: {y: false, points: {size: 5}, ...(small ? {drag: {x: false, y: false, setScale: false}} : {drag: {x: true, y: false}})},
+    // shared time mark, matched by time: with the main page's glance charts, or across the Energy page's charts
+    cursor: {y: false, points: {size: 5}, sync: {key: small ? 'glance' : 'energy', setSeries: false},
+             ...(small ? {drag: {x: false, y: false, setScale: false}} : {drag: {x: true, y: false}})},
     select: {show: !small},
     legend: {show: false},
     scales: {x: {time: true, range: () => [x0, x1]}, y: {range: (u, mn, mx) => [Math.min(0, Math.floor(mn)), Math.ceil(mx * 1.08)]}},
@@ -75,7 +77,7 @@ function priceChart(id, el, keyEl, rows, height, small){
             labelFont: (small ? '10.5px' : '11.5px') + ' system-ui'}],
     series: [{}, ...SERIES.map(([c]) => ({stroke: css(c), width: 2, points: {show: false}, paths: uPlot.paths.stepped({align: 1})}))],
     hooks: {draw: [nowHook], setCursor: [u => {
-      const i = u.cursor.idx, r = i == null ? cur(rows) : pts[Math.min(i, pts.length - 2)];
+      const i = (u.cursor.left < 0 || u.cursor.left > u.over.clientWidth) ? null : u.cursor.idx, r = i == null ? cur(rows) : pts[Math.min(i, pts.length - 2)];
       keyEl.innerHTML = keyHtml(r, r && r[0]);
     }]},
   };
@@ -146,7 +148,9 @@ function useChart(id, el, keyEl, S, span, height, small, defs, unit, yRange, fmt
     width: Math.max(200, el.clientWidth), height,
     tzDate: ts => uPlot.tzDate(new Date(ts*1e3), TZ),
     padding: [6, 8, 0, 0],
-    cursor: {y: false, points: {size: 5}, ...(small ? {drag: {x: false, y: false, setScale: false}} : {drag: {x: true, y: false}})},
+    // shared time mark, matched by time: with the main page's glance charts, or across the Energy page's charts
+    cursor: {y: false, points: {size: 5}, sync: {key: small ? 'glance' : 'energy', setSeries: false},
+             ...(small ? {drag: {x: false, y: false, setScale: false}} : {drag: {x: true, y: false}})},
     select: {show: !small}, legend: {show: false},
     scales: {x: {time: true, range: () => [x0, now]}, y: {range: yRange}},
     axes: [{...ax, ticks: {stroke: css('--grid'), size: 3}, size: small ? 22 : 30, space: small ? 52 : 70,
@@ -154,7 +158,7 @@ function useChart(id, el, keyEl, S, span, height, small, defs, unit, yRange, fmt
            {...ax, ticks: {show: false}, size: small ? 30 : 40, gap: 3, space: 22, label: unit, labelSize: 13, labelGap: 0,
             labelFont: (small ? '10.5px' : '11.5px') + ' system-ui'}],
     series: [{}, ...defs.map(([c]) => ({stroke: css(c), width: small ? 1.75 : 2, points: {show: false}}))],
-    hooks: {draw: [zeroHook], setCursor: [u => { keyEl.innerHTML = keyAt(u.cursor.idx); }]},
+    hooks: {draw: [zeroHook], setCursor: [u => { keyEl.innerHTML = keyAt((u.cursor.left < 0 || u.cursor.left > u.over.clientWidth) ? null : u.cursor.idx); }]},
   }, [S.x, ...defs.map(([, , k]) => S[k])], el);
   keyEl.innerHTML = keyAt(null);
 }

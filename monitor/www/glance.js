@@ -58,7 +58,8 @@ function gChart(id, height, series, data, yRange, yLabel, onCursor){
              {...ax, ticks: {show: false}, size: 30, gap: 3, space: 20, values: (u, vals) => vals.map(gTick),
               label: yLabel, labelSize: 13, labelGap: 0, labelFont: '10.5px system-ui'}],
       series: [{}, ...series],
-      hooks: {setCursor: [u => u._on && u._on(u.cursor.idx)]},
+      // left outside the plot: the synced time is off this chart (the price tile reaches into tomorrow); show the latest
+      hooks: {setCursor: [u => u._on && u._on((u.cursor.left < 0 || u.cursor.left > u.over.clientWidth) ? null : u.cursor.idx)]},
     }, data, el);
   } else gCharts[id].setData(data);
   gCharts[id]._on = onCursor;
