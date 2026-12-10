@@ -378,8 +378,9 @@ def detach(a, argv):
         subprocess.Popen(['/bin/sh', '-c', cmd[-1]], cwd=a.dir, start_new_session=True,
                          stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         where = 'a detached process'
-    print('started %s; log %s\nwait with: %s %s --wait [MINUTES]   (exit 4: still running; re-arm)'
-          % (where, log, os.path.abspath(__file__), a.dir))
+    # with the interpreter: the snapshot copy of this script is not executable (exit 126, q540)
+    print('started %s; log %s\nwait with: python3 %s %s --wait [MINUTES]   (exit 4: still running; re-arm)'
+          % (where, log, shlex.quote(os.path.abspath(__file__)), shlex.quote(a.dir)))
     return 0
 
 

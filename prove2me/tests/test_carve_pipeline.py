@@ -1615,6 +1615,18 @@ def test_wait_says_when_the_run_had_already_ended(tmp_path, monkeypatch, capsys)
     assert 'already ended' in capsys.readouterr().out
 
 
+def test_detach_wait_hint_runs_the_script_with_python(tmp_path, monkeypatch, capsys):
+    # q540 (2026-12-01): the "wait with:" line named the snapshot script alone, which is not executable (exit 126)
+    cp = _cp()
+    monkeypatch.setattr(cp.runlock, 'held_by', lambda key: None)
+    monkeypatch.setattr(cp.shutil, 'which', lambda x: None)
+    monkeypatch.setattr(cp.subprocess, 'Popen', lambda *a, **k: None)
+    a = type('A', (), {'dir': str(tmp_path), 'dir_arg': str(tmp_path)})()
+    assert cp.detach(a, [str(tmp_path), '--detach']) == 0
+    line = next(l for l in capsys.readouterr().out.split('\n') if l.startswith('wait with:'))
+    assert line.startswith('wait with: python3 %s %s --wait' % (os.path.abspath(cp.__file__), tmp_path))
+
+
 def test_detach_refuses_at_once_naming_the_driver_that_holds_the_carve(env):
     # oaiq-084: a foreground `--stop-after prose` run kept the lock for 10 min after the harness
     # backgrounded it; the later --detach "started", its unit exited 3, and an hour went on stale logs
