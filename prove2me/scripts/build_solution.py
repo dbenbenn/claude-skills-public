@@ -258,13 +258,36 @@ def dev_theorem(text, target):
              '`alias %s_dev := <its theorem>`' % (target, target, short(target), target))
 
 
+def scope_closers(text):
+    """The `end` lines that close the namespaces and sections `text` leaves open at end of file,
+    innermost first (Lean accepts a module that never closes them; merge.py does the same for its
+    own wrapper from Lean's parse)."""
+    from p2mlib.leantext import code_only
+    stack = []
+    for l in code_only(text).split('\n'):
+        m = re.match(r'^\s*(?:noncomputable\s+)?(namespace|section|end)\b\s*(\S*)', l)
+        if not m:
+            continue
+        if m.group(1) == 'namespace':
+            stack += [('end ' + q) for q in m.group(2).split('.')]
+        elif m.group(1) == 'section':
+            stack.append('end' + (' ' + m.group(2) if m.group(2) else ''))
+        else:
+            # `end A.B` closes two levels
+            del stack[len(stack) - (m.group(2).count('.') + 1 if m.group(2) else 1):]
+    return stack[::-1]
+
+
 def wrap_module(text):
     """A module's copy for merge.py: its import header kept (merge.py takes the merged file's imports
     from the modules' headers and parses the modules with them; without `import Mathlib` the parse
-    fails and the merge is refused), its body wrapped in `section ... end`."""
+    fails and the merge is refused), its body wrapped in `section ... end`, with the scopes it leaves
+    open at end of file closed first (q678, q721: a module ending inside its `namespace` made the
+    wrapper's `end` fail, "Missing name after `end`")."""
     from p2mlib.leantext import header_end
     k = header_end(text)
-    return text[:k].rstrip('\n') + '\n\nsection\n' + text[k:].strip() + '\n\nend\n'
+    close = ''.join('\n' + x for x in scope_closers(text[k:]))
+    return text[:k].rstrip('\n') + '\n\nsection\n' + text[k:].strip() + close + '\n\nend\n'
 
 
 def main():

@@ -141,6 +141,16 @@ def test_wrapped_module_keeps_its_imports_for_merge():
     assert 'section\nopen Real\n\ntheorem a : True := trivial\n\nend\n' in w
 
 
+def test_wrapped_module_closes_the_scopes_it_leaves_open():
+    # q678, q721 (2026-12): a module ending inside `namespace ChachaPolyFw` builds (Lean closes scopes at end
+    # of file), but the wrapper's `end` then failed: "Missing name after `end`: Expected the current scope name"
+    text = ('import Mathlib\n\nnamespace X.Y\nsection S\nend S\nnamespace Z\ntheorem a : True := trivial\n'
+            'end Z\nnoncomputable section\n-- end X\ndef b : Nat := 0\n')
+    assert BS.scope_closers(text) == ['end', 'end Y', 'end X']
+    assert BS.wrap_module(text).endswith('def b : Nat := 0\nend\nend Y\nend X\n\nend\n')
+    assert BS.scope_closers('namespace A.B\nend A.B\n') == []
+
+
 def test_wrapper_applies_the_dev_theorem_when_the_target_name_is_not_declared():
     # 2026-10-29 (oaiq-111): developments name their theorem `<target>_dev`; the wrapper applied
     # the published name, which resolve_imports then inlined as the target's own sorried statement
