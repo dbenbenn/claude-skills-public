@@ -226,6 +226,18 @@ automated; do it by hand and say so in the hand-over).
   states the producer really produces. If `finish` is wrong on a state `blocks`'s postcondition
   allows, either the invariant is too weak or the code is wrong; search for an input that reaches
   the state before deciding which. (One mission goal was false this way, exposing an upstream bug.)
+- **Every return path.** List each `ret` and tail call and execute at least one case per path,
+  driving callees into their error returns; a post field written late must hold, or be qualified,
+  on the exits that skip the write (q511: `taglen = 16` was false on one_shot's callee-failure
+  exits; all 424 checks had used fresh contexts). Run every admitted aliasing shape on every
+  dispatch path too.
+- **Composition, which no run checks.** For each layout a caller's contract (or a helper leaf)
+  admits — an argument inside another buffer, split at the callee's chunk boundaries, owned `rw`
+  where the callee asks `ro` — write the ghost each callee contract receives at each call. A key
+  straddling a chunk boundary met neither callee form (q742), and a helper leaf wider than its
+  callee could serve cost four hours and two `--replaces` (q754). Close a gap with a *lent* region
+  in the callee (`a ↦ₛ b` returned unchanged; q755, q679) and keep old proofs by deriving the old
+  contract from the widened one (q757).
 - **Hooks and placement**: evaluate with two externs at one address and with adversarial hooks
   that still meet the hook contracts, to confirm the statement depends on `LinkOk` and nothing
   weaker.
@@ -355,7 +367,11 @@ Submit. A witness proof would have hit that at once.
   built their own in parallel (≈$370, much of it duplicated). Queue one framework batch first
   (fetch, step lemmas per instruction shape, relocation, separation-logic loads/stores, frames, a
   loop combinator), publish its cross-block facts (`X25519Dalek.steps_keepsFrozen` exists: import
-  it), then fan out with each batch told to import the framework.
+  it), then fan out with each batch told to import the framework modules it uses, never an umbrella
+  the framework batch is still extending (q505: one uncompiled module broke every downstream build).
+- **Families are proved once and generated.** For key widths or enc/dec variants, finish one
+  instance by hand, then port it with a generator re-addressed by aligning the two instances'
+  walks offset by offset; each sibling took about an hour (q499, q506, q510).
 - **Siblings watch each other.** A batch whose target imports a sibling milestone rechecks the
   sibling's status and RESUME at each stage of its own work; a Disproved sibling means "look for the
   same counterexample in my target first".

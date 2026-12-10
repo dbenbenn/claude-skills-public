@@ -455,6 +455,11 @@ list below.
   Traps: restore the message log before logging a failure, count error messages around `evalTactic`,
   `try a; b` is `try (a; b)`, no `pp.oneline`, keep explicit atoms. Budget an hour or two: not a
   blocker.
+- **An elaborator that generates declarations** (assigns a value at a computed type: `run_tac`, `mkAppN`
+  plus a kernel check) is a different job: its printed term can be a DAG of 10^5 nodes. Count these, not
+  all elabs, before planning, and first time one plain `def X : ComputedType := value` at
+  `maxHeartbeats 100000`; if it times out, the route needs the definitions restructured, so say so before
+  the plan is approved (q685).
 - **"maximum recursion depth" at a line that looks fine**: the position can belong to a later
   declaration; bisect with `#exit` cuts (oaiq-080).
 
@@ -798,6 +803,8 @@ carve primitives by hand with a hand-written config; that is what native mode wr
 - **Build the tree first, and do not edit it while the carve runs.** `config` refuses a closure module whose
   `.olean` is missing or older than its source. An edit to a closure module makes `config` stale on the next
   resume: rebuild, and the graph is read again. Modules outside the roots' closure are not the carve's input.
+  While a carve builds, check a repaired module with `lake env lean -j1 FILE`, never `lake build`: two builds
+  of one tree race over the oleans (q684: ~40 spurious "object file does not exist" failures).
 - **`config` writes config.json from the roots' import closure**: the dotted `prefix` `Solutions.FOLDER`,
   `external_theorems` = the `Theorems.Thm_*` the closure imports, `extra_olean_modules` = every
   `Definitions`/`Theorems` module it reaches (the carve's olean directory shadows the workspace's, so
@@ -984,6 +991,10 @@ the explanations, the full dry run), `publish`.
 ## Slow or odd failures: what to try first
 
 Profile before forcing or splitting anything.
+
+- **0. Slow "process pre-definitions"** (code generation; `noncomputable section` does not help):
+  `config_set` `noncomputable: true` (8a78491; q684: 448 s to 142 s). A `deriving` over such a def then
+  fails `dependsOnNoncomputable`: wrap the derived types in `noncomputable section` by post-carve patch.
 
 - **1. Serialization.** `lean -o x.olean -Dprofiler=true FILE` (with
   `LEAN_PATH=<carve>/olean:$(lake env printenv LEAN_PATH)`). Profile the `chk/` file whose name matches

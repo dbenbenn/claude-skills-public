@@ -26,12 +26,33 @@ stack guard, GOT). Reuse a framework before writing one (SKILL.md, "Framework fi
   (libsodium `GuardPair.lean`).
 - Generate long straight-line chains from the decoder output with a script (`tools/gen_chain.py`)
   rather than by hand.
+- **Never let the kernel compare a run state by defeq.** Relate `(runI seg s).mem` to
+  `(shlS (runI seg s) pc).mem` by `rw [shlS_mem, …]`, a field of `{ s with pc := … }` by its `rfl`
+  lemma, and an equality that holds because a function ignores most of its argument (`leakedValues`,
+  `(mkS …).mem`) by `simp only [f.eq_1]`; never by `exact`, `show` or a final `rfl`: the kernel
+  unfolds the segment first ("deep recursion" or a timeout naming only the theorem; q502, q676,
+  q677; q486: 180 s to < 1 s). Step lemmas themselves are fine as `rfl` unfoldings (`have e :
+  execInstWithSvc … = … := rfl; rw [e]`; `simp [execInstWithSvc]` cost up to 7 s each, q489), with
+  side conditions stated once per instruction shape (q506). Bisect with `sorry` per side condition.
+- Never make `lib.Placeable pl`, `CodeLoaded` or decided facts about the code a `structure` field:
+  wrap them in a `def` (q485: one field cost 82 s of kernel time; q507: timeout at the header).
+- **Permute separating conjunctions by small lemmas** over abstract `SepProp`s and close
+  `Satisfies.of_eq` by term `rfl`: `ac_rfl` also normalises address arithmetic and long `upd`
+  chains, and timed out (q722, q741). Write spec lambdas with projections and `let`, not pattern
+  matching, whose matchers a solution must reproduce verbatim (q754, q755).
+- **A large kernel: one invariant per label, continuations as hypotheses.** `K<label> c := ∀ s,
+  Inv c s → Reach … s c.Q`; each label lemma takes the next labels' `K` as hypotheses, so all are
+  proved in parallel without stubs and the glue composes them (q724: a 1,120-instruction kernel).
 
 ## Fetching instructions from a large block
 
-- Prove closed facts about the code bytes (`decode (wordAt off) = some i`, `relocAt? off = none`,
-  `relaxableAt`, `wordAt`) by `decide +kernel`, never `rfl` or `decide`: `rfl` makes the
-  elaborator unfold and keep the whole code literal (+1 GB per module in zlib).
+- **Never let the kernel evaluate the code block at an offset** (`wordAt`, `patchedWord`,
+  `gotPairAt`, `relaxableAt`): it walks the code list up to the offset, 10-35 s per fact near the end
+  of a 67 KB block (q490, q491, q493, q495, q507, q614, q728). Prove one `Slice` per function
+  (relocated words included, with per-offset `relocAt? off = none`), take words from it by
+  `wordAt_of_slice`, and derive `gotPairAt`/`relaxableAt` by rewriting the `relocAt?` facts (q491:
+  142 s to 7 s). The remaining closed facts go by `decide +kernel`, never `rfl` or `decide`: `rfl`
+  makes the elaborator keep the whole code literal (+1 GB per module in zlib).
 - For a large block, decode once in chunks: prove `wordsOf code n = codeChunks.flatten` by
   `decide +kernel` over literal chunks of 32 words, the generic `wordAt` ↔ chunk lemma, then each
   `decode (chunk.getD r 0) = some I` on a short list. zlib's 502 fetch lemmas: 19 s, against
@@ -46,6 +67,10 @@ stack guard, GOT). Reuse a framework before writing one (SKILL.md, "Framework fi
   modular identities with `ring` (or `linear_combination`; `grind` costs memory).
 - Small exactness lemmas for 128-bit add/mul/extract (`mul128`, `add128`, `extr128`) keep the
   carries readable.
+- Keep the kernel off `BitVec` constants: slow elaboration after a branch is often `base + k`
+  unfolding to `Nat.mod` (`attribute [local irreducible] BitVec.add in`; q677: 159-215 s to 11-49 s),
+  and `rfl`/`omega` on `s - 48#64 = s + 0xff…d0#64` recursed to 21 GB (use `BitVec.sub_eq_add_neg`
+  and a decided negation; q722).
 
 ## Bit-level and GF(2) facts (AES-GCM pilot, 2026-11-26)
 
@@ -61,9 +86,22 @@ stack guard, GOT). Reuse a framework before writing one (SKILL.md, "Framework fi
 - **AES rounds**: `simp` unrolls `evalAesOp`'s loops; per-byte lemmas, then a generic
   `cipher_eq` (round chain = FIPS `CIPHER`) independent of where round keys come from (`Aes.lean`).
 
+## Constant-time proofs
+
+- **Reuse the functional walk.** If every instruction passes a computed public-register check, two
+  single-run walks ending at the same `ret` give observational equivalence; a two-run walk is needed
+  only where no functional proof exists (q504: three contracts in one session).
+- State permissions, register frames and public-register propagation as decidable checks over the
+  instruction list, not per-segment tactic proofs (q497: 215 s to 90 s).
+- In a two-run walk, generalize the state after every step and never relate the runs by `rfl`
+  (q470, q471).
+
 ## Disproofs by kernel evaluation
 
-A disproof cannot import theorems, so it cannot be split: it must fit the verifier on its own.
+Since platform 0.14.5 a disproof may import Proved theorems, so a heavy one splits at published
+lemmas. A run-based disproof over symbolic memory is reusable: harness trace, one generated step
+lemma per instruction (aes-gcm-openssl-aarch64 `proofs/publicOk_unroll8_eor3_aes_gcm_dec_128_kernel/`
+`gen_dis.py`; q488, q495).
 - Reuse the placement and hooks of the published non-vacuity statement (copy them in).
 - Run the concrete program in the kernel (`decide +kernel`, never `native_decide`).
 - Never index a long list literal in the kernel: each `getD` re-walks the chain (~30 ms per lookup;

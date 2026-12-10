@@ -67,7 +67,8 @@ separate limit (about 7 GiB peak, `PIECE_RSS_LIMIT`), and `--check` reports both
 is the marginal case (q349: 99 s and 7.3 GiB timed out twice; q321: 95 s and 8 GiB passed on the retry).
 After its first timeout, trim before splitting, since a split costs a bundle and statements: profile with
 `set_option trace.profiler true` and `trace.profiler.threshold 2000` (plain `profiler` does not name the
-declarations), then turn `nlinarith` into `linarith`/`omega` with the product facts given, side goals in
+declarations; add `-DElab.async=false`, or per-declaration times are wrong, q468), clear `set`/`min`/`max`
+equations before `omega` (each one in context multiplies its case splits: q699 12.5 to 6.9 GB), then turn `nlinarith` into `linarith`/`omega` with the product facts given, side goals in
 division-heavy contexts into `linarith only [h₁, h₂]` (q290: 25 s off each Part), ascribe the type of a
 large anonymous constructor (q349: one `refine` took 30 s), and lift heavy `field_simp; ring` identities
 to top-level lemmas (q266: 70 s and 8.3 GiB became 17 s and 6.6 GiB). Peak memory follows how much is

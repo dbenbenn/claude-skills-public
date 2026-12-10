@@ -553,7 +553,8 @@ statement whose source uses no such notation, the default fix is simply the miss
 
 A bundle holds only the definitions the mission's statements use, sourced to the pages that
 define them; a paper that defers its definitions to another paper gets a bundle sourced to that
-paper. Reuse published bundles (`Chou.wordBall` served three missions). Compute each file's
+paper. Reuse published bundles (`Chou.wordBall` served three missions), except one that imports
+Mathlib whole or declares a name by `axiom` or `sorry` (dbenbenn, 2026-11-30). Compute each file's
 imports from the identifiers it uses, never from a template: the preamble is frozen at publish,
 so an unused `import Definitions.X` is a dependency every citing development inherits forever. A
 bundle beside the bundle that imports it changes no dependency and is not worth a click.
@@ -761,7 +762,9 @@ its source audit, then one question asked of every definition: *can it make a mi
 vacuous?* (an empty class giving ⊤, a junk value, a degenerate case such as a constant loop or a
 0-length polygon). The c_EHZ definition change came from asking that late, and it re-ran 13 read-backs
 and their audits. Only then stage the statements. Collect every statement fix the audits ask
-for (renames, added conjuncts) and re-run once, not after each.
+for (renames, added conjuncts) and re-run once, not after each. Write the bundle's note and every
+milestone's quoted sentence before the bundle's source audit: its phase 2 reads them, and five of
+nine create jobs ran it twice (80-100k tokens each; q518-q523).
 
 **Statement read-backs inherit the bundle's settled conventions.** `stage` records the sha256 of
 the stripped artifact (`ARTIFACT.sha256`; `collect-all` keeps it as
@@ -813,7 +816,9 @@ agent works from the other side, in two phases the tool enforces:
 2. `source_audit.py reveal MISSION_DIR NAME`, which refuses until that line is there, copies in
    the blind read-back; continue the same agent (SendMessage) and it writes `coverage.md`: each
    claim COVERED / WEAKER / MISSING, a **near-miss** object for every gap -- something the Lean
-   accepts that the source excludes -- and a VERDICT line.
+   accepts that the source excludes -- and a VERDICT line. In a headless run give phase 2 instead to
+   a fresh foreground agent with the prompt `rephase2` prints: a continued agent runs in the
+   background and dies when the turn ends (q517-q522).
 
 **The goal is a milestone for every purpose but the platform's list**: it keeps a
 `milestone_title` and a `milestone_description` with its quoted sentence in the mission data,
@@ -1126,8 +1131,11 @@ the first retry, many at 300–2,000 lines a stub where the record had estimated
   (q355). q190: teorth/expdb ports for analytic number theory. Search two more places: the paper itself
   for its authors' own Lean ("Lean", "formaliz", "github", "code availability"; q345, q351; building it is
   pre-approved after a scan for `#eval`, `run_cmd`, `elab`, `macro`, IO, `unsafe`, `axiom`), and the
-  solutions of Proved neighbours (`GET /submissions/:id/solution`) for an internal lemma stronger than
-  their statement (q290: a log⁹ fourth moment inside a T^ε one, then published standalone).
+  accepted solutions of Proved theorems whose proofs must contain the machinery
+  (`GET /submissions/:id/solution`), for an internal lemma or a whole layer (q290: a log⁹ fourth moment
+  inside a T^ε one; q692: a circuit parser; q693: Tarski–Seidenberg). Our own records hold more that
+  was never published (Pinsker, bilinear minimax, a compiler to `RAMProgram`, chaining):
+  `rg -il '<name>' ~/claude/p2m-standalone/missions/*/proofs` (q392, q405, q419, q422).
 - **Does a sibling supply the object, or a weaker bound that suffices?** q184: siblings replaced
   Hahn–Banach and Choi. q209: a cited reflection lemma was the B-process another batch had just proved.
 - **Is the abstract hypothesis concrete in the applied case?** q188: a finite-dimensional operator space
@@ -1221,7 +1229,9 @@ Most parts took 5 to 20 minutes.
 
 What made it work:
 - **Write the Blueprint so the main theorem compiles from its stubs.** Check every stub for truth
-  before dispatch: a false stub wastes a prover. Instantiate each type-parametrized stub at the empty
+  before dispatch: a false stub wastes a prover. Give each stub its hypotheses as its own binders, never
+  section `variable`s, which Lean drops when the statement does not mention them (q413: a stub lost
+  `0 < m` and turned false). Instantiate each type-parametrized stub at the empty
   type and `Unit` (q343: an existential over maps into `X` failed at empty `X`), and a conclusion that builds
   a map into `Fin b` at `b = 0` (q364). When a prover finds a
   cited step false, it states that step as a sorried lemma with the counterexample, and the captain writes
@@ -1508,6 +1518,7 @@ Failures that no local build reproduces. The detail and the case behind each is 
 | Publish: "formal statement does not compile: … Unknown constant `<name>`", local compile clean | A `namespace` command in the *preamble* (2026-10-14). Keep the preamble to imports, `open` and `variable`; put `namespace … end` in `formal_statement`, or name the theorem fully qualified. |
 | "Source too large for token scanner" | The 1 MiB cap. Split into published statements, then prove them; a disproof may import them once they are Proved (0.14.5). |
 | "Source too large for import parser" | An imported published bundle is over 1 MiB. No remedy on our side: ask the admins. |
+| "ERROR Failed to parse REPL output." (empty output), repeated | The piece ran out of memory (q678: one `decide +kernel` at 10.9 GB local RSS). Split the decided predicate; `split-piece` cannot split an atomic `decide`. |
 | `dependency_oom` ("Lean exited with code 137") | Heavy computations in bundles a piece imports together; see `references/openai-ports.md`. |
 
 To bisect a locationless `WA`, change one thing at a time against a target where a `WA` costs
