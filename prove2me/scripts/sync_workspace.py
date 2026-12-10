@@ -16,8 +16,7 @@ usage: sync_workspace.py [--no-live]
    have no copy on GitHub. Informational; it never changes the exit status.
 6. Count the untriaged lessons the headless workers filed in the lessons inbox ($P2M_LESSONS_INBOX,
    default ~/claude/p2m-standalone/openai-ports/lessons-inbox, one .md per lesson besides README.md).
-   The main agent triages them into SKILL.md (merged into the existing rule, a tool fix, or dropped)
-   and deletes each file. Informational.
+   The main agent triages them with the lessons-triage skill. Informational.
 
 Exit status 1 if the fast-forward fails or a contract test fails.
 """
@@ -46,8 +45,8 @@ def inbox_line(inbox=INBOX):
         return None
     if not names:
         return None
-    return ('lessons inbox: %d untriaged in %s -- main agent: triage each into the skill '
-            '(merge, tool fix, or drop), then delete it' % (len(names), inbox))
+    return ('lessons inbox: %d untriaged in %s -- main agent: load the lessons-triage '
+            'skill' % (len(names), inbox))
 
 
 def main():
