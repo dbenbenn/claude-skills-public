@@ -218,6 +218,7 @@ def main():
             r = call('POST', '/submit-definition', d)
             assert isinstance(r, dict) and '__error' not in r and r.get('job_id'), r
             job = r['job_id']
+            print('   job %s for %s' % (job, key), flush=True)
         else:
             print('   waiting on the queued job %s for %s' % (job, key))
         j = wait(job)
@@ -251,21 +252,33 @@ def main():
         r = call('POST', '/submit-problem', {'problems': todo})
         assert isinstance(r, dict) and '__error' not in r and r.get('jobs'), r
         jobs.update({p['theorem_name']: job['job_id'] for p, job in zip(todo, r['jobs'])})
+        # the job ids reach the log before the wait: a run killed while waiting can be resumed (q477, q751)
+        for p, job in zip(todo, r['jobs']):
+            print('   job %s for %s' % (job['job_id'], p['theorem_name']), flush=True)
+    # every job is waited for and every PUBLISHED id recorded before a failure stops the run: q494
+    # (2026-11-28) stopped at a transient FAILED job and lost the id of a later one that had published
+    failed = []
     for name, job in jobs.items():
-        if True:
-            p = next(x for x in payloads if x['theorem_name'] == name)
-            j = wait(job)
-            assert j.get('status') == 'PUBLISHED', (p['theorem_name'], j.get('status'), j.get('error_message'))
-            ids[p['theorem_name']] = j['theorem_id']
-            json.dump(ids, open(ids_path, 'w'), indent=1)
+        j = wait(job)
+        if j.get('status') != 'PUBLISHED':
+            failed.append('%s: %s %s' % (name, j.get('status'), j.get('error_message')))
+            continue
+        ids[name] = j['theorem_id']
+        json.dump(ids, open(ids_path, 'w'), indent=1)
     norm = lambda x: ' '.join((x or '').split())
     for p in payloads:
+        if p['theorem_name'] not in ids:
+            continue
         t = call('GET', '/theorems/' + ids[p['theorem_name']]); t = t.get('theorem', t)
         bad = [k for k in ('formal_statement', 'preamble', 'natural_language_statement', 'theorem_title', 'source')
                if norm(t.get(k)) != norm(p[k])]
         print('PUBLISHED %s %s %s  %s' % (p['theorem_name'], ids[p['theorem_name']], t.get('status'),
                                           'all fields match' if not bad else 'MISMATCH: %s' % bad))
+    if failed:
+        sys.exit('FAILED to publish (the others are recorded in published_ids.json; rerun to retry these, '
+                 'a transient "Import parser timed out" passes unchanged):\n  ' + '\n  '.join(failed))
 
 
 if __name__ == '__main__':
+    sys.stdout.reconfigure(line_buffering=True)     # a log redirected to a file shows each line at once
     main()

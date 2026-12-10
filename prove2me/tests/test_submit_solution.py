@@ -199,6 +199,20 @@ def test_late_verdict_is_pending_not_rejected(ws, tmp_path, monkeypatch):
     assert 'PENDING' in str(e.value) and 'not accepted' not in str(e.value)
 
 
+def test_submission_id_is_printed_before_the_wait(ws, tmp_path, monkeypatch, capsys):
+    # q477, q621, q751 (2026-11/12): a `--go` run killed while polling (the Bash timeout) lost the
+    # submission id, which was printed only with the verdict
+    import submit_verify
+
+    def killed(sid):
+        raise KeyboardInterrupt
+    monkeypatch.setattr(submit_verify, 'post_verify', lambda *a, **k: {'submission_id': 'sid-123'})
+    monkeypatch.setattr(submit_verify, 'poll', killed)
+    with pytest.raises(KeyboardInterrupt):
+        run(monkeypatch, fake_platform(live_edges=False), 'N.target', sol(tmp_path, TOP), '--explanation', expl(tmp_path), '--go')
+    assert 'submitted sid-123' in capsys.readouterr().out
+
+
 def test_go_without_an_explanation_is_refused(ws, tmp_path, monkeypatch):
     # 2026-10-04: 480 of 1053 accepted submissions had no explanation (prove.md asks for one)
     with pytest.raises(SystemExit) as e:

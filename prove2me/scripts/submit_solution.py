@@ -362,6 +362,8 @@ def main():
     sid = r.get('submission_id')
     if not sid:
         sys.exit('SUBMIT FAILED: %s' % r)
+    # in the log before the wait: a run killed while polling must not lose the id (q477, q621, q751)
+    print('   submitted %s, waiting for the verdict' % sid, flush=True)
     v = poll(sid)
     print('   verdict %s %s' % (v.get('status'), sid))
     if v.get('status') == 'PENDING':
@@ -380,4 +382,5 @@ def main():
 
 
 if __name__ == '__main__':
+    sys.stdout.reconfigure(line_buffering=True)     # a log redirected to a file shows each line at once
     main()

@@ -100,6 +100,7 @@ def parse_args(argv):
 
 
 if __name__ == '__main__':
+    sys.stdout.reconfigure(line_buffering=True)     # a log redirected to a file shows each line at once
     # `--disprove` sends proof_type=disprove: the solution must prove the negation of the whole
     # quantified statement; it may import Mathlib, Definitions.Def_* and Theorems.Thm_* whose every
     # (indirect) theorem dependency is Proved (platform 0.14.5).
@@ -113,7 +114,7 @@ if __name__ == '__main__':
     sid = r.get('submission_id')
     if not sid:
         sys.exit(1)
-    print('POLLING', sid)
+    print('POLLING', sid, flush=True)      # a run killed while polling keeps the id in its log (q479)
     v = poll(sid)
     print(json.dumps(v, indent=1)[:3000])
     # exit status is the verdict, so a caller in a loop cannot mistake a rejection for success
