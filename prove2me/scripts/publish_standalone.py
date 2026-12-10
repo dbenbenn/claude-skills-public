@@ -78,6 +78,7 @@ def unknown_bundles(payloads, defs, call, ws=None):
     Def_RepellingPairs_Claim13Aux, and the statement publish failed "unknown import" after the bundle was live."""
     import re
     from p2mlib.workspace import workspace, drafts
+    from p2mlib.importcheck import bundle_published
     ours = {d['definition_name'] for d in defs}
     items = [(p['theorem_name'], p['preamble']) for p in payloads]
     items += [('Def_' + d['definition_name'], d['definition']) for d in defs]
@@ -95,9 +96,7 @@ def unknown_bundles(payloads, defs, call, ws=None):
         if x not in known:
             local = ws and os.path.exists(os.path.join(ws, 'Definitions', 'Def_%s.lean' % x)) \
                 and 'Definitions.Def_' + x not in dr
-            known[x] = bool(local) or any(
-                d.get('definition_name') == x
-                for d in (call('GET', '/definitions?definition_name=' + x).get('definitions') or []))
+            known[x] = bool(local) or bundle_published('Definitions.Def_' + x, call)
         if not known[x]:
             out.append('%s imports Definitions.Def_%s' % (name, x))
     return out

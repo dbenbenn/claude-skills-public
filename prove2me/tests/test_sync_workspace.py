@@ -24,3 +24,31 @@ def test_inbox_counts_lessons_not_readme(tmp_path):
     line = sync_workspace.inbox_line(str(tmp_path))
     assert line.startswith('lessons inbox: 2 untriaged')
     assert str(tmp_path) in line
+
+
+def test_audit_cached_within_max_age(tmp_path):
+    cache = str(tmp_path / 'audit.txt')
+    calls = []
+
+    def run():
+        calls.append(1)
+        return 'workspace audit: %d' % len(calls)
+
+    assert sync_workspace.audit_text(run, cache, max_age_h=6, now=1000.0) == 'workspace audit: 1'
+    cached = sync_workspace.audit_text(run, cache, max_age_h=6, now=1000.0 + 3600)
+    assert cached.startswith('workspace audit: 1') and '(cached 1.0 h ago' in cached
+    assert len(calls) == 1
+    assert sync_workspace.audit_text(run, cache, max_age_h=6, now=1000.0 + 7 * 3600) == 'workspace audit: 2'
+    assert sync_workspace.audit_text(run, cache, max_age_h=0, now=1000.0 + 7 * 3600) == 'workspace audit: 3'
+
+
+def test_audit_unreadable_cache_reruns(tmp_path):
+    cache = tmp_path / 'audit.txt'
+    cache.write_text('garbage without a stamp')
+    assert sync_workspace.audit_text(lambda: 'fresh', str(cache), max_age_h=6, now=5.0) == 'fresh'
+
+
+def test_audit_failure_not_cached(tmp_path):
+    cache = str(tmp_path / 'audit.txt')
+    assert sync_workspace.audit_text(lambda: '!! workspace audit failed: x', cache, now=1.0).startswith('!!')
+    assert sync_workspace.audit_text(lambda: 'ok', cache, now=2.0) == 'ok'

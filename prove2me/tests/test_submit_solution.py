@@ -316,3 +316,21 @@ def test_sketch_children_raises_on_an_error_reply():
     assert api.sketch_children('T', call=lambda m, p, b=None: {'decompositions': [
         {'submission_id': 's', 'children': [{'definition_id': 'B', 'definition_name': 'Bundle'},
                                             {'theorem_id': 'D', 'theorem_name': 'dep'}]}]}) == {'s': {'dep'}}
+
+
+def test_unpublished_bundle_import_refused_in_a_dry_run(ws, tmp_path, monkeypatch, capsys):
+    # q681 (cad8dd22), q728, q490 (ce13f243): a solution importing a bundle that is only in the local
+    # workspace failed "unknown import" on the server; refuse it before anything is sent, dry runs too
+    base = fake_platform()
+
+    def call(method, path, body=None):
+        if path.startswith('/definitions?definition_name='):
+            name = path.split('=', 1)[1].split('&')[0]
+            return {'definitions': [{'definition_name': name}] if name == 'N_Spec' else []}
+        return base(method, path, body)
+    text = 'import Definitions.Def_N_Spec\nimport Definitions.Def_N_Witness\n' + FULL
+    with pytest.raises(SystemExit) as e:
+        run(monkeypatch, call, 'N.target', sol(tmp_path, text))
+    assert 'Definitions.Def_N_Witness' in str(e.value) and 'Def_N_Spec' not in str(e.value)
+    run(monkeypatch, call, 'N.target', sol(tmp_path, 'import Definitions.Def_N_Spec\n' + FULL))
+    assert 'dry run' in capsys.readouterr().out

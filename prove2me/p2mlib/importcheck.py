@@ -13,7 +13,11 @@ someone else (external statements and `external_theorems`).
 * Disproved theorems: the verifier accepts a proof resting on one (SKETCH_ACCEPTED), but the
   target can then never become Proved, and /open-leaves does not list a Disproved leaf, so
   everything above it stays Open with no visible reason (oaiq-109: JM Prop 3.3 rested on a
-  disproved JdlS statement)."""
+  disproved JdlS statement).
+* Unpublished bundles: an `import Definitions.Def_X` the platform does not list (a draft or a local
+  leftover another batch installed in the shared workspace) fails "unknown import" on the server
+  (q490 ce13f243, q681 cad8dd22, q728); only the platform knows, so each one is asked by exact
+  `definition_name`, as publish_standalone's `unknown_bundles` does (q324)."""
 import os
 import re
 import subprocess
@@ -33,6 +37,30 @@ def _call(call):
 def theorem_imports(text):
     """The `Theorems.*` modules a Lean source imports (comments ignored)."""
     return [m for m in imports_of(text) if m.startswith('Theorems.')]
+
+
+def bundle_imports(text):
+    """The `Definitions.*` modules a Lean source imports (comments ignored)."""
+    return [m for m in imports_of(text) if m.startswith('Definitions.')]
+
+
+def bundle_published(mod, call=None):
+    """Does the platform list the bundle `Definitions.Def_X` (definition_name X, exactly)?"""
+    x = mod.split('.', 1)[-1]
+    x = x[len('Def_'):] if x.startswith('Def_') else x
+    r = _call(call)('GET', '/definitions?definition_name=' + x)
+    return any(d.get('definition_name') == x for d in ((r.get('definitions') if isinstance(r, dict) else None) or []))
+
+
+def unpublished_bundles(mods, call=None):
+    """The bundle modules of `mods` that the platform does not list, sorted."""
+    return [m for m in sorted(set(mods)) if not bundle_published(m, call)]
+
+
+def unpublished_bundles_message(bad):
+    return ('REFUSED: imports definition bundles the platform does not list, so the verifier would fail '
+            '"unknown import":\n  ' + '\n  '.join(bad) + '\nremove the import if nothing uses it (a draft or '
+            'a local leftover in the workspace), or publish the bundle first.')
 
 
 def module_theorem(mod, ws, libs=()):

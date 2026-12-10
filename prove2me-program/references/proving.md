@@ -118,6 +118,3 @@ lemma per instruction (aes-gcm-openssl-aarch64 `proofs/publicOk_unroll8_eor3_aes
   (pre-approved) and import it.
 - Never name a development declaration after a core type (`Fin`, `List`): after merging, a
   sub-namespace resolved `Fin D` to it and the error surfaced only after 7 minutes.
-- After `build_solution.py`, check the imports by hand: it has added unused or unpublished
-  `Definitions.*` imports (q458, q461), and `prune_solution.py` has dropped a bundle that was the
-  only route to the `Def_Arm64_*` modules (q445).

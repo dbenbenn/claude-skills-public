@@ -2,7 +2,7 @@
 """Session start: sync the platform's rulebook and workspace to upstream head, then check that the
 live platform still behaves as our scripts assume.
 
-usage: sync_workspace.py [--no-live]
+usage: sync_workspace.py [--no-live] [--audit]
 
 1. git fetch the prove2me workspace and list the incoming commits (each platform release is one).
 2. Save the incoming diff of references/ and SKILL.md to sync_diff.txt in the job's tmp dir (or
@@ -13,7 +13,9 @@ usage: sync_workspace.py [--no-live]
    deprecated_at. They run here so they never depend on remembering (dbenbenn, 2026-10-02: "of
    course then it's up to you to remember to rerun them sometimes").
 5. Run workspace_audit.py --quiet (also with --no-live): one line on which untracked workspace files
-   have no copy on GitHub. Informational; it never changes the exit status.
+   have no copy on GitHub. Informational; it never changes the exit status. It walks every untracked
+   file (2 min at 445k files, 2026-12-10), so its output is reused for $P2M_AUDIT_MAX_AGE_H hours
+   (default 6; `--audit` forces a fresh run). Steps 1-4 are seconds and always run.
 6. Count the untriaged lessons the headless workers filed in the lessons inbox ($P2M_LESSONS_INBOX,
    default ~/claude/p2m-standalone/openai-ports/lessons-inbox, one .md per lesson besides README.md).
    The main agent triages them with the lessons-triage skill. Informational.
@@ -23,6 +25,7 @@ Exit status 1 if the fast-forward fails or a contract test fails.
 import os
 import subprocess
 import sys
+import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -49,6 +52,38 @@ def inbox_line(inbox=INBOX):
             'skill' % (len(names), inbox))
 
 
+AUDIT_CACHE = os.path.expanduser('~/.cache/p2m/workspace_audit.txt')
+
+
+def audit_text(run, cache=AUDIT_CACHE, max_age_h=6.0, now=None):
+    """run()'s output, or the cached copy when it is under max_age_h hours old (marked with its age)."""
+    now = time.time() if now is None else now
+    try:
+        stamp, text = open(cache, encoding='utf-8').read().split('\n', 1)
+        age = now - float(stamp)
+        if 0 <= age < max_age_h * 3600:
+            first, _, rest = text.partition('\n')
+            note = ' (cached %.1f h ago; --audit to rerun)' % (age / 3600)
+            return first + note + ('\n' + rest if rest else '')
+    except (OSError, ValueError):
+        pass
+    text = run()
+    if text.startswith('!!'):
+        return text
+    os.makedirs(os.path.dirname(cache), exist_ok=True)
+    with open(cache, 'w', encoding='utf-8') as f:
+        f.write('%r\n%s' % (now, text))
+    return text
+
+
+def run_audit():
+    audit = subprocess.run([sys.executable, os.path.join(HERE, 'workspace_audit.py'), '--quiet'],
+                           capture_output=True, text=True)
+    if audit.returncode:
+        return '!! workspace audit failed: ' + audit.stderr[-1500:].rstrip()
+    return audit.stdout.rstrip()
+
+
 def main():
     ws = _workspace()
     if git(ws, 'fetch', '-q', 'origin').returncode:
@@ -68,9 +103,8 @@ def main():
         print('fast-forwarded to', git(ws, 'log', '--oneline', '-1').stdout.strip())
     else:
         print('workspace at head:', git(ws, 'log', '--oneline', '-1').stdout.strip())
-    audit = subprocess.run([sys.executable, os.path.join(HERE, 'workspace_audit.py'), '--quiet'],
-                           capture_output=True, text=True)
-    print((audit.stdout or audit.stderr[-1500:]).rstrip())
+    max_age = 0 if '--audit' in sys.argv else float(os.environ.get('P2M_AUDIT_MAX_AGE_H', '6'))
+    print(audit_text(run_audit, max_age_h=max_age))
     line = inbox_line()
     if line:
         print(line)

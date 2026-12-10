@@ -281,7 +281,7 @@ def plan(info):
     header = info.slice(0, info.commands[0].start.byte) if info.commands else ''
     drop_imports = [m for m in re.findall(r'^import\s+(Theorems\.\S+)', header, re.M) if m not in used_modules]
     kept = '\n'.join(info.slice(c.start.byte, c.end.byte) for c in info.commands if c.index not in drop)
-    drop_imports += unused_bundles(header, used_modules, kept)
+    drop_imports += unused_bundles(header, used_modules, kept, gone=drop_imports)
     return drop, drop_imports, {'declarations': len([d for d in info.decls if not d.generated]),
                                 'removed': sorted(gone), 'imports_removed': drop_imports,
                                 'replace': replace}
@@ -313,16 +313,46 @@ def bundle_namespaces(module):
     return out
 
 
-def unused_bundles(header, used_modules, kept_text, namespaces_of=bundle_namespaces):
-    """The `Definitions.*` imports of `header` that kept code does not use: no constant of the bundle
-    is used, and none of its namespaces is mentioned (a bundle can be needed for an `open` alone, as
-    CannonFloydParry was for dense-subgroups). Lusin-Novikov standalone (2026-10-03) kept an unused
-    Monod bundle carried over from the merged development."""
+def _closure(mods, imports_of):
+    """`mods` and every module they import, transitively (as far as `imports_of` knows)."""
+    out, todo = set(), list(mods)
+    while todo:
+        m = todo.pop()
+        if m not in out:
+            out.add(m)
+            todo += imports_of(m) or []
+    return out
+
+
+def _reaches(u, clo):
+    """Is the used module `u` reachable from an import closure `clo`? Mathlib's own import graph is not
+    read, so a Mathlib (or other library) module counts as reached once whole `Mathlib` is."""
+    return u in clo or (u.split('.')[0] not in ('Definitions', 'Theorems', 'Solutions') and 'Mathlib' in clo)
+
+
+def unused_bundles(header, used_modules, kept_text, namespaces_of=bundle_namespaces, imports_of=module_imports,
+                   gone=()):
+    """The `Definitions.*` imports of `header` that kept code does not use, each one checked against the
+    imports still kept: no constant of the bundle is used; it is not the only route, transitively, to a used
+    module (q445: Def_X25519Dalek_Spec was the file's only route to the Def_Arm64_ISA_* modules); and no
+    namespace of it that kept code mentions is free of other providers (a bundle can be needed for an
+    `open` alone, as CannonFloydParry was for dense-subgroups, but sibling bundles share their mission's
+    namespace, and an unused sibling was never dropped while a used bundle declared it: q461, q490).
+    `gone`: imports being dropped anyway (unused theorem imports), which are no route.
+    Lusin-Novikov standalone (2026-10-03) kept an unused Monod bundle carried over from the merged
+    development."""
+    imports = re.findall(r'^import\s+(\S+)', header, re.M)
+    provided = {n for u in used_modules if u.startswith('Definitions.') for n in namespaces_of(u) or []}
     out = []
-    for m in re.findall(r'^import\s+(Definitions\.\S+)', header, re.M):
-        if m in used_modules:
+    for m in imports:
+        if not m.startswith('Definitions.') or m in used_modules:
             continue
-        if any(re.search(r"(?<![\w.'])%s(?![\w'])" % re.escape(n), kept_text) for n in namespaces_of(m) or []):
+        if any(n not in provided and re.search(r"(?<![\w.'])%s(?![\w'])" % re.escape(n), kept_text)
+               for n in namespaces_of(m) or []):
+            continue
+        rest = [x for x in imports if x != m and x not in out and x not in gone]
+        with_m, without = _closure(rest + [m], imports_of), _closure(rest, imports_of)
+        if any(_reaches(u, with_m) and not _reaches(u, without) for u in used_modules):
             continue
         out.append(m)
     return out

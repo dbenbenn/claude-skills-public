@@ -215,3 +215,24 @@ def test_solution_header_renames_a_fully_qualified_statement():
     fs = 'namespace NS\n\ntheorem foo_bar : P := by sorry\n\nend NS'
     assert BS.rename_to_solution(fs, 'NS', 'foo_bar').strip() == 'theorem solution : P := by sorry'
     assert BS.rename_to_solution('theorem NS.foo_bar_baz : P := by sorry', 'NS', 'foo_bar') is None
+
+
+def test_solution_modules_adds_the_statement_preamble_imports(tmp_path):
+    # resolve_imports no longer globs the workspace's Definitions/Def_<NS>_*.lean (q461: a sibling bundle
+    # nothing used; q490, q681: unpublished ones): the wrapper's own bundles come from the statement's preamble
+    a = tmp_path / 'A.lean'
+    a.write_text('import Mathlib.Data.Nat.Bits\nimport Definitions.Def_X_Spec\nimport Solutions.X.B\n')
+    pre = 'import Definitions.Def_X_Spec\nimport Definitions.Def_X_Spec2\nimport Mathlib.Tactic\n\nopen X\n'
+    assert BS.solution_modules([str(a)], (), pre) == [
+        'Mathlib.Data.Nat.Bits', 'Definitions.Def_X_Spec', 'Definitions.Def_X_Spec2', 'Mathlib.Tactic']
+    assert BS.solution_modules([str(a)], (), None) == ['Mathlib.Data.Nat.Bits', 'Definitions.Def_X_Spec']
+
+
+def test_unmerged_bundles_follows_package_modules_outside_the_merge(tmp_path):
+    # resolve_imports copies declarations in from unmerged modules; their bundles must still be importable
+    (tmp_path / 'P').mkdir()
+    (tmp_path / 'P' / 'Main.lean').write_text('import P.Lemmas\nimport Definitions.Def_X_Spec\n')
+    (tmp_path / 'P' / 'Lemmas.lean').write_text('import P.Deep\nimport Definitions.Def_X_Aux\nimport Mathlib\n')
+    (tmp_path / 'P' / 'Deep.lean').write_text('import Definitions.Def_Y_Core\n')
+    main = str(tmp_path / 'P' / 'Main.lean')
+    assert BS.unmerged_bundles(str(tmp_path), 'P', [main]) == ['Definitions.Def_X_Aux', 'Definitions.Def_Y_Core']

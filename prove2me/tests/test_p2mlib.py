@@ -328,6 +328,49 @@ def test_unused_definition_imports_are_dropped_unless_their_namespace_is_mention
     assert prune.bundles_to_restore(header, ['Definitions.Def_Monod_PiecewiseProjective'], imports_of) == []
 
 
+
+def test_sibling_bundles_of_a_used_bundles_namespace_are_dropped():
+    # q458, q461, q485, q490, q492: sibling bundles of one mission share the namespace AesGcmDebian, which the
+    # solution mentions (its own `open AesGcmDebian`), so a bundle no kept code used was never dropped
+    from p2mlib import prune
+    header = ('import Definitions.Def_AesGcmDebian_Spec\nimport Definitions.Def_AesGcmDebian_IomBridge\n'
+              'import Definitions.Def_AesGcmDebian_InputNoWrap\nimport Definitions.Def_Other_Only\n')
+    ns = {'Definitions.Def_AesGcmDebian_Spec': ['AesGcmDebian'],
+          'Definitions.Def_AesGcmDebian_IomBridge': ['AesGcmDebian'],
+          'Definitions.Def_AesGcmDebian_InputNoWrap': ['AesGcmDebian', 'AesGcmDebian.NoWrap'],
+          'Definitions.Def_Other_Only': ['Other']}
+    kept = 'open AesGcmDebian Other\ntheorem solution : True := AesGcmDebian.ok\n'
+    imports_of = {}.get
+    assert prune.unused_bundles(header, {'Definitions.Def_AesGcmDebian_Spec'}, kept, ns.get, imports_of) == [
+        'Definitions.Def_AesGcmDebian_IomBridge', 'Definitions.Def_AesGcmDebian_InputNoWrap']
+    # with no used bundle declaring the namespace, an `open`ed one stays (CannonFloydParry, dense-subgroups)
+    assert prune.unused_bundles(header, set(), kept, ns.get, imports_of) == []
+
+
+def test_a_bundle_that_is_the_only_route_to_used_modules_stays():
+    # q445: the file imported Def_X25519Dalek_Spec and used nothing of its namespace, but it was the only
+    # (transitive) route to the Def_Arm64_ISA_* modules everything used; pruned, "unknown namespace `Arm64`"
+    from p2mlib import prune
+    header = ('import Mathlib\nimport Definitions.Def_X25519Dalek_Spec\n'
+              'import Definitions.Def_X25519Dalek_Sibling\n')
+    graph = {'Definitions.Def_X25519Dalek_Spec': ['Mathlib', 'Definitions.Def_Arm64_Sem'],
+             'Definitions.Def_Arm64_Sem': ['Definitions.Def_Arm64_ISA_Core'],
+             'Definitions.Def_X25519Dalek_Sibling': ['Definitions.Def_X25519Dalek_Spec']}
+    used = {'Definitions.Def_Arm64_ISA_Core', 'Mathlib.Data.Nat.Basic'}
+    ns = {'Definitions.Def_X25519Dalek_Spec': ['X25519Dalek'],
+          'Definitions.Def_X25519Dalek_Sibling': ['X25519Dalek']}.get
+    # either one reaches Arm64, so one goes; the other is then the only route and stays
+    assert prune.unused_bundles(header, used, 'theorem solution : True := trivial\n', ns, graph.get) == [
+        'Definitions.Def_X25519Dalek_Spec']
+    graph['Definitions.Def_X25519Dalek_Sibling'] = []
+    assert prune.unused_bundles(header, used, 'theorem solution : True := trivial\n', ns, graph.get) == [
+        'Definitions.Def_X25519Dalek_Sibling']
+    # an unused theorem import being dropped is no route: the bundle stays
+    header2 = 'import Theorems.Thm_X25519Dalek_t\nimport Definitions.Def_X25519Dalek_Spec\n'
+    graph['Theorems.Thm_X25519Dalek_t'] = ['Definitions.Def_X25519Dalek_Spec']
+    assert prune.unused_bundles(header2, used, '', ns, graph.get) == ['Definitions.Def_X25519Dalek_Spec']
+    assert prune.unused_bundles(header2, used, '', ns, graph.get, gone=['Theorems.Thm_X25519Dalek_t']) == []
+
 def test_inline_tactic_macros_expands_uses_and_drops_the_definition():
     # Lodha-Moore (2026-10-03): four solutions refused for a `macro "gp" : tactic` merged in from a
     # development module (CFP §6 had the same with `grp`); the verifier rejects any macro

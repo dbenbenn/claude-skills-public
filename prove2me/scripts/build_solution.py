@@ -9,7 +9,9 @@ usage: build_solution.py TARGET MODULE OUT --root REPO --merge-dir DIR [--merge-
   MODULE     the development file that proves it (relative to REPO)
   --merge-dir  directories (relative to REPO) whose modules are merged whole when MODULE imports
              them, directly or not; every other module is left to resolve_imports.py, which
-             imports what is published and Proved (and not deprecated) and copies in the rest
+             imports what is published and Proved (and not deprecated) and copies in the rest.
+             Bundles come only from the modules' and the statement's own imports, never from a
+             glob of the workspace's Definitions/
   --drop     declarations to remove from the merge so that resolve_imports imports them instead:
              the mission's OTHER milestones once they are Proved, so the graph records the
              dependency rather than an inlined copy (a missing edge)
@@ -129,6 +131,22 @@ def closure(repo, pkg, module, dirs):
     return order
 
 
+def unmerged_bundles(repo, pkg, mods):
+    """The `Definitions.*` modules imported by the development's modules left unmerged (outside the merge
+    dirs) that `mods` reach: resolve_imports copies declarations in from them, and their bundles came
+    from its glob of the workspace's Definitions/ before --no-defs. Unused ones are pruned later."""
+    out, seen, todo = [], set(mods), list(mods)
+    while todo:
+        for m in import_names(open(todo.pop(), encoding='utf-8').read()):
+            p = os.path.join(repo, *m.split('.')) + '.lean'
+            if m.startswith(pkg + '.') and p not in seen and os.path.exists(p):
+                seen.add(p)
+                todo.append(p)
+                out += [b for b in import_names(open(p, encoding='utf-8').read())
+                        if b.startswith('Definitions.') and b not in out]
+    return out
+
+
 def drop_redeclared_universes(body, stmt):
     """`stmt` without the universe names `body` already declares at its top level (outside every
     `section`/`namespace`): the published statement brings its own `universe u v`, and a
@@ -170,6 +188,19 @@ def external_imports(mods, drop=()):
         for m in re.findall(r'^import\s+(\S+)', open(p, encoding='utf-8').read(), re.M):
             if not m.startswith('Solutions.') and m not in dropped and m not in out:
                 out.append(m)
+    return out
+
+
+def solution_modules(mods, drop=(), preamble=None):
+    """What resolve_imports.py imports besides the theorems it resolves (it is run with --no-defs):
+    external_imports, then the published statement's own preamble imports, which the `solution` wrapper
+    needs. resolve_imports used to import every Definitions/Def_<NS>_*.lean in the workspace instead:
+    siblings nothing used (q461), drafts and local leftovers that failed "unknown import" (q490, q681),
+    a deprecated first edition whose names clashed with its _v2's (q750)."""
+    out = external_imports(mods, drop)
+    for m in re.findall(r'^import\s+(\S+)', preamble or '', re.M):
+        if m not in out:
+            out.append(m)
     return out
 
 
@@ -305,9 +336,10 @@ def main():
     open(body, 'w', encoding='utf-8').write(text)
 
     # 4. resolve, prune, check
-    mods_args = [x for m in external_imports(mods, a.drop) for x in ('--module', m)]
+    extra = unmerged_bundles(a.root, a.package, mods)
+    mods_args = [x for m in solution_modules(mods, a.drop, t.get('preamble')) + extra for x in ('--module', m)]
     subprocess.run([sys.executable, os.path.join(HERE, 'resolve_imports.py'), body, a.out,
-                    '--src', os.path.join(a.root, a.package), '--ns', ns] + mods_args, check=True)
+                    '--src', os.path.join(a.root, a.package), '--ns', ns, '--no-defs'] + mods_args, check=True)
     subprocess.run([sys.executable, os.path.join(HERE, 'prune_solution.py'), a.out, '--check'], check=True)
     print('built %s' % a.out)
 

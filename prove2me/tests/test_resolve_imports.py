@@ -86,6 +86,20 @@ def test_header_adds_no_mathlib_of_its_own(tmp_path):
     assert h == ['import Mathlib.Data.Nat.Basic', 'import Definitions.Def_X_Spec', '']
 
 
+def test_header_globs_only_published_bundles_or_none(tmp_path):
+    # q490 (ce13f243), q681 (cad8dd22), q728: the glob imported every Definitions/<prefix>*.lean, drafts and
+    # local leftovers other batches had installed, and the verifier failed "unknown import"
+    (tmp_path / 'Definitions').mkdir()
+    for b in ('Def_X_Spec', 'Def_X_Witness'):
+        (tmp_path / 'Definitions' / (b + '.lean')).write_text('')
+    live = {'Definitions.Def_X_Spec'}.__contains__
+    assert RI.header(str(tmp_path), 'Def_X_', [], [], 'X', published=live) == ['import Definitions.Def_X_Spec', '']
+    # build_solution passes the modules' and the statement's own imports and globs nothing (q750: the glob
+    # brought a deprecated first-edition bundle whose names clashed with its _v2 successor's)
+    assert RI.header(str(tmp_path), None, ['Definitions.Def_X_Spec'], [], 'X', published=live) == \
+        ['import Definitions.Def_X_Spec', '']
+
+
 def test_error_context_shows_the_offending_lines():
     # 2026-11-03 (q158): "unexpected token '('" at line 18 of a scratch file that was then deleted;
     # the failure must show the line itself

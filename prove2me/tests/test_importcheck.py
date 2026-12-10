@@ -110,3 +110,26 @@ def test_module_theorem_reads_attributed_theorems(ws):
     (ws / 'Theorems' / 'Thm_N_s.lean').write_text('namespace N\n@[simp, instance] private lemma s : True := trivial\nend N\n')
     assert I.module_theorem('Theorems.Thm_N_p', str(ws)) == 'N.p'
     assert I.module_theorem('Theorems.Thm_N_s', str(ws)) == 'N.s'
+
+
+def bundles(*live):
+    """A fake /definitions?definition_name= lookup: the bundles `live` are published."""
+    def call(method, path, body=None):
+        assert method == 'GET' and path.startswith('/definitions?definition_name=')
+        name = path.split('=', 1)[1].split('&')[0]
+        return {'definitions': [{'definition_name': name + 'X'}] +
+                ([{'definition_name': name, 'definition_id': 'id-' + name}] if name in live else [])}
+    return call
+
+
+def test_unpublished_bundles_asks_the_platform_for_each_definitions_import():
+    # q681 (cad8dd22) and q728: build_solution.py gave the solution `import Definitions.Def_X_Witness`, a
+    # bundle only in the local workspace (not a draft stub); the verifier failed it "unknown import"
+    text = ('/- import Definitions.Def_X_Old -/\nimport Mathlib\nimport Definitions.Def_X_Spec\n'
+            'import Definitions.Def_X_Witness\nimport Theorems.Thm_N_a\n')
+    assert I.bundle_imports(text) == ['Definitions.Def_X_Spec', 'Definitions.Def_X_Witness']
+    call = bundles('X_Spec')
+    assert I.unpublished_bundles(I.bundle_imports(text), call=call) == ['Definitions.Def_X_Witness']
+    assert I.unpublished_bundles([], call=call) == []
+    msg = I.unpublished_bundles_message(['Definitions.Def_X_Witness'])
+    assert 'REFUSED' in msg and 'Definitions.Def_X_Witness' in msg

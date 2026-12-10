@@ -194,6 +194,15 @@ def check_no_draft_imports(path):
                  '\n  ' + fetch_command([n for n in names if n]))
 
 
+def check_no_unpublished_bundles(path):
+    """Refuse a file importing a definition bundle the platform does not list
+    (p2mlib.importcheck.unpublished_bundles: q490 ce13f243, q681 cad8dd22, q728 failed "unknown import")."""
+    from p2mlib.importcheck import bundle_imports, unpublished_bundles, unpublished_bundles_message
+    bad = unpublished_bundles(bundle_imports(open(path, encoding='utf-8').read()), call=call)
+    if bad:
+        sys.exit(unpublished_bundles_message(bad))
+
+
 def check_no_disproved_imports(names):
     """Refuse a solution importing a Disproved theorem (p2mlib.importcheck.disproved: the verifier
     accepts it, but the target can never resolve to Proved, and /open-leaves does not list a
@@ -314,6 +323,7 @@ def main():
     tid, path = theorem_id(args[0]), args[1]
     check_solution_top_level(path)
     check_no_draft_imports(path)
+    check_no_unpublished_bundles(path)
     check_no_metaprogramming(path)
     target = args[0] if not re.fullmatch(r'[0-9a-f-]{36}', args[0]) \
         else call('GET', '/theorems/%s' % tid).get('theorem_name', '')
