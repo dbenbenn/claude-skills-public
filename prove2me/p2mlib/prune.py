@@ -69,16 +69,39 @@ _IDENT = re.compile(r"(?<![\w'!?\u2080-\u209c.])[^\W\d][\w'!?\u2080-\u209c]*(?:\
 
 def _scope_candidates(tok, c):
     """The full names an identifier `tok` can denote in command `c`: `tok` qualified by each
-    prefix of the namespace in force (innermost first, then the root), and by each `open`."""
+    prefix of the namespace in force (innermost first, then the root), and by each `open`. An
+    explicit open (`open NS (a b)`, `renaming`) maps its own name to the declaration; a name an
+    `open NS hiding a` hides is not read through that open. A name used only through a selective
+    open was pruned (q384, q490, q618)."""
     if tok.startswith('_root_.'):
         return [tok[len('_root_.'):]]
     ns = c.namespace.split('.') if c.namespace else []
     out = ['.'.join(ns[:k] + [tok]) for k in range(len(ns), -1, -1)]
+    head, dot, rest = tok.partition('.')
     for o in c.opens or []:
-        n = o.get('namespace') if isinstance(o, dict) else None
-        if n:
+        if not isinstance(o, dict):
+            continue
+        n = o.get('namespace')
+        if n and head not in (o.get('except') or ()):
             out.append(n + '.' + tok)
+        elif o.get('id') == head and o.get('decl'):
+            out.append(o['decl'] + dot + rest)
     return out
+
+
+_SELECTIVE_OPEN = re.compile(r'open\s+([^\s()]+)\s*(?:\((?P<only>[^()]*)\)|hiding\s+(?P<hiding>[^()]*?))\s*$', re.S)
+
+
+def _selective_open(text, c, gone, kept):
+    """For an `open NS (a b)` or `open NS hiding a b` command: (names kept in the list, names
+    dropped), the dropped ones those that, read as `NS.a` in the command's scope, name only
+    declarations that go. None for any other command."""
+    m = _SELECTIVE_OPEN.match(leantext_strip(text).strip())
+    if not m:
+        return None
+    listed = (m.group('only') if m.group('only') is not None else m.group('hiding')).split()
+    out = [x for x in listed if not _resolves_gone(m.group(1) + '.' + x, c, gone, kept)]
+    return out, [x for x in listed if x not in out]
 
 
 def _resolves_gone(text, c, gone, kept, bound=()):
@@ -230,6 +253,23 @@ def plan(info):
                 drop.add(c.index)
             else:
                 replace[c.index] = 'variable ' + ' '.join(g[0] for k, g in enumerate(groups) if k not in bad)
+    # an `open NS (a b)` / `open NS hiding a b` keeps only the names that still exist ("Unknown
+    # constant NS.a" after a listed declaration went: q484, q608, q618); an emptied `( )` list goes,
+    # an emptied `hiding` list leaves `open NS`
+    for c in info.commands:
+        if c.short_kind == 'open' and c.index not in drop:
+            t = info.slice(c.start.byte, c.end.byte)
+            sel = _selective_open(t, c, gone_full | set(gone), kept_full)
+            if not sel or not sel[1]:
+                continue
+            ns, only = _SELECTIVE_OPEN.match(leantext_strip(t).strip()).group(1, 'only')
+            if sel[0]:
+                replace[c.index] = 'open %s %s' % (ns, '(%s)' % ' '.join(sel[0]) if only is not None
+                                                   else 'hiding ' + ' '.join(sel[0]))
+            elif only is not None:
+                drop.add(c.index)
+            else:
+                replace[c.index] = 'open ' + ns
     # an `include hb` / `omit hb` naming a dropped variable's binder goes too ("invalid 'include',
     # variable `hb` has not been declared", Lodha-Moore S3a 2026-10-02)
     for c in info.commands:

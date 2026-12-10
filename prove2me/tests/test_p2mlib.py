@@ -361,3 +361,21 @@ def test_prune_resolves_a_binder_type_in_its_own_scope():
     # Lean prechecks a notation's identifiers ("Unknown identifier `sideA` at quotation precheck",
     # OAI Kaplansky 2026-10-07): what a kept notation names stays, with the binders it uses
     assert 'def named' in out and 'variable (k : Nat)' in out and 'local notation "GG"' in out
+
+
+def test_prune_reads_and_rewrites_selective_opens():
+    # q384, q484, q490, q608, q618 (2026-11): `open NS (a b)` entries were never resolved, so a
+    # declaration a notation named only through one (`nota`) was pruned ("Unknown identifier `nota` at
+    # quotation precheck"), a binder typed through one (`bindT`) outlived its type, and a pruned name
+    # left in an `open NS (…)` or `hiding` list broke the file ("Unknown constant `S.words`")
+    import json, os
+    from p2mlib import prune
+    fix = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'lean_fixtures')
+    info = leaninfo.parse(json.load(open(os.path.join(fix, 'SelectiveOpen.json'))),
+                          open(os.path.join(fix, 'SelectiveOpen.lean'), 'rb').read())
+    drop, imports, rep = prune.plan(info)
+    out = prune.apply(info, drop, imports, rep.get('replace'))
+    assert rep['removed'] == ['S.bindT', 'S.words']
+    assert 'def nota' in out and 'local notation "NN" => nota' in out and 'variable (z : bindT)' not in out
+    assert 'open S (sl keep)\n' in out and 'open S (nota)\n' in out
+    assert 'namespace W\nopen S\nend W' in out and 'words' not in out

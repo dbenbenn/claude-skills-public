@@ -22,7 +22,7 @@ CARVE_ROOTS = ['CarveDev.Top', 'CarveDev.ShadowA', 'CarveDev.ShadowB', 'CarveDev
                'CarveDev.NotaVar', 'CarveDev.CoeLocal', 'CarveDev.UnivMax', 'CarveDev.LocalFor',
                'CarveDev.NamedNota', 'CarveDev.ExpUse', 'CarveDev.AttrReg', 'CarveDev.InstPriv', 'CarveDev.InstPre',
                'CarveDev.NsDeadA', 'CarveDev.NsDead']
-REPLAYED = ['Structure', 'Broken', 'Notation', 'Rewire', 'Audit', 'Scope', 'Alias', 'Variable', 'ScopedVariable']
+REPLAYED = ['Structure', 'Broken', 'Notation', 'Rewire', 'Audit', 'Scope', 'Alias', 'Variable', 'ScopedVariable', 'SelectiveOpen']
 
 
 def record(name):
