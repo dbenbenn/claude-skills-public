@@ -291,6 +291,17 @@ automated; do it by hand and say so in the hand-over).
   computed from the disassembly (direct `bl`, tail-call chains, observed `blr` sites;
   `chacha20-poly1305-boringssl-ct/tools/return_sites.py`), and `sp % 16 = 0`. Remember that
   `ldaxr`/`stlr` need natural alignment.
+  Round 2 (2026-12-11, q766-q769) found the same class again one level up. Every region a
+  contract names must be bounded and placed: `argv` wrapped past 2^64; the thread pointer could
+  put the queue's statics on the GOT (state `TpApart`: the descriptor apart from the GOT and the
+  libraries' TLS statics); fresh heap blocks could land on the image (exclude `[image)` in
+  `FreshBlock` and in the live clause); outputs could alias *another* input (state the in-place
+  pairs, as the header allows them). Two composition gaps came from the same root: the
+  start-state postcondition gave no layout environment for the first loop head, and a loop
+  invariant did not carry `PSTATE.DIT` or the table capacity. And a call's post-secrets must
+  include the stack below its entry `sp` whenever callers may hold secrets in callee-saved
+  registers (q768: `malloc` saves them, so `LowEq` failed on the stack; the lowdiff battery
+  tolerated stack differences and never saw it).
 
 A disproof found while the proposal is In review stops the review; `prove2me` says what to do.
 
