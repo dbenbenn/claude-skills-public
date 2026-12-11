@@ -306,7 +306,7 @@ automated; do it by hand and say so in the hand-over).
   run's *stop* state lets the callee pass through the caller's own stop on the way (sp back at the
   caller's value, pc at the caller's loop head), so no caller can cut its run at a `bl`: state that
   every state before the return has `sp` at or below the entry `sp` and is not in the driver's `main`
-  (`StaysBelow`, part of every call contract; execute it, `check_below.py`). Every byte a call
+  (`StaysNested`, part of every call contract; execute it, `check_below.py`). Every byte a call
   *reads* that is not an output must be off its stack too, not just its outputs (`mutex_unlock`
   saves registers before it reads the mutex type). A frame predicate a representation must survive
   (`ErrFrame`) is local (its own bytes, permissions and metadata), never "every permission in
