@@ -302,6 +302,17 @@ automated; do it by hand and say so in the hand-over).
   include the stack below its entry `sp` whenever callers may hold secrets in callee-saved
   registers (q768: `malloc` saves them, so `LowEq` failed on the stack; the lowdiff battery
   tolerated stack differences and never saw it).
+  Round 3 (q770-q776) found the composition side. A relational contract that constrains only the
+  run's *stop* state lets the callee pass through the caller's own stop on the way (sp back at the
+  caller's value, pc at the caller's loop head), so no caller can cut its run at a `bl`: state that
+  every state before the return has `sp` at or below the entry `sp` and is not in the driver's `main`
+  (`StaysBelow`, part of every call contract; execute it, `check_below.py`). Every byte a call
+  *reads* that is not an output must be off its stack too, not just its outputs (`mutex_unlock`
+  saves registers before it reads the mutex type). A frame predicate a representation must survive
+  (`ErrFrame`) is local (its own bytes, permissions and metadata), never "every permission in
+  memory unchanged", which no allocator call between two uses gives. And every byte a stop state
+  asks back (`ExitView`'s `need_locks`) must be kept by *every* family's post, or a single `malloc`
+  loses it: walk each view clause through each family's footprint.
 
 A disproof found while the proposal is In review stops the review; `prove2me` says what to do.
 
