@@ -366,18 +366,19 @@ No grid line: the gateway's net figures miss the batteries' grid charging; true 
 
 ## Battery plan page (2026-12-11)
 
-dbenbenn: a subpage for Carey (not technical) showing what the home-battery planner is doing and why. The planner is
-dbenbenn's `~/battery-sim/battery_runner.py` (drafted on Claude Duet; README there), run as dbenbenn by the
-`battery-plan` (15:05) and `battery-tick` (every 15 min) system units in nixos-config `hosts/bosgame/battery-planner.nix`,
-**dry run** until dbenbenn adds `--live`. Its state is in `/var/lib/battery-planner` (world-readable plan.json,
-tick.json, log.txt; `MONITOR_BATTERY_DIR` overrides). `energy.battery_json` serves them read-only as `/battery.json`
-(log tail parsed into entries); the monitor never talks to Enphase and never reads `~/.config/enphase.env`.
+dbenbenn: a subpage for Carey (not technical) showing what the home-battery planner is doing and why. The planner
+is `~/claude/battery-planner` (private repo dbenbenn/battery-planner; README there), run every 15 min by claude's
+user timer `battery-planner.timer`, **dry run** until dbenbenn adds `--live`. It reads the monitor's own
+state (prices.json, usage.json) and writes plan.json, tick.json, log.txt to `~/.local/state/battery-planner`
+(`MONITOR_BATTERY_DIR` overrides). `energy.battery_json` serves them read-only as `/battery.json` (log tail parsed
+into entries); the monitor never talks to Enphase. The planner also keeps the section `battery-planner` current.
 `/page/battery.html` + `www/battery.js` (linked from the main and Energy navs): a test-mode/live banner (from
 `tick.live`), Right now tiles (battery % from HA, price now with cheap/average/expensive against today's thirds, the
 plan's current step), the plan as a full timeline with a plain-words reason per step (derived on the page from the
-prices: the block's mean vs the dearest hour in the next 18 h; 87% round trip from the README), the price chart with
-the plan's blocks shaded, the battery level (HA) with the real reserve setting and the plan's target levels dashed,
-the last check in words (tick.json `why` + the matching log line) and the raw log folded.
+prices: the block's mean vs the dearest hour in the next 18 h; 87% round trip), the price chart with the plan's
+blocks shaded, the battery level (HA) with the real reserve setting, the plan's target levels dashed and the
+plan's expected level dotted (`plan.steps`), the last check in words (tick.json `outcome`, `current`, `target`,
+`why`) and the raw log folded.
 
 ## Changing the monitor
 

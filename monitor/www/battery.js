@@ -131,7 +131,7 @@ function drawMode(){
   el.className = 'mode ' + (live ? 'live' : 'test');
   el.innerHTML = (live
     ? `<b>The planner is on.</b> It sets the battery every 15 minutes to follow the plan below.`
-    : `<b>Test mode.</b> The planner makes a plan every day and notes what it would do, but it does not change the battery yet. ` +
+    : `<b>Test mode.</b> The planner makes a fresh plan every hour and notes what it would do, but it does not change the battery yet. ` +
       `Until it is switched on, the battery runs on its usual Enphase settings, so what the battery really does can differ from the plan.`) +
     (planStale() ? ` <b>The latest plan is from ${esc(wday(Date.parse(B.plan.created) / 1000))}, too old to follow</b>, so the planner leaves the battery at its normal reserve until it makes a new one.` : '');
 }
@@ -167,8 +167,8 @@ function drawNow(tl){
 function drawPlan(tl){
   const p = B && B.plan;
   if (!p) { $('plan-sub').textContent = 'No plan yet.'; $('steps').innerHTML = ''; return; }
-  const created = Date.parse(p.created) / 1000, n = actions().length;
-  $('plan-sub').textContent = `Made ${at(created)} (${ago(created)}), with the battery at ${Math.round(p.soc)}%. It runs until ${at(Date.parse(p.until) / 1000 + Q)}.` +
+  const created = Date.parse(p.made || p.created) / 1000, n = actions().length;
+  $('plan-sub').textContent = `Made ${at(created)} (${ago(created)}), with the battery at ${Math.round(p.soc)}%; a fresh plan is made every hour. It runs until ${at(Date.parse(p.until) / 1000 + Q)}.` +
     (n ? '' : ` Prices don't change enough in this stretch to make charging from the grid worthwhile, so the battery just works as usual.`);
   const t = nowS();
   $('steps').innerHTML = tl.map(a => {
@@ -249,27 +249,35 @@ function drawLevel(tl){
   const el = $('c-level'), S = battery(), [x0, x1] = range();
   if (!S) { $('level-sub').textContent = 'The battery level cannot be read right now.'; return; }
   const idx = S.x.map((t, i) => t >= x0 ? i : -1).filter(i => i >= 0);
-  const xs = idx.map(i => S.x[i]), soc = idx.map(i => S.soc[i]), res = idx.map(i => S.res[i]);
+  // the plan's expected level per quarter (plan.steps: [t, % at the quarter's end, use, solar]) joined on the time axis
+  const steps = (B && B.plan && B.plan.steps) || [], exp = new Map(steps.map(r => [r[0] + Q, r[1]]));
+  const xs = [...new Set([...idx.map(i => S.x[i]), ...steps.map(r => r[0] + Q).filter(t => t >= x0)])].sort((a, b) => a - b);
+  const pos = new Map(idx.map(i => [S.x[i], i]));
+  const soc = xs.map(t => pos.has(t) ? S.soc[pos.get(t)] : null), res = xs.map(t => pos.has(t) ? S.res[pos.get(t)] : null);
+  const want = xs.map(t => exp.has(t) ? exp.get(t) : null);
   $('level-sub').textContent = `Both batteries together hold ${S.cap ? S.cap.toFixed(1) : '?'} kWh when full.` +
     (S.now.res != null ? ` The reserve is set to ${S.now.res.toFixed(0)}% right now.` : '');
   $('lg-level').innerHTML = `<span><span class="ln" style="border-color:var(${COL.level})"></span>battery level</span>` +
     `<span><span class="ln" style="border-color:var(${COL.reserve})"></span>reserve setting</span>` +
+    (steps.length ? `<span><span class="ln d" style="border-color:var(--text-secondary);border-top-style:dotted"></span>plan expects</span>` : '') +
     `<span><span class="ln d" style="border-color:var(${COL.charge})"></span>plan: charge up to</span>` +
     `<span><span class="ln d" style="border-color:var(${COL.hold})"></span>plan: keep up to</span>`;
   const key = t => {
     let i = null;
-    if (t != null) { for (let j = 0; j < xs.length; j++) if (xs[j] <= t) i = j; if (i != null && t - xs[i] > 300) i = null; }
-    else i = xs.length - 1;
-    const tt = t ?? nowS();
+    const tt = t ?? nowS(), near = arr => { let j = null; for (let k = 0; k < xs.length; k++) if (xs[k] <= tt + 1 && arr[k] != null) j = k;
+      return j != null && tt - xs[j] <= (arr === want ? Q : 300) ? arr[j] : null; };
+    const sv = near(soc), rv = near(res), wv = near(want);
     $('k-level').innerHTML = `<span class="gkt">${esc(at(tt))}</span>` +
-      (i != null && soc[i] != null ? `<span>battery <b>${soc[i].toFixed(0)}%</b></span>` : '') +
-      (i != null && res[i] != null ? `<span>reserve <b>${res[i].toFixed(0)}%</b></span>` : '') + stepWord(tl, tt);
+      (sv != null ? `<span>battery <b>${sv.toFixed(0)}%</b></span>` : '') +
+      (rv != null ? `<span>reserve <b>${rv.toFixed(0)}%</b></span>` : '') +
+      (wv != null ? `<span>plan expects <b>${wv.toFixed(0)}%</b></span>` : '') + stepWord(tl, tt);
   };
   if (charts.level) charts.level.destroy();
   charts.level = new uPlot({...baseOpts(el, x0, x1, '%', () => [0, 100], key, planHook(true)),
     series: [{}, {stroke: css(COL.level), width: 2.5, points: {show: false}},
-             {stroke: css(COL.reserve), width: 1.5, points: {show: false}, paths: uPlot.paths.stepped({align: 1})}]},
-    [xs, soc, res], el);
+             {stroke: css(COL.reserve), width: 1.5, points: {show: false}, paths: uPlot.paths.stepped({align: 1})},
+             {stroke: css('--text-secondary'), width: 1.5, dash: [2, 3], points: {show: false}, spanGaps: true}]},
+    [xs, soc, res, want], el);
   key(null);
 }
 
@@ -292,6 +300,13 @@ function didWords(text, live){
   if ((m = text.match(/setting reserve (\d+)% -> (\d+)%/))) return `so it changed the reserve from ${m[1]}% to ${m[2]}%.`;
   return '';
 }
+// tick.json's own fields (since 2026-12-11): outcome already | would | set, current and target reserve
+function outcomeWords(T){
+  if (T.outcome === 'already') return `and the reserve was already ${T.current}%, so nothing needed to change.`;
+  if (T.outcome === 'set') return `so it changed the reserve from ${T.current}% to ${T.target}%.`;
+  return T.current == null ? `so it would have set the reserve to ${T.target}%. In test mode it only noted this; nothing was changed.`
+    : `so it would have changed the reserve from ${T.current}% to ${T.target}%. In test mode it only noted this; nothing was changed.`;
+}
 function drawLast(){
   const T = B && B.tick, log = (B && B.log) || [];
   const isTick = e => /reserve \d+%|^tick (failed|stopped)/.test(e.text);
@@ -301,10 +316,10 @@ function drawLast(){
   else if (T && T.ok === false) html = `<b>${esc(at(T.checked))}</b> (${ago(T.checked)}): the last check went wrong, so the planner did nothing. The technical notes below say why.`;
   else {
     const t = T ? T.checked : e.t;
-    const did = e && Math.abs(e.t - t) < 600 ? didWords(e.text, T && T.live) : '';
+    const did = T && T.outcome ? outcomeWords(T) : e && Math.abs(e.t - t) < 600 ? didWords(e.text, T && T.live) : '';
     html = `<b>${esc(at(t))}</b> (${ago(t)}): ${esc(whyWords(T && T.why) || 'It checked the plan')}${did ? ' ' + esc(did) : '.'}`;
   }
-  $('last').innerHTML = html + ` <span class="hint">It checks every 15 minutes, and writes a note when something changes and at least once an hour.</span>`;
+  $('last').innerHTML = html + ` <span class="hint">It checks every 15 minutes.</span>`;
   $('log').innerHTML = log.length ? [...log].reverse().slice(0, 40).map(x =>
     esc(`${day(x.t)} ${hm(x.t)}  ${x.text}${x.more.length ? '\n    ' + x.more.join('\n    ') : ''}`)).join('\n') : esc(B && B.error || 'No notes yet.');
 }

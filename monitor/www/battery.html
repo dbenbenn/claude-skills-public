@@ -62,7 +62,7 @@ details summary{cursor:pointer;color:var(--text-secondary);font-size:14px}
 <div class="legend" id="lg-level"></div>
 <div class="gkey" id="k-level"></div>
 <div class="chart"><div id="c-level"></div></div>
-<p class="hint">The solid line is how full both batteries together really were (read from the Enphase gateway every minute). The dashed lines are what the plan asks for: up to which level to charge from the grid, and which level to keep. The grey line is the normal reserve, the level the battery keeps for a power cut.</p>
+<p class="hint">The solid line is how full both batteries together really were (read from the Enphase gateway every minute). The dashed lines are what the plan asks for: up to which level to charge from the grid, and which level to keep. The dotted line is the level the plan expects the battery to be at, if the house uses about as much as usual. The grey line is the normal reserve, the level the battery keeps for a power cut.</p>
 </section>
 <section class="card" aria-labelledby="t-last">
 <h2 id="t-last">Last check</h2>
@@ -71,7 +71,7 @@ details summary{cursor:pointer;color:var(--text-secondary);font-size:14px}
 </section>
 <section class="card" aria-labelledby="t-how">
 <h2 id="t-how">How it works</h2>
-<p>Electricity costs something different every 15 minutes: usually cheapest at night and around midday, dearest in the early morning and evening. Every afternoon, once tomorrow's prices are out, the planner guesses how much electricity the house will use and how much the solar panels will make (from the past week), and works out the cheapest way to use the battery.</p>
+<p>Electricity costs something different every 15 minutes: usually cheapest at night and around midday, dearest in the early morning and evening. Every hour, and as soon as tomorrow's prices are out (around 13:00), the planner guesses how much electricity the house will use and how much the solar panels will make (from the past week's readings), and works out the cheapest way to use the battery from now on.</p>
 <p>It steers the battery with one setting, the <b>reserve</b>: the level the battery will not go below. Raising the reserve above the current level makes the battery charge from the grid up to it; setting it to the current level keeps the battery from being used for the house, saving its charge for later. The rest of the time the reserve is back at its normal level and the battery works as usual: it stores extra solar and powers the house from it.</p>
 <p>Every 15 minutes it looks at the plan and sets the reserve to match. It never sells electricity back from the battery, and it only ever changes the reserve.</p>
 </section>

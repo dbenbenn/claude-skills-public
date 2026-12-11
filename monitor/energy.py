@@ -212,10 +212,10 @@ def _save(p, obj):
 
 
 # ---- Battery planner (2026-12-11, dbenbenn: a page for Carey on what the battery plan does and why).
-# The planner (dbenbenn's ~/battery-sim/battery_runner.py, units battery-plan/battery-tick in nixos-config) runs as
-# dbenbenn and keeps plan.json, tick.json and log.txt in BATTERY_DIR, world-readable. The monitor only reads them;
-# it never talks to Enphase. The battery level itself comes from Home Assistant (usage above), not from the planner.
-BATTERY_DIR = os.environ.get('MONITOR_BATTERY_DIR', '/var/lib/battery-planner')
+# The planner (~/claude/battery-planner, private repo dbenbenn/battery-planner; claude's user timer
+# battery-planner.timer) keeps plan.json, tick.json and log.txt in BATTERY_DIR. The monitor only reads them; it never
+# talks to Enphase. The battery level on the page comes from Home Assistant (usage above), not from the planner.
+BATTERY_DIR = os.environ.get('MONITOR_BATTERY_DIR', os.path.expanduser('~/.local/state/battery-planner'))
 LOG_TAIL = 96 * 1024            # bytes of log.txt read from its end
 LOG_ENTRIES = 60
 LOG_LINE = re.compile(r'^(\d{4}-\d\d-\d\d \d\d:\d\d:\d\d) (.*)$')
