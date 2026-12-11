@@ -122,6 +122,13 @@ The bundle must hold the shipped code, and that is checked mechanically:
   `Definitions.*` is looked up inside that package; name local object modules
   `<Mission>.PlacedObj` and rename at publication.
 - Upstream builds on a newer Lean than the platform: compile everything on the platform's toolchain.
+- **A whole executable as bytes: chunks of `Nat`, never one string.** Statements about a 58 KB ELF
+  must be computable at the verifier's limits. A hex `String` literal costs more than 7 GB to read one
+  byte back in the kernel (q758, 2026-12-11). Encode the file as 256-byte little-endian `Nat`
+  chunks, byte `k` as one `getD` and a shift, the file as `(List.range len).map byteAt`, and state
+  what the loader makes of it (`ElfImage.parse file = .ok img`, with `img` a literal segment table)
+  as a milestone of its own. Contracts then quantify over the literal table rather than `∃ img, parse …`.
+  Strip the symbol table (`strip --strip-all`) first: the loader ignores symbols, and they are half the file.
 
 ## Writing the contracts
 
@@ -271,6 +278,20 @@ automated; do it by hand and say so in the hand-over).
   and every tail call (`b`, `br`) after it is released, add 4096 per hook call, follow indirect calls
   through the method tables by hand, and run each contract with exactly that frame mapped.
 
+- **Entry states no caller makes.** A contract for a call is about *every* state it admits, and a
+  prover picks the worst one. Executing contracts only from the real call sites checks nothing about
+  the states a prover will use. The constant-time ChaCha20-Poly1305 Draft (2026-12-11, q758-q764) had all seven
+  draft proof runs return FALSE. A free return address `x30` let a "call" stop inside its own code. A
+  misaligned `sp` faults. A stack overlapping the GOT or the thread descriptor (`[tp - 200, tp)`) let
+  the callee's own stores redirect it. Queue credits were assumed on a non-empty queue. Ctx pointers could be null, and
+  `sp` ran up to 2^64 while the kernel caps it at 2^48. A byte (`need_locks`) was left unpinned, and
+  callees that consume `exclFails` were said to keep it. For each family ask, field by field (`x30`, `sp`, `tp`, the GOT, `errno`,
+  flags, `x18`, `exclFails`, the process status, every libc static the code reads), "what can an
+  adversarial entry state still do?". Pin the return address to a literal table of return sites
+  computed from the disassembly (direct `bl`, tail-call chains, observed `blr` sites;
+  `chacha20-poly1305-boringssl-ct/tools/return_sites.py`), and `sp % 16 = 0`. Remember that
+  `ldaxr`/`stlr` need natural alignment.
+
 A disproof found while the proposal is In review stops the review; `prove2me` says what to do.
 
 ## What the source audit is for
@@ -352,6 +373,12 @@ the goals. On the goal's proof path it is a genuine step, not an auxiliary resul
 goal can exist over vacuous hypotheses. Its witness must supply hooks for every hook contract, so it
 covers any new shared libc contract too. (libsodium and earlier missions published it as a
 standalone companion after Submit; do not repeat that.)
+
+**Inhabit every hypothesis family, not just the goal's**: a judgment such as `KernelOk k`
+(placement views agree, the kernel answers alike) can be empty. Then every milestone that assumes it
+is vacuously true, and a repair that makes it inhabited can make them all false at once. Prove
+`∃ k, KernelOk k` (a Lean witness in `checks/`) before the first upload (q758, 2026-12-11: the
+witness needed the process status in the view).
 
 **Prove the witness before Submit**, as the first draft-mode queue target (prove2me, Expansion 10).
 The native harness executes the code with C implementations of the hooks; it never checks that the
