@@ -104,3 +104,17 @@ def test_fetch_states_filters_and_converts(tmp_path, monkeypatch):
     import pytest
     with pytest.raises(RuntimeError):
         EN.fetch_states('http://ha', str(tok))
+
+
+def test_battery_json(tmp_path):
+    import json
+    assert json.loads(EN.battery_json(str(tmp_path / 'missing')))['error']
+    (tmp_path / 'plan.json').write_text('{"created": "2026-12-11T15:05:00+01:00", "actions": []}')
+    (tmp_path / 'tick.json').write_text('{"live": false, "ok": true, "checked": 1, "why": "no action now"}')
+    (tmp_path / 'log.txt').write_text('2026-12-11 15:05:12 new plan (battery 50% from --soc):\n'
+                                      '  Sat 05:30-06:00  charge from grid to 45%\n'
+                                      '2026-12-11 15:15:30 DRY RUN: would set reserve 10% -> 45% (charge 05:30-06:00)\n')
+    d = json.loads(EN.battery_json(str(tmp_path)))
+    assert d['error'] is None and d['plan']['actions'] == [] and d['tick']['live'] is False
+    assert [e['text'][:7] for e in d['log']] == ['new pla', 'DRY RUN'] and d['log'][0]['more'] == ['  Sat 05:30-06:00  charge from grid to 45%']
+    assert d['log'][1]['t'] - d['log'][0]['t'] == 618

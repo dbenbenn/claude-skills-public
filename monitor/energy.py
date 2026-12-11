@@ -209,3 +209,60 @@ def _save(p, obj):
     with open(tmp, 'w') as f:
         json.dump(obj, f, separators=(',', ':'))
     os.replace(tmp, p)
+
+
+# ---- Battery planner (2026-12-11, dbenbenn: a page for Carey on what the battery plan does and why).
+# The planner (dbenbenn's ~/battery-sim/battery_runner.py, units battery-plan/battery-tick in nixos-config) runs as
+# dbenbenn and keeps plan.json, tick.json and log.txt in BATTERY_DIR, world-readable. The monitor only reads them;
+# it never talks to Enphase. The battery level itself comes from Home Assistant (usage above), not from the planner.
+BATTERY_DIR = os.environ.get('MONITOR_BATTERY_DIR', '/var/lib/battery-planner')
+LOG_TAIL = 96 * 1024            # bytes of log.txt read from its end
+LOG_ENTRIES = 60
+LOG_LINE = re.compile(r'^(\d{4}-\d\d-\d\d \d\d:\d\d:\d\d) (.*)$')
+
+
+def log_entries(text):
+    """log.txt as [{'t': epoch, 'text': first line, 'more': [continuation lines]}], oldest first. An entry starts
+    with a 'YYYY-MM-DD HH:MM:SS ' stamp in local time; the plan's description and tracebacks continue it."""
+    out = []
+    for line in text.splitlines():
+        m = LOG_LINE.match(line)
+        if m:
+            t = datetime.datetime.strptime(m.group(1), '%Y-%m-%d %H:%M:%S').replace(tzinfo=TZ).timestamp()
+            out.append({'t': t, 'text': m.group(2), 'more': []})
+        elif out:
+            out[-1]['more'].append(line)
+    return out
+
+
+def battery_json(d=None):
+    """The body of /battery.json: {'dir', 'plan', 'tick', 'log': [entries], 'error'}; plan and tick as the planner
+    wrote them (None when missing)."""
+    d = d or BATTERY_DIR
+    res = {'dir': d, 'plan': None, 'tick': None, 'log': [], 'error': None}
+    if not os.path.isdir(d):
+        res['error'] = f'the planner has not written anything to {d} yet'
+        return json.dumps(res).encode()
+    for k in ('plan', 'tick'):
+        p = os.path.join(d, k + '.json')
+        try:
+            with open(p) as f:
+                res[k] = json.load(f)
+        except FileNotFoundError:
+            pass
+        except (OSError, ValueError) as e:
+            res['error'] = f'{k}.json: {e.__class__.__name__}'
+    try:
+        with open(os.path.join(d, 'log.txt'), 'rb') as f:
+            f.seek(0, 2)
+            n = f.tell()
+            f.seek(max(0, n - LOG_TAIL))
+            text = f.read().decode('utf-8', 'replace')
+        if n > LOG_TAIL:
+            text = text.split('\n', 1)[-1]          # drop the partial first line
+        res['log'] = log_entries(text)[-LOG_ENTRIES:]
+    except FileNotFoundError:
+        pass
+    except OSError as e:
+        res['error'] = f'log.txt: {e.__class__.__name__}'
+    return json.dumps(res).encode()

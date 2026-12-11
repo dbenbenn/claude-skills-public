@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Home battery</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/vendor/uPlot.min.css">
+<link rel="stylesheet" href="/agents.css">
+<link rel="stylesheet" href="/glance.css">
+<script src="/vendor/uPlot.iife.min.js"></script>
+<link rel="stylesheet" href="/main.css">
+<style>
+/* Battery planner page (2026-12-11): for Carey, who is not technical. Plain words first, charts second, details folded. */
+.mode{border-radius:10px;padding:10px 16px;margin:0 0 14px;font-size:15px;border:1px solid var(--grid);background:var(--surface-1)}
+.mode b{font-size:16px}.mode.test{border-left:5px solid var(--warn)}.mode.live{border-left:5px solid var(--good)}.mode.err{border-left:5px solid var(--alarm)}
+.now{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px 18px}
+@media (max-width:760px){.now{grid-template-columns:1fr}}
+.tile{border:1px solid var(--grid);border-radius:9px;padding:10px 12px}
+.tile .lab{color:var(--text-secondary);font-size:13px}
+.tile .big{font-size:30px;font-weight:650;line-height:1.15;font-variant-numeric:tabular-nums}
+.tile .big small{font-size:15px;font-weight:500;color:var(--text-secondary)}
+.tile p{margin:4px 0 0;font-size:14px}
+.bar{height:10px;border-radius:5px;background:var(--track);overflow:hidden;margin:6px 0 2px}.bar i{display:block;height:100%;background:var(--series-3)}
+.word{font-weight:650}.word.cheap{color:var(--good)}.word.dear{color:var(--alarm)}.word.mid{color:var(--warn)}
+.steps{list-style:none;padding:0;margin:8px 0 4px}
+.steps li{display:grid;grid-template-columns:9.5em 1fr;gap:2px 14px;padding:9px 0;border-top:1px solid var(--grid)}
+.steps li:first-child{border-top:0}
+.steps .when{font-variant-numeric:tabular-nums;font-weight:600;grid-row:span 2}
+.steps .what{font-weight:600}.steps .why{grid-column:2;color:var(--text-secondary);font-size:14px}
+.steps li.past{opacity:.55}.steps li.cur .when::after{content:' ← now';color:var(--series-1);font-weight:600}
+@media (max-width:560px){.steps li{grid-template-columns:1fr}.steps .when{grid-row:auto}.steps .why{grid-column:1}}
+.sw{display:inline-block;width:12px;height:12px;border-radius:3px;vertical-align:-1px;margin-right:5px}
+.legend{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:13px;color:var(--text-secondary);margin:4px 0 6px}
+.legend .ln{display:inline-block;width:16px;border-top:2px solid;vertical-align:4px;margin-right:5px}
+.legend .ln.d{border-top-style:dashed}
+.last{font-size:15px;margin:4px 0}
+.logt{font:12px/1.5 ui-monospace,monospace;white-space:pre-wrap;color:var(--text-secondary);max-height:340px;overflow:auto;margin:6px 0 0}
+details summary{cursor:pointer;color:var(--text-secondary);font-size:14px}
+</style></head>
+<!-- Battery planner (2026-12-11): battery.js fills it from /battery.json (energy.battery_json: the planner's own
+     plan.json, tick.json and log.txt, read only) and /energy.json (prices, and the battery level from Home Assistant). -->
+<body data-view="battery"><main>
+<h1>Home battery</h1>
+<p class="sub">What the battery planner is doing today, and why. This page updates itself every minute.</p>
+<nav class="nav" aria-label="Views"><a href="/">← Back to the monitor</a><a href="#t-plan">The plan</a><a href="#t-level">Battery level</a><a href="#t-last">Last check</a><a href="#t-how">How it works</a><a href="/page/energy.html">Energy</a></nav>
+<div class="mode" id="mode">Loading…</div>
+<section class="card" aria-labelledby="t-now">
+<h2 id="t-now">Right now</h2>
+<div class="now" id="now"></div>
+</section>
+<section class="card" aria-labelledby="t-plan">
+<h2 id="t-plan">The plan</h2>
+<p class="chart-sub" id="plan-sub"></p>
+<ul class="steps" id="steps"></ul>
+<h3 style="margin-top:12px">Electricity price, today and tomorrow</h3>
+<div class="legend" id="lg-price"></div>
+<div class="gkey" id="k-price"></div>
+<div class="chart"><div id="c-price"></div></div>
+<p class="hint">One price per 15 minutes from the Dutch day-ahead market, including VAT and energy tax (not Essent's own small markup or the fixed monthly charges). Tomorrow's prices come out around 13:00. The dashed line is now.</p>
+</section>
+<section class="card" aria-labelledby="t-level">
+<h2 id="t-level">Battery level</h2>
+<p class="chart-sub" id="level-sub"></p>
+<div class="legend" id="lg-level"></div>
+<div class="gkey" id="k-level"></div>
+<div class="chart"><div id="c-level"></div></div>
+<p class="hint">The solid line is how full both batteries together really were (read from the Enphase gateway every minute). The dashed lines are what the plan asks for: up to which level to charge from the grid, and which level to keep. The grey line is the normal reserve, the level the battery keeps for a power cut.</p>
+</section>
+<section class="card" aria-labelledby="t-last">
+<h2 id="t-last">Last check</h2>
+<p class="last" id="last"></p>
+<details><summary>The planner's own notes (technical)</summary><div class="logt" id="log"></div></details>
+</section>
+<section class="card" aria-labelledby="t-how">
+<h2 id="t-how">How it works</h2>
+<p>Electricity costs something different every 15 minutes: usually cheapest at night and around midday, dearest in the early morning and evening. Every afternoon, once tomorrow's prices are out, the planner guesses how much electricity the house will use and how much the solar panels will make (from the past week), and works out the cheapest way to use the battery.</p>
+<p>It steers the battery with one setting, the <b>reserve</b>: the level the battery will not go below. Raising the reserve above the current level makes the battery charge from the grid up to it; setting it to the current level keeps the battery from being used for the house, saving its charge for later. The rest of the time the reserve is back at its normal level and the battery works as usual: it stores extra solar and powers the house from it.</p>
+<p>Every 15 minutes it looks at the plan and sets the reserve to match. It never sells electricity back from the battery, and it only ever changes the reserve.</p>
+</section>
+</main>
+<script src="/battery.js"></script></body></html>

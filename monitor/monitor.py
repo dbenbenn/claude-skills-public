@@ -923,6 +923,8 @@ class Handler(BaseHTTPRequestHandler):
                 body = handoffs_body()
             elif path == '/energy.json':
                 body = EN.energy_json(State.home)
+            elif path == '/battery.json':
+                body = EN.battery_json()
             elif path == '/publish-jobs.json':
                 body = publish_jobs_body()
             elif path.startswith('/agent/'):
