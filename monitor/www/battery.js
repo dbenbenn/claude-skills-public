@@ -27,6 +27,10 @@ function dword(t){
 }
 const at = t => `${dword(t) === 'today' ? '' : dword(t) + ' '}${hm(t)}`;
 const atAfter = t => `${hm(t)}${dword(t) === 'today' ? '' : ' ' + dword(t)}`;    // "08:30 tomorrow"
+const isDark = () => getComputedStyle(document.documentElement).colorScheme === 'dark';
+// a legend or list swatch matching the chart: solid for charge, striped for hold
+const swatch = (mode, extra = '') => mode === 'hold'
+  ? `<span class="sw hatch" style="--c:var(${COL.hold})${extra}"></span>` : `<span class="sw" style="background:var(${COL[mode]})${extra}"></span>`;
 function ago(t){
   const m = Math.round((nowS() - t) / 60);
   return m < 1 ? 'just now' : m < 60 ? `${m} min ago` : m < 48 * 60 ? `${Math.round(m / 60)} h ago` : `${Math.round(m / 1440)} days ago`;
@@ -173,7 +177,7 @@ function drawPlan(tl){
   const t = nowS();
   $('steps').innerHTML = tl.map(a => {
     const T = stepText(a), cls = a.e <= t ? 'past' : a.s <= t ? 'cur' : '';
-    const sw = a.mode === 'normal' ? '' : `<span class="sw" style="background:var(${COL[a.mode]})"></span>`;
+    const sw = a.mode === 'normal' ? '' : swatch(a.mode);
     const days = day(a.s) !== day(a.e - 1) ? `${dword(a.s)} ${hm(a.s)} – ${dword(a.e)} ${hm(a.e)}` : `${dword(a.s)} ${hm(a.s)}–${hm(a.e)}`;
     return `<li class="${cls}"><span class="when">${esc(days)}</span><span class="what">${sw}${esc(T.what)}</span><span class="why">${esc(stepWhy(a))}</span></li>`;
   }).join('');
@@ -192,7 +196,20 @@ const planHook = levels => u => {
       c.strokeStyle = css(COL[a.mode]); c.lineWidth = 2.5 * dpr; c.setLineDash([6 * dpr, 4 * dpr]);
       c.beginPath(); c.moveTo(l, y); c.lineTo(r, y); c.stroke();
     }
-    c.globalAlpha = levels ? 0.10 : 0.18; c.fillStyle = css(COL[a.mode]); c.fillRect(l, top, r - l, h); c.globalAlpha = 1;
+    // charge: a solid tint; hold: diagonal stripes, so the two differ by pattern too (2026-12-11, dbenbenn: in dark
+    // mode on a phone the faint blue and purple tints looked the same)
+    const dark = isDark(), col = css(COL[a.mode]);
+    c.save(); c.beginPath(); c.rect(l, top, r - l, h); c.clip();
+    if (a.mode === 'hold') {
+      c.globalAlpha = dark ? 0.10 : 0.06; c.fillStyle = col; c.fillRect(l, top, r - l, h);
+      c.globalAlpha = dark ? 0.55 : 0.40; c.strokeStyle = col; c.lineWidth = 1.5 * dpr; c.setLineDash([]);
+      const gap = 7 * dpr; c.beginPath();
+      for (let x = l - h; x < r; x += gap) { c.moveTo(x, top + h); c.lineTo(x + h, top); }
+      c.stroke();
+    } else {
+      c.globalAlpha = levels ? (dark ? 0.22 : 0.12) : (dark ? 0.34 : 0.20); c.fillStyle = col; c.fillRect(l, top, r - l, h);
+    }
+    c.restore();
   }
   const x = u.valToPos(nowS(), 'x', true);
   if (x >= u.bbox.left && x <= u.bbox.left + u.bbox.width) {
@@ -224,7 +241,7 @@ function baseOpts(el, x0, x1, unit, yRange, keyFn, hook){
 }
 function stepWord(tl, t){
   const a = tl && stepAt(tl, t);
-  return a ? `<span>${a.mode === 'normal' ? 'plan: normal' : `<i style="background:var(${COL[a.mode]})"></i>plan: ${a.mode === 'charge' ? 'charge from grid' : 'save charge'}`}</span>` : '';
+  return a ? `<span>${a.mode === 'normal' ? 'plan: normal' : `${swatch(a.mode)}plan: ${a.mode === 'charge' ? 'charge from grid' : 'save charge'}`}</span>` : '';
 }
 
 function drawPrice(tl){
@@ -232,8 +249,8 @@ function drawPrice(tl){
   const vis = rows.filter(r => r[0] + Q > x0 && r[0] < x1);
   const pts = vis.length ? [...vis, [vis[vis.length - 1][0] + Q, ...vis[vis.length - 1].slice(1)]] : [];
   $('lg-price').innerHTML = `<span><span class="ln" style="border-color:var(${COL.price})"></span>price</span>` +
-    `<span><span class="sw" style="background:var(${COL.charge});opacity:.45"></span>plan: charge from the grid</span>` +
-    `<span><span class="sw" style="background:var(${COL.hold});opacity:.45"></span>plan: save the battery's charge</span>`;
+    `<span>${swatch('charge', ';opacity:.6')}plan: charge from the grid</span>` +
+    `<span>${swatch('hold')}plan: save the battery's charge</span>`;
   const key = t => {
     const tt = t ?? nowS(), r = rows.find(x => x[0] <= tt && tt < x[0] + Q);
     $('k-price').innerHTML = r ? `<span class="gkt">${esc(at(r[0]))}–${hm(r[0] + Q)}</span><span>price <b>${ct(consumer(r))}</b> ct/kWh</span>${stepWord(tl, tt)}` : '';

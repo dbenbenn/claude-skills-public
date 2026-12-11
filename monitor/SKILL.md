@@ -376,7 +376,8 @@ into entries); the monitor never talks to Enphase. The planner also keeps the se
 `tick.live`), Right now tiles (battery % from HA, price now with cheap/average/expensive against today's thirds, the
 plan's current step), the plan as a full timeline with a plain-words reason per step (derived on the page from the
 prices: the block's mean vs the dearest hour in the next 18 h; 87% round trip), the price chart with the plan's
-blocks shaded, the battery level (HA) with the real reserve setting, the plan's target levels dashed and the
+blocks shaded (charge a solid tint, hold diagonal stripes: the faint blue and purple tints were indistinguishable
+in dark mode on a phone), the battery level (HA) with the real reserve setting, the plan's target levels dashed and the
 plan's expected level dotted (`plan.steps`), the last check in words (tick.json `outcome`, `current`, `target`,
 `why`) and the raw log folded.
 
