@@ -384,7 +384,9 @@ plan's expected level dotted (`plan.steps`), the last check in words (tick.json 
 z-index -1, the card making no stacking context; paws in front). `catMood` sets its mood from the plan's step now:
 asleep with floating z's (normal), playing with a ball of yarn (charging), on guard looking around (saving),
 head tilted with a "?" (no usable plan); the caption beside "Right now" says what the mood means, a click says
-"mrrp". Animations only under `prefers-reduced-motion: no-preference`.
+"mrrp". Animations only under `prefers-reduced-motion: no-preference`. The tab icon follows the mood too (`catIcon`: a
+bold SVG face as a data URL, one cue per mood: a blue z, a yarn ball, slit eyes, a tilted head with "?"; checked at 16
+and 32 px on light and dark tab strips).
 
 ## Changing the monitor
 

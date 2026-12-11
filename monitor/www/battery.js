@@ -341,6 +341,26 @@ function catMood(tl){
   el.setAttribute('aria-label', 'A cat peeking over the card: ' + MOODS[m]);
   $('cat-hit').title = MOODS[m].charAt(0).toUpperCase() + MOODS[m].slice(1) + '.';
   $('cat-cap').textContent = '· ' + CAPS[m];
+  const icon = document.querySelector('link[rel="icon"]');
+  if (icon && icon.dataset.mood !== m) { icon.type = 'image/svg+xml'; icon.href = catIcon(m); icon.dataset.mood = m; }
+}
+// the tab icon: the same cat's face, drawn bold enough for 16-32 px, one cue per mood
+function catIcon(m){
+  const fur = '#e3954a', dk = '#8a4a16', eye = m === 'sleep'
+    ? `<path d="M15 37q7 7 14 0M35 37q7 7 14 0" fill="none" stroke="#2a1a0e" stroke-width="5.5" stroke-linecap="round"/>`
+    : m === 'watch'
+    ? `<ellipse cx="21" cy="37" rx="8" ry="9" fill="#9ccc3c"/><ellipse cx="43" cy="37" rx="8" ry="9" fill="#9ccc3c"/><rect x="18.5" y="28.5" width="5" height="17" rx="2.5" fill="#111"/><rect x="40.5" y="28.5" width="5" height="17" rx="2.5" fill="#111"/>`
+    : `<circle cx="22" cy="37" r="7" fill="#9ccc3c"/><circle cx="42" cy="37" r="7" fill="#9ccc3c"/><circle cx="22" cy="38" r="5" fill="#111"/><circle cx="42" cy="38" r="5" fill="#111"/><circle cx="24" cy="35.5" r="1.6" fill="#fff"/><circle cx="44" cy="35.5" r="1.6" fill="#fff"/>`;
+  const extra = m === 'sleep' ? `<text x="42" y="22" font-family="system-ui,sans-serif" font-weight="900" font-size="30" fill="#4a6fd0" stroke="#fff" stroke-width="3" paint-order="stroke">z</text>`
+    : m === 'play' ? `<circle cx="50" cy="50" r="13" fill="#6f8fd6" stroke="#fff" stroke-width="3"/><path d="M39 47q11-7 22 2M40 55q10-8 20-1" fill="none" stroke="#2f4c8f" stroke-width="2.5"/>`
+    : m === 'puzzled' ? `<text x="41" y="27" font-family="system-ui,sans-serif" font-weight="900" font-size="34" fill="#4a6fd0" stroke="#fff" stroke-width="3" paint-order="stroke">?</text>` : '';
+  const face = `<g${m === 'puzzled' ? ' transform="rotate(-14 32 40)"' : ''}>` +
+    `<path d="M7 30L6 4L27 18Z M57 30L58 4L37 18Z" fill="${fur}" stroke="${dk}" stroke-width="3" stroke-linejoin="round"/>` +
+    `<path d="M11 24L10 11L21 19Z M53 24L54 11L43 19Z" fill="#f2a7a7"/>` +
+    `<ellipse cx="32" cy="38" rx="27" ry="23" fill="${fur}" stroke="${dk}" stroke-width="3"/>` +
+    `<path d="M27 17v7M32 16v8M37 17v7" stroke="${dk}" stroke-width="3" stroke-linecap="round"/>` + eye +
+    `<path d="M28 47h8l-4 4.5Z" fill="#d9747a"/></g>`;
+  return 'data:image/svg+xml,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">${face}${extra}</svg>`);
 }
 const CAPS = {sleep: 'the cat is asleep: nothing special to do', play: 'the cat is playing: charging while power is cheap',
               watch: "the cat is on guard: saving the battery's charge", puzzled: 'the cat is puzzled: no plan right now'};
