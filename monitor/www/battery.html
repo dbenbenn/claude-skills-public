@@ -34,6 +34,46 @@
 .last{font-size:15px;margin:4px 0}
 .logt{font:12px/1.5 ui-monospace,monospace;white-space:pre-wrap;color:var(--text-secondary);max-height:340px;overflow:auto;margin:6px 0 0}
 details summary{cursor:pointer;color:var(--text-secondary);font-size:14px}
+
+/* The cat (2026-12-11, dbenbenn): peeks over the Right now card; its mood follows the plan (battery.js catMood).
+   Head and tail sit behind the card (z-index -1 inside a card that makes no stacking context), paws in front. */
+.catcard{position:relative;margin-top:62px}
+.cat{position:absolute;right:28px;top:-64px;width:132px;height:72px;pointer-events:none}
+.cat svg{position:absolute;left:0;top:0;width:132px;height:72px;overflow:visible}
+.cat .back{z-index:-1}.cat .front{z-index:1}
+.cat .hit{position:absolute;left:24px;top:4px;width:84px;height:64px;pointer-events:auto;cursor:pointer;z-index:2}
+.cat .head{transform-origin:66px 60px;transition:transform .6s}
+.cat .e-closed,.cat .e-open,.cat .zz,.cat .q,.cat .yarn,.cat .slit,.cat .round{display:none}
+.cat.sleep .e-closed,.cat.sleep .zz{display:inline}
+.cat.sleep .head{transform:translateY(9px)}
+.cat.watch .e-open,.cat.watch .slit,.cat.play .e-open,.cat.play .round,.cat.puzzled .e-open,.cat.puzzled .round{display:inline}
+.cat.play .yarn,.cat.puzzled .q{display:inline}
+.cat.puzzled .head{transform:rotate(-13deg)}
+.cat .zz text{font:700 13px system-ui;fill:var(--text-muted);opacity:.8}.cat .zz text:nth-child(2){transform:translate(7px,-9px)}.cat .zz text:nth-child(3){transform:translate(14px,-19px)}
+.cat .q{font:700 22px system-ui;fill:var(--text-secondary)}
+.cat .bubble{position:absolute;right:104px;top:-6px;background:var(--surface-1);border:1px solid var(--grid);border-radius:10px;padding:2px 8px;font-size:13px;color:var(--text-secondary);opacity:0;transition:opacity .3s;white-space:nowrap}
+.cat .bubble.on{opacity:1}
+.catcap{color:var(--text-secondary);font-size:13px;font-weight:400;margin-left:6px}
+@media (prefers-reduced-motion:no-preference){
+  .cat.sleep .zz text{animation:zz 4.5s infinite;opacity:0}.cat.sleep .zz text:nth-child(2){animation-delay:1.5s}.cat.sleep .zz text:nth-child(3){animation-delay:3s}
+  .cat.sleep .back .head{animation:breathe 4s ease-in-out infinite}
+  .cat.watch .head{animation:look 7s ease-in-out infinite}.cat.watch .pupils{animation:peer 7s ease-in-out infinite}
+  .cat.watch .tail{animation:swish 2.4s ease-in-out infinite}
+  .cat.play .head{animation:bob .7s ease-in-out infinite alternate}.cat.play .tail{animation:swish .8s ease-in-out infinite}
+  .cat.play .yarn{animation:roll 2.6s ease-in-out infinite}.cat.play .batpaw{animation:bat 1.3s ease-in-out infinite}
+  .cat.puzzled .q{animation:qbob 2s ease-in-out infinite}
+  .cat .tail{transform-origin:112px 72px}
+}
+@keyframes zz{0%{opacity:0;transform:translate(0,0)}25%{opacity:1}100%{opacity:0;transform:translate(14px,-26px)}}
+@keyframes breathe{0%,100%{transform:translateY(9px) scale(1)}50%{transform:translateY(8px) scale(1.025)}}
+@keyframes look{0%,30%,100%{transform:translateX(0)}40%,60%{transform:translateX(-5px)}70%,90%{transform:translateX(5px)}}
+@keyframes peer{0%,30%,100%{transform:translateX(0)}40%,60%{transform:translateX(-2.5px)}70%,90%{transform:translateX(2.5px)}}
+@keyframes swish{0%,100%{transform:rotate(-8deg)}50%{transform:rotate(14deg)}}
+@keyframes bob{from{transform:translateY(0)}to{transform:translateY(-6px)}}
+@keyframes roll{0%,100%{transform:translateX(0) rotate(0)}50%{transform:translateX(-34px) rotate(-300deg)}}
+@keyframes bat{0%,60%,100%{transform:translateY(0)}75%{transform:translate(-6px,-9px) rotate(-20deg)}}
+@keyframes qbob{0%,100%{transform:translateY(0)}50%{transform:translateY(-4px)}}
+.cat .yarn{transform-box:fill-box;transform-origin:center}.cat .batpaw{transform-box:fill-box;transform-origin:center bottom}
 </style></head>
 <!-- Battery planner (2026-12-11): battery.js fills it from /battery.json (energy.battery_json: the planner's own
      plan.json, tick.json and log.txt, read only) and /energy.json (prices, and the battery level from Home Assistant). -->
@@ -42,8 +82,36 @@ details summary{cursor:pointer;color:var(--text-secondary);font-size:14px}
 <p class="sub">What the battery planner is doing today, and why. This page updates itself every minute.</p>
 <nav class="nav" aria-label="Views"><a href="/">← Back to the monitor</a><a href="#t-plan">The plan</a><a href="#t-level">Battery level</a><a href="#t-last">Last check</a><a href="#t-how">How it works</a><a href="/page/energy.html">Energy</a></nav>
 <div class="mode" id="mode">Loading…</div>
-<section class="card" aria-labelledby="t-now">
-<h2 id="t-now">Right now</h2>
+<section class="card catcard" aria-labelledby="t-now">
+<div class="cat sleep" id="cat" role="img" aria-label="A cat">
+<svg class="back" viewBox="0 0 132 72" aria-hidden="true">
+ <path class="tail" d="M112 72 C116 52 126 50 124 36 C123 30 117 31 118 37 C120 46 108 50 106 72 Z" fill="#e3954a" stroke="#b8682a" stroke-width="1.2"/>
+ <g class="head">
+  <path d="M38 40 L33 9 L57 27 Z" fill="#e3954a" stroke="#b8682a" stroke-width="1.2"/><path d="M40 34 L37 15 L51 27 Z" fill="#f2a7a7"/>
+  <path d="M94 40 L99 9 L75 27 Z" fill="#e3954a" stroke="#b8682a" stroke-width="1.2"/><path d="M92 34 L95 15 L81 27 Z" fill="#f2a7a7"/>
+  <ellipse cx="66" cy="50" rx="33" ry="27" fill="#e3954a" stroke="#b8682a" stroke-width="1.2"/>
+  <path d="M60 25 l2 9 M66 24 v10 M72 25 l-2 9" stroke="#b8682a" stroke-width="2.2" stroke-linecap="round"/>
+  <g class="e-closed" fill="none" stroke="#3a2a1a" stroke-width="2" stroke-linecap="round"><path d="M48 48 q6 4 12 0"/><path d="M72 48 q6 4 12 0"/></g>
+  <g class="e-open"><ellipse cx="54" cy="46" rx="5.5" ry="6.5" fill="#9ccc3c"/><ellipse cx="78" cy="46" rx="5.5" ry="6.5" fill="#9ccc3c"/>
+   <g class="pupils" fill="#1d1d1d"><g class="slit"><ellipse cx="54" cy="46" rx="1.6" ry="5.5"/><ellipse cx="78" cy="46" rx="1.6" ry="5.5"/></g>
+   <g class="round"><circle cx="54" cy="46.5" r="4"/><circle cx="78" cy="46.5" r="4"/><circle cx="55.5" cy="44.5" r="1.2" fill="#fff"/><circle cx="79.5" cy="44.5" r="1.2" fill="#fff"/></g></g></g>
+  <path d="M62.5 55 h7 l-3.5 4 Z" fill="#d9747a"/>
+  <path d="M66 59 q-3 4 -7 2 M66 59 q3 4 7 2" fill="none" stroke="#3a2a1a" stroke-width="1.3" stroke-linecap="round"/>
+  <g stroke="#5a4636" stroke-width=".9" stroke-linecap="round"><path d="M48 56 l-17 -3 M48 59 l-17 2"/><path d="M84 56 l17 -3 M84 59 l17 2"/></g>
+ </g>
+ <g class="zz"><text x="98" y="24">z</text><text x="98" y="24">z</text><text x="98" y="24">Z</text></g>
+ <text class="q" x="104" y="22">?</text>
+</svg>
+<svg class="front" viewBox="0 0 132 72" aria-hidden="true">
+ <ellipse cx="50" cy="66" rx="10" ry="6.5" fill="#e3954a" stroke="#b8682a" stroke-width="1.2"/>
+ <g class="batpaw"><ellipse cx="82" cy="66" rx="10" ry="6.5" fill="#e3954a" stroke="#b8682a" stroke-width="1.2"/></g>
+ <path d="M45 68 v-3 M50 69 v-3 M55 68 v-3 M77 68 v-3 M82 69 v-3 M87 68 v-3" stroke="#b8682a" stroke-width="1" stroke-linecap="round"/>
+ <g class="yarn"><circle cx="106" cy="64" r="8" fill="#6f8fd6" stroke="#4a68ad" stroke-width="1.2"/>
+  <path d="M99 61 q7 -4 14 2 M99 66 q7 -5 14 0 M102 70 q5 -9 9 -13" fill="none" stroke="#4a68ad" stroke-width="1"/></g>
+</svg>
+<div class="hit" id="cat-hit" title=""></div><div class="bubble" id="cat-bubble">mrrp?</div>
+</div>
+<h2 id="t-now">Right now <span class="catcap" id="cat-cap"></span></h2>
 <div class="now" id="now"></div>
 </section>
 <section class="card" aria-labelledby="t-plan">

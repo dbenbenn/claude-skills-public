@@ -380,6 +380,12 @@ blocks shaded, the battery level (HA) with the real reserve setting, the plan's 
 plan's expected level dotted (`plan.steps`), the last check in words (tick.json `outcome`, `current`, `target`,
 `why`) and the raw log folded.
 
+**The cat** (dbenbenn, same day): an inline-SVG tabby peeks over the Right now card (head and tail behind it at
+z-index -1, the card making no stacking context; paws in front). `catMood` sets its mood from the plan's step now:
+asleep with floating z's (normal), playing with a ball of yarn (charging), on guard looking around (saving),
+head tilted with a "?" (no usable plan); the caption beside "Right now" says what the mood means, a click says
+"mrrp". Animations only under `prefers-reduced-motion: no-preference`.
+
 ## Changing the monitor
 
 The code is `monitor.py` (sampling, sections, history, the HTTP server), `section.py` (producer

@@ -139,7 +139,7 @@ function drawMode(){
 function drawNow(tl){
   const S = battery(), r = prices().find(x => x[0] <= nowS() && nowS() < x[0] + Q), tiles = [];
   if (S && S.now.soc != null) {
-    const pw = S.now.power, doing = pw == null ? '' : Math.abs(pw) < 0.03 ? 'Resting (not charging or discharging).'
+    const pw = S.now.power, doing = pw == null ? '' : Math.abs(pw) < 0.05 ? 'Resting (not charging or discharging).'
       : pw > 0 ? `Powering the house: ${pw.toFixed(1)} kW going out.` : `Charging: ${(-pw).toFixed(1)} kW going in.`;
     tiles.push(`<div class="tile"><div class="lab">Battery</div><div class="big">${S.now.soc.toFixed(0)}%` +
       (S.now.kwh != null && S.cap ? ` <small>${S.now.kwh.toFixed(1)} of ${S.cap.toFixed(0)} kWh</small>` : '') + `</div>` +
@@ -324,9 +324,37 @@ function drawLast(){
     esc(`${day(x.t)} ${hm(x.t)}  ${x.text}${x.more.length ? '\n    ' + x.more.join('\n    ') : ''}`)).join('\n') : esc(B && B.error || 'No notes yet.');
 }
 
+// the cat's mood follows the plan: asleep when nothing special is planned, playing while charging from the grid,
+// on guard while saving the battery's charge, puzzled without a usable plan
+const MOODS = {
+  sleep: 'the cat is asleep: nothing special to do, the battery just works as usual',
+  play: 'the cat is playing: the battery is charging from the grid while power is cheap',
+  watch: "the cat is on guard: it is keeping the battery's charge for later",
+  puzzled: 'the cat is puzzled: there is no plan to follow right now',
+};
+function catMood(tl){
+  const el = $('cat');
+  if (!el) return;
+  const a = tl && !planStale() ? stepAt(tl, nowS()) : null;
+  const m = !tl || planStale() ? 'puzzled' : !a || a.mode === 'normal' ? 'sleep' : a.mode === 'charge' ? 'play' : 'watch';
+  el.className = 'cat ' + m;
+  el.setAttribute('aria-label', 'A cat peeking over the card: ' + MOODS[m]);
+  $('cat-hit').title = MOODS[m].charAt(0).toUpperCase() + MOODS[m].slice(1) + '.';
+  $('cat-cap').textContent = '· ' + CAPS[m];
+}
+const CAPS = {sleep: 'the cat is asleep: nothing special to do', play: 'the cat is playing: charging while power is cheap',
+              watch: "the cat is on guard: saving the battery's charge", puzzled: 'the cat is puzzled: no plan right now'};
+const SOUNDS = {sleep: 'zzz… mrrp?', play: 'mrrrow!', watch: 'mrrp.', puzzled: 'mew?'};
+document.addEventListener('click', e => {
+  if (!e.target.closest || !e.target.closest('#cat-hit')) return;
+  const m = $('cat').className.replace('cat ', ''), b = $('cat-bubble');
+  b.textContent = SOUNDS[m] || 'mrrp?'; b.classList.add('on'); clearTimeout(window._meow);
+  window._meow = setTimeout(() => b.classList.remove('on'), 1600);
+});
+
 function draw(){
   const tl = B && B.plan ? timeline(Math.max(midnight(nowS()), Date.parse(B.plan.created) / 1000)) : null;
-  drawMode(); drawNow(tl); drawPlan(tl || []); drawPrice(tl); drawLevel(tl); drawLast();
+  drawMode(); catMood(tl); drawNow(tl); drawPlan(tl || []); drawPrice(tl); drawLevel(tl); drawLast();
 }
 
 async function load(){
