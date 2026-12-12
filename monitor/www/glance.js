@@ -171,6 +171,10 @@ function drawNeeds(){
   const ha = last.ha;
   if (ha && ha.down_since) rows.push({text: `<a href="/page/system.html#t-ha">Home Assistant</a> not answering since ${esc(fmtAt(ha.down_since))}` +
     ` (${esc(ago(Math.max(0, Math.round(Date.now() / 1000 - ha.down_since))))})${ha.error ? ': <span class="atext">' + esc(ha.error) + '</span>' : ''}`, tag: 'home assistant'});
+  if (ha && ha.lights_down_since && !ha.down_since && ha.lights) rows.push({text: `<a href="/page/system.html#t-ha">Home Assistant</a>: ` +
+    `${ha.lights.unavailable} of ${ha.lights.total} lights unavailable since ${esc(fmtAt(ha.lights_down_since))}` +
+    ` (${esc(ago(Math.max(0, Math.round(Date.now() / 1000 - ha.lights_down_since))))}; Zigbee coordinator?)` +
+    ` <span class="atext">${esc(ha.lights.names.join(', '))}${ha.lights.unavailable > ha.lights.names.length ? ', …' : ''}</span>`, tag: 'home assistant'});
   const Q = agentsData && agentsData.queue;
   if (Q && (Q.needs_person || []).length)
     rows.push({text: `OAI queue: ${Q.needs_person.length} group${Q.needs_person.length > 1 ? 's' : ''} the queue will not retry by itself`, tag: 'queue',

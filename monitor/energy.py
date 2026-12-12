@@ -132,6 +132,9 @@ def fetch_states(url=HA_URL, token_file=HA_TOKEN):
     with urllib.request.urlopen(req, timeout=20) as r:
         states = json.load(r)
     out = {}
+    lights = [e for e in states if e.get('entity_id', '').startswith('light.')]
+    LIGHTS.update(total=len(lights), unavailable=sorted(
+        (e.get('attributes') or {}).get('friendly_name') or e['entity_id'] for e in lights if e.get('state') == 'unavailable'))
     for e in states:
         eid, a = e.get('entity_id', ''), e.get('attributes') or {}
         unit = a.get('unit_of_measurement')
@@ -256,6 +259,7 @@ def update_usage(path, now=None, fetch=fetch_states, fetch_hist=fetch_history):
         rows.append([now, {eid: round(v, 2 if eid in HA_SYS_IDS else 1) for eid, (v, _, _) in got.items()}])
         cur.update(error=None)
         HA_HEALTH.update(ok_t=now, error=None)
+        note_lights(now)
         ok = True
     except Exception as e:                     # no token, HA unreachable, a changed reply: keep what we have
         cur['error'] = str(e)[:300]
@@ -278,6 +282,26 @@ HA_HEALTH = {'ok_t': None, 'error': None, 'seeded': False}
 HA_DOWN_AFTER = 600
 
 
+# Lights unavailable in bulk = an integration lost its devices (2026-12-12: the HA box's USB controller died at
+# 20:18 and took the Zigbee dongle with it; 49 of 54 lights were unavailable for two hours with HA itself answering,
+# so the not-answering row never fired). fetch_states fills LIGHTS on every successful poll; note_lights keeps
+# since when at least LIGHTS_MASS lights have been unavailable, and ha_health reports it after LIGHTS_AFTER seconds.
+# A few lights unavailable for days (powered off at the wall) stay under the threshold.
+LIGHTS = {'total': None, 'unavailable': None}
+LIGHTS_MASS = 10
+LIGHTS_AFTER = 300
+
+
+def note_lights(now):
+    n = LIGHTS['unavailable']
+    if n is None:                              # this poll didn't look at lights (tests' fetch stand-ins)
+        return
+    if len(n) >= LIGHTS_MASS:
+        HA_HEALTH['lights_since'] = HA_HEALTH.get('lights_since') or now
+    else:
+        HA_HEALTH['lights_since'] = None
+
+
 def ha_health(home, now=None):
     """{'ok_t', 'error', 'down_since'}: down_since = the last answer's time once HA has been silent over
     HA_DOWN_AFTER seconds (None while it answers, or before anything was ever recorded)."""
@@ -288,8 +312,14 @@ def ha_health(home, now=None):
             rows = _load(os.path.join(home, 'state', 'usage.json')).get('rows') or []
             HA_HEALTH['ok_t'] = rows[-1][0] if rows else None
     t = HA_HEALTH['ok_t']
-    return {'ok_t': t, 'error': HA_HEALTH['error'],
-            'down_since': t if t is not None and now - t > HA_DOWN_AFTER else None}
+    ls = HA_HEALTH.get('lights_since')
+    out = {'ok_t': t, 'error': HA_HEALTH['error'],
+           'down_since': t if t is not None and now - t > HA_DOWN_AFTER else None,
+           'lights_down_since': ls if ls is not None and now - ls >= LIGHTS_AFTER else None}
+    if out['lights_down_since']:
+        out['lights'] = {'total': LIGHTS['total'], 'unavailable': len(LIGHTS['unavailable']),
+                         'names': LIGHTS['unavailable'][:8]}
+    return out
 
 
 def token_stamp(token_file=HA_TOKEN):

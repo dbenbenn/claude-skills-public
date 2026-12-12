@@ -211,3 +211,28 @@ def test_update_usage_records_health(tmp_path):
     EN.update_usage(p, now=5060, fetch=boom, fetch_hist=lambda *a: {})
     assert EN.HA_HEALTH['ok_t'] == 5000 and 'timed out' in EN.HA_HEALTH['error']
     assert EN.ha_health(str(tmp_path), now=5000 + 700)['down_since'] == 5000
+
+
+def test_mass_unavailable_lights_flagged_after_delay(tmp_path, monkeypatch):
+    import energy as EN
+    EN.HA_HEALTH.update(ok_t=None, error=None, seeded=True, lights_since=None)
+    states = [{'entity_id': 'light.l%d' % i, 'state': 'unavailable' if i < 12 else 'on',
+               'attributes': {'friendly_name': 'L%d' % i}} for i in range(20)]
+
+    class R:
+        def __enter__(self): return self
+        def __exit__(self, *a): return False
+        def read(self, *a): return json.dumps(states).encode()
+    monkeypatch.setattr(EN.urllib.request, 'urlopen', lambda *a, **k: R())
+    tok = tmp_path / 'tok'; tok.write_text('x')
+    p = str(tmp_path / 'usage.json')
+    fetch = lambda: EN.fetch_states('http://ha', str(tok))
+    EN.update_usage(p, now=1000, fetch=fetch, fetch_hist=lambda *a: {})
+    assert EN.ha_health(str(tmp_path), now=1100)['lights_down_since'] is None      # not yet 5 min
+    EN.update_usage(p, now=1300, fetch=fetch, fetch_hist=lambda *a: {})
+    h = EN.ha_health(str(tmp_path), now=1300)
+    assert h['lights_down_since'] == 1000 and h['lights']['unavailable'] == 12 and h['lights']['total'] == 20
+    for s in states[:10]:
+        s['state'] = 'off'                                                          # back: 2 left, under threshold
+    EN.update_usage(p, now=1360, fetch=fetch, fetch_hist=lambda *a: {})
+    assert EN.ha_health(str(tmp_path), now=1360)['lights_down_since'] is None
