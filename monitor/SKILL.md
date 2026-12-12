@@ -368,7 +368,10 @@ No grid line: the gateway's net figures miss the batteries' grid charging; true 
 DRAM-less NVMe dropping out under APST, and HA's history lives on that disk): `fetch_states` also keeps ten
 `sensor.system_monitor_*` entities (`HA_SYS`: I/O and memory pressure some/full 10 s, I/O some 60 s, swap and memory
 use %, load 1 min, CPU temperature, uptime stored as the boot epoch with unit 'epoch'), two decimals, in usage.json
-like the rest. Rising I/O pressure before a gap points to the disk, memory pressure to memory. Not charted yet.
+like the rest. Rising I/O pressure before a gap points to the disk, memory pressure to memory. Charted on the
+System page's **Home Assistant box** card (`www/habox.js`, an IIFE beside main.js; dbenbenn 2026-12-12): answering or
+not and up since, outages over 10 min in the last 7 days, and stall pressure, memory/swap, load and CPU temperature
+(24 h / 7 d) with the outages shaded red.
 Off-box evidence from 12-12: HA's recorder stopped at 01:50:22 but /api/states still served fresh Envoy readings
 until 01:53:55 (disk writes stalled first).
 
