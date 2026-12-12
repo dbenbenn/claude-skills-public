@@ -277,10 +277,18 @@ function drawLevel(tl){
   const steps = (B && B.plan && B.plan.steps) || [], exp = new Map(steps.map(r => [r[0] + Q, r[1]]));
   const xs = [...new Set([...idx.map(i => S.x[i]), ...steps.map(r => r[0] + Q).filter(t => t >= x0)])].sort((a, b) => a - b);
   const pos = new Map(idx.map(i => [S.x[i], i]));
-  const soc = xs.map(t => pos.has(t) ? S.soc[pos.get(t)] : null), res = xs.map(t => pos.has(t) ? S.res[pos.get(t)] : null);
+  // quarters Home Assistant missed, from the planner's Enphase readings (enphase.json rows [t, soc, use, solar]):
+  // one point at the end of each quarter (Enphase gives the % after it) with no HA reading in it (2026-12-12: HA down 01:54-09:44)
+  const haT = idx.map(i => S.x[i]), hasHA = (a, b) => { const k = haT.findIndex(t => t >= a); return k >= 0 && haT[k] < b; };
+  const enp = new Map((((B && B.enphase) || {}).rows || []).filter(r => r[0] + Q > x0 && r[1] != null && !hasHA(r[0], r[0] + Q))
+    .map(r => [r[0] + Q, r[1]]));
+  if (enp.size) for (const t of enp.keys()) if (!xs.includes(t)) xs.push(t);
+  xs.sort((a, b) => a - b);
+  const soc = xs.map(t => pos.has(t) ? S.soc[pos.get(t)] : enp.has(t) ? enp.get(t) : null), res = xs.map(t => pos.has(t) ? S.res[pos.get(t)] : null);
   const want = xs.map(t => exp.has(t) ? exp.get(t) : null);
   $('level-sub').textContent = `Both batteries together hold ${S.cap ? S.cap.toFixed(1) : '?'} kWh when full.` +
-    (S.now.res != null ? ` The reserve is set to ${S.now.res.toFixed(0)}% right now.` : '');
+    (S.now.res != null ? ` The reserve is set to ${S.now.res.toFixed(0)}% right now.` : '') +
+    (enp.size ? ` Where the line has no wiggles, the house's Home Assistant was down and the level comes from Enphase's website, every 15 minutes.` : '');
   $('lg-level').innerHTML = `<span><span class="ln" style="border-color:var(${COL.level})"></span>battery level</span>` +
     `<span><span class="ln" style="border-color:var(${COL.reserve})"></span>reserve setting</span>` +
     (steps.length ? `<span><span class="ln d" style="border-color:var(--text-secondary);border-top-style:dotted"></span>plan expects</span>` : '') +
@@ -298,7 +306,7 @@ function drawLevel(tl){
   };
   if (charts.level) charts.level.destroy();
   charts.level = new uPlot({...baseOpts(el, x0, x1, '%', () => [0, 100], key, planHook(true)),
-    series: [{}, {stroke: css(COL.level), width: 2.5, points: {show: false}},
+    series: [{}, {stroke: css(COL.level), width: 2.5, points: {show: false}, spanGaps: enp.size > 0},
              {stroke: css(COL.reserve), width: 1.5, points: {show: false}, paths: uPlot.paths.stepped({align: 1})},
              {stroke: css('--text-secondary'), width: 1.5, dash: [2, 3], points: {show: false}, spanGaps: true}]},
     [xs, soc, res, want], el);

@@ -118,3 +118,54 @@ def test_battery_json(tmp_path):
     assert d['error'] is None and d['plan']['actions'] == [] and d['tick']['live'] is False
     assert [e['text'][:7] for e in d['log']] == ['new pla', 'DRY RUN'] and d['log'][0]['more'] == ['  Sat 05:30-06:00  charge from grid to 45%']
     assert d['log'][1]['t'] - d['log'][0]['t'] == 618
+
+
+def test_backfill_fills_a_gap_once(tmp_path):
+    p = str(tmp_path / 'state' / 'usage.json')
+    E = 'sensor.solar_envoy_1_battery'
+    live = lambda: {E: (50.0, 'Battery', '%')}
+    t0 = 1_800_000_000
+    EN.update_usage(p, now=t0, fetch=live, fetch_hist=lambda *a: {})
+    calls = []
+    def hist(a, b, ids):
+        calls.append((a, b))
+        # in force at the start, then a change every 4 min (HA alive and recording)
+        return {E: [(a - 30, 50.0)] + [(a + 600 + 240 * i, 40.0) for i in range(14)]}
+    cur = EN.update_usage(p, now=t0 + 3600, fetch=live, fetch_hist=hist)   # an hour without readings
+    assert calls == [(t0, t0 + 3600)]
+    ts = [r[0] for r in cur['rows']]
+    vals = {r[0]: r[1][E] for r in cur['rows']}
+    assert ts == sorted(ts) and t0 + 540 not in vals        # nothing recorded in the 5 min before: left empty
+    assert vals[t0 + 600] == 40.0 and vals[t0 + 3540] == 40.0 and len(ts) == 2 + 50
+    cur = EN.update_usage(p, now=t0 + 3660, fetch=live, fetch_hist=hist)   # filled gaps are not asked again
+    assert len(calls) == 1 and cur['backfilled'][-1] == [t0, t0 + 3600, 50]
+
+
+def test_backfill_failure_waits_and_refusal_is_final(tmp_path):
+    p = str(tmp_path / 'state' / 'usage.json')
+    E = 'sensor.solar_envoy_1_battery'
+    live = lambda: {E: (50.0, 'Battery', '%')}
+    t0 = 1_800_000_000
+    EN.update_usage(p, now=t0, fetch=live)
+    def down(*a):
+        raise OSError('Connection refused')
+    cur = EN.update_usage(p, now=t0 + 3600, fetch=live, fetch_hist=down)
+    assert 'Connection refused' in cur['backfill_error'] and cur['backfill_retry'] == t0 + 3600 + EN.GAP_RETRY
+    calls = []
+    cur = EN.update_usage(p, now=t0 + 3660, fetch=live, fetch_hist=lambda *a: calls.append(1) or {})
+    assert calls == []                                       # still waiting out the retry delay
+    def refused(*a):
+        raise OSError('HTTP Error 401: Unauthorized')
+    cur = EN.update_usage(p, now=t0 + 3600 + EN.GAP_RETRY + 60, fetch=live, fetch_hist=refused)
+    assert [t0, t0 + 3600] in cur['gaps_done']
+
+
+def test_backfill_leaves_an_ha_outage_empty(tmp_path):
+    # HA down too: its history only repeats the state from before the gap, which must not be copied forward
+    p = str(tmp_path / 'state' / 'usage.json')
+    E = 'sensor.solar_envoy_1_battery'
+    live = lambda: {E: (50.0, 'Battery', '%')}
+    t0 = 1_800_000_000
+    EN.update_usage(p, now=t0, fetch=live)
+    cur = EN.update_usage(p, now=t0 + 3600, fetch=live, fetch_hist=lambda a, b, ids: {E: [(a - 30, 5.0)]})
+    assert len(cur['rows']) == 2 and cur['backfilled'][-1] == [t0, t0 + 3600, 0] and [t0, t0 + 3600] in cur['gaps_done']

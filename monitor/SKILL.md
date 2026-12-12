@@ -364,6 +364,14 @@ the energy stored (`_available_battery_energy`, Wh stored as kWh; older rows cha
 own chart, scaled to the capacity, with the reserve (`_reserve_battery_energy`) in its subtitle; today's kWh from HA's `sensor.house_consumption_today`.
 No grid line: the gateway's net figures miss the batteries' grid charging; true import/export needs a P1 reader.
 
+**Gaps fill themselves** (2026-12-12, dbenbenn): when a poll succeeds after more than 5 min without readings, `backfill`
+asks HA's recorder (`/api/history/period`, GET, the same token) for that stretch and rebuilds minute rows, one gap
+per poll; tried gaps go in `gaps_done`, a failed request waits 10 min (a 40x is final). Only minutes HA really
+recorded something in the 5 min before are filled: when HA itself was down its history only repeats the value
+from before the outage (01:54-09:44 on 12-12 read 340 W and 5% flat while the battery charged to 40%). So
+monitor restarts fill from HA; HA outages stay empty here, and the battery planner fills today's quarters from
+Enphase's cloud instead (enphase.json in its state, served in /battery.json, drawn on the battery chart).
+
 ## Battery plan page (2026-12-11)
 
 dbenbenn: a subpage for Carey (not technical) showing what the home-battery planner is doing and why. The planner

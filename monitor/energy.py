@@ -17,6 +17,7 @@ every `sensor.solar_*` and `sensor.house_*` in W, kW (as W), %, kWh or Wh (as kW
 state/usage.json {'t', 'error', 'entities': {id: {name, unit}}, 'rows': [[t, {id: value}]]}, 7 days. Which entity
 is solar, battery or house load is decided on the page (energy.js), once the entity list is known.
 """
+import bisect
 import datetime
 import json
 import os
@@ -138,7 +139,96 @@ def fetch_states(url=HA_URL, token_file=HA_TOKEN):
     return out
 
 
-def update_usage(path, now=None, fetch=fetch_states):
+GAP_MIN = 300                   # a stretch this long without a reading is a gap to backfill
+RECORDED_WITHIN = 300         # see backfill
+GAP_RETRY = 600                 # after a failed backfill request, wait this long before the next
+
+
+def fetch_history(t0, t1, ids, url=HA_URL, token_file=HA_TOKEN):
+    """{entity_id: [(epoch, value in W, % or kWh)]} from HA's recorder for [t0, t1], the state in force at t0
+    first. Units come from each entity's first state (minimal_response keeps attributes on it) and are converted
+    as fetch_states does; an entity without a known unit is left out."""
+    import urllib.parse
+    with open(token_file) as f:
+        tok = f.read().strip()
+    iso = lambda t: datetime.datetime.fromtimestamp(t, datetime.timezone.utc).isoformat()
+    q = urllib.parse.urlencode({'end_time': iso(t1), 'filter_entity_id': ','.join(ids), 'minimal_response': ''})
+    req = urllib.request.Request(url.rstrip('/') + '/api/history/period/' + urllib.parse.quote(iso(t0)) + '?' + q,
+                                 headers={'Authorization': 'Bearer ' + tok, 'User-Agent': 'home-monitor/1.0'})
+    with urllib.request.urlopen(req, timeout=60) as r:
+        hist = json.load(r)
+    out = {}
+    for lst in hist:
+        if not lst:
+            continue
+        eid, unit = lst[0].get('entity_id'), (lst[0].get('attributes') or {}).get('unit_of_measurement')
+        if eid not in ids or unit not in HA_UNITS:
+            continue
+        k = HA_UNITS[unit][0]
+        pts = []
+        for st in lst:
+            try:
+                v = float(st['state']) * k
+            except (KeyError, TypeError, ValueError):
+                continue
+            pts.append((datetime.datetime.fromisoformat(st.get('last_changed') or st['last_updated']).timestamp(), v))
+        out[eid] = pts
+    return out
+
+
+def find_gaps(rows, now):
+    """[(t0, t1)]: stretches over GAP_MIN between consecutive readings, within the kept window."""
+    return [(a[0], b[0]) for a, b in zip(rows, rows[1:]) if b[0] - a[0] > GAP_MIN and a[0] >= now - USAGE_KEEP]
+
+
+def backfill(cur, now, fetch_hist=fetch_history):
+    """Fill the oldest gap not yet tried with minute rows rebuilt from HA's history (the value in force at each
+    minute), one gap per call. A gap HA has no data for either is remembered in 'gaps_done' and not asked again.
+    2026-12-12, dbenbenn: after HA was down 01:54-09:44 the gap should fill itself (the 12-09 one was filled by hand)."""
+    done = cur.get('gaps_done', [])
+    # a gap inside one already tried (what a partial fill leaves) is not asked again
+    gaps = [g for g in find_gaps(cur['rows'], now) if not any(d0 <= g[0] and g[1] <= d1 for d0, d1 in done)]
+    if not gaps or now < cur.get('backfill_retry', 0):
+        return 0
+    t0, t1 = gaps[0]
+    try:
+        hist = fetch_hist(t0, t1, list(cur.get('entities', {})))
+    except Exception as e:                     # noqa: BLE001
+        cur['backfill_error'] = f'{datetime.datetime.fromtimestamp(t0, TZ):%d %H:%M}: {str(e)[:200]}'
+        cur['backfill_retry'] = now + GAP_RETRY
+        if re.search(r'HTTP Error 40[0-4]', str(e)):
+            cur.setdefault('gaps_done', []).append([t0, t1])     # refused or bad request: do not retry it
+        return 0
+    # HA records a state only when it changes, and when HA itself was down its history just repeats the last value
+    # from before (2026-12-12: 340 W and 5% flat through 01:54-09:44 while the battery really charged to 40%). So a
+    # minute is filled only if HA recorded something, for any entity, in the RECORDED_WITHIN seconds before it.
+    seen = sorted(ts for pts in hist.values() for ts, _ in pts if t0 < ts < t1)
+    new = []
+    for t in range(t0 + 60, t1 - 30, 60):
+        k = bisect.bisect_right(seen, t)
+        if not k or t - seen[k - 1] > RECORDED_WITHIN:
+            continue
+        r = {}
+        for eid, pts in hist.items():
+            v = None
+            for ts, x in pts:                  # points are in time order; the last one at or before t
+                if ts > t:
+                    break
+                v = x
+            if v is not None:
+                r[eid] = round(v, 1)
+        if r:
+            new.append([t, r])
+    cur['rows'] = sorted(cur['rows'] + new, key=lambda r: r[0])
+    cur.setdefault('gaps_done', []).append([t0, t1])
+    cur['gaps_done'] = [g for g in cur['gaps_done'] if g[1] >= now - USAGE_KEEP]
+    cur['backfill_error'] = None
+    cur.setdefault('backfilled', []).append([t0, t1, len(new)])
+    cur['backfilled'] = cur['backfilled'][-20:]
+    return len(new)
+
+
+def update_usage(path, now=None, fetch=fetch_states, fetch_hist=fetch_history):
     now = int(now or time.time())
     cur = _load(path)
     rows, ents = cur.setdefault('rows', []), cur.setdefault('entities', {})
@@ -148,9 +238,16 @@ def update_usage(path, now=None, fetch=fetch_states):
             ents[eid] = {'name': name, 'unit': unit}
         rows.append([now, {eid: round(v, 1) for eid, (v, _, _) in got.items()}])
         cur.update(error=None)
+        ok = True
     except Exception as e:                     # no token, HA unreachable, a changed reply: keep what we have
         cur['error'] = str(e)[:300]
+        ok = False
     cur['rows'] = [r for r in rows if r[0] >= now - USAGE_KEEP]
+    if ok:                                     # HA answers again: fill the gap its absence left, from its own history
+        try:
+            backfill(cur, now, fetch_hist)
+        except Exception as e:                 # noqa: BLE001
+            cur['backfill_error'] = str(e)[:300]
     cur['t'] = now
     _save(path, cur)
     return cur
@@ -239,11 +336,12 @@ def battery_json(d=None):
     """The body of /battery.json: {'dir', 'plan', 'tick', 'log': [entries], 'error'}; plan and tick as the planner
     wrote them (None when missing)."""
     d = d or BATTERY_DIR
-    res = {'dir': d, 'plan': None, 'tick': None, 'log': [], 'error': None}
+    res = {'dir': d, 'plan': None, 'tick': None, 'enphase': None, 'log': [], 'error': None}
     if not os.path.isdir(d):
         res['error'] = f'the planner has not written anything to {d} yet'
         return json.dumps(res).encode()
-    for k in ('plan', 'tick'):
+    # enphase.json: the planner's 15-minute readings from Enphase's cloud for quarters Home Assistant missed
+    for k in ('plan', 'tick', 'enphase'):
         p = os.path.join(d, k + '.json')
         try:
             with open(p) as f:
