@@ -110,6 +110,13 @@ HA_SKIP = ('sensor.solar_inverter_',)     # 11 per-panel sensors: not charted ye
 # the Envoy's own daily and weekly counters are broken (today = lifetime; carey-claude hid them 2026-12-08)
 HA_SKIP_RE = re.compile(r'_energy_(production|consumption)_(today|last_seven_days)$')
 HA_UNITS = {'W': (1.0, 'W'), 'kW': (1000.0, 'W'), '%': (1.0, '%'), 'kWh': (1.0, 'kWh'), 'Wh': (0.001, 'kWh')}
+# The HA box's own health, from HA's System Monitor integration (2026-12-12, carey-claude's ask after the 01:50 freeze:
+# HA's history lives on the suspect NVMe, so keep a copy off-box). Rising I/O pressure before a gap points to the disk,
+# memory pressure to memory. Uptime is stored as the boot time (epoch, unit 'epoch').
+HA_SYS = ('io_pressure_full_10s_average', 'io_pressure_some_10s_average', 'io_pressure_some_60s_average',
+          'memory_pressure_full_10s_average', 'memory_pressure_some_10s_average', 'swap_usage', 'memory_usage',
+          'load_1_min', 'processor_temperature', 'uptime')
+HA_SYS_IDS = {'sensor.system_monitor_' + k for k in HA_SYS}
 USAGE_EVERY = 60
 USAGE_KEEP = 7 * 86400
 
@@ -128,6 +135,16 @@ def fetch_states(url=HA_URL, token_file=HA_TOKEN):
     for e in states:
         eid, a = e.get('entity_id', ''), e.get('attributes') or {}
         unit = a.get('unit_of_measurement')
+        if eid in HA_SYS_IDS:
+            try:
+                if eid.endswith('_uptime'):
+                    v, u = datetime.datetime.fromisoformat(e['state']).timestamp(), 'epoch'
+                else:
+                    v, u = float(e['state']), unit or ''
+            except (TypeError, ValueError):
+                continue
+            out[eid] = (v, a.get('friendly_name') or eid, u)
+            continue
         if not eid.startswith(HA_PREFIXES) or eid.startswith(HA_SKIP) or HA_SKIP_RE.search(eid) or unit not in HA_UNITS:
             continue
         k, u = HA_UNITS[unit]
@@ -236,7 +253,7 @@ def update_usage(path, now=None, fetch=fetch_states, fetch_hist=fetch_history):
         got = fetch()
         for eid, (v, name, unit) in got.items():
             ents[eid] = {'name': name, 'unit': unit}
-        rows.append([now, {eid: round(v, 1) for eid, (v, _, _) in got.items()}])
+        rows.append([now, {eid: round(v, 2 if eid in HA_SYS_IDS else 1) for eid, (v, _, _) in got.items()}])
         cur.update(error=None)
         ok = True
     except Exception as e:                     # no token, HA unreachable, a changed reply: keep what we have

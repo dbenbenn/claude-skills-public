@@ -364,6 +364,14 @@ the energy stored (`_available_battery_energy`, Wh stored as kWh; older rows cha
 own chart, scaled to the capacity, with the reserve (`_reserve_battery_energy`) in its subtitle; today's kWh from HA's `sensor.house_consumption_today`.
 No grid line: the gateway's net figures miss the batteries' grid charging; true import/export needs a P1 reader.
 
+**The HA box's health, off-box** (2026-12-12, carey-claude's ask after HA's box froze at 01:50; leading guess its
+DRAM-less NVMe dropping out under APST, and HA's history lives on that disk): `fetch_states` also keeps ten
+`sensor.system_monitor_*` entities (`HA_SYS`: I/O and memory pressure some/full 10 s, I/O some 60 s, swap and memory
+use %, load 1 min, CPU temperature, uptime stored as the boot epoch with unit 'epoch'), two decimals, in usage.json
+like the rest. Rising I/O pressure before a gap points to the disk, memory pressure to memory. Not charted yet.
+Off-box evidence from 12-12: HA's recorder stopped at 01:50:22 but /api/states still served fresh Envoy readings
+until 01:53:55 (disk writes stalled first).
+
 **Gaps fill themselves** (2026-12-12, dbenbenn): when a poll succeeds after more than 5 min without readings, `backfill`
 asks HA's recorder (`/api/history/period`, GET, the same token) for that stretch and rebuilds minute rows, one gap
 per poll; tried gaps go in `gaps_done`, a failed request waits 10 min (a 40x is final). Only minutes HA really

@@ -169,3 +169,21 @@ def test_backfill_leaves_an_ha_outage_empty(tmp_path):
     EN.update_usage(p, now=t0, fetch=live)
     cur = EN.update_usage(p, now=t0 + 3600, fetch=live, fetch_hist=lambda a, b, ids: {E: [(a - 30, 5.0)]})
     assert len(cur['rows']) == 2 and cur['backfilled'][-1] == [t0, t0 + 3600, 0] and [t0, t0 + 3600] in cur['gaps_done']
+
+
+def test_fetch_states_keeps_ha_box_health(tmp_path, monkeypatch):
+    import io
+    states = [
+        {'entity_id': 'sensor.system_monitor_io_pressure_full_10s_average', 'state': '0.07', 'attributes': {'unit_of_measurement': '%'}},
+        {'entity_id': 'sensor.system_monitor_load_1_min', 'state': '0.31', 'attributes': {}},
+        {'entity_id': 'sensor.system_monitor_uptime', 'state': '2026-12-12T08:43:05+00:00', 'attributes': {'device_class': 'uptime'}},
+        {'entity_id': 'sensor.system_monitor_disk_free_config', 'state': '844', 'attributes': {'unit_of_measurement': 'GiB'}},
+        {'entity_id': 'sensor.system_monitor_swap_usage', 'state': 'unavailable', 'attributes': {'unit_of_measurement': '%'}},
+    ]
+    tok = tmp_path / 'token'; tok.write_text('x')
+    monkeypatch.setattr(EN.urllib.request, 'urlopen', lambda req, timeout: io.BytesIO(json.dumps(states).encode()))
+    out = EN.fetch_states(url='http://ha', token_file=str(tok))
+    assert out['sensor.system_monitor_io_pressure_full_10s_average'][0] == 0.07
+    assert out['sensor.system_monitor_load_1_min'][0] == 0.31
+    assert out['sensor.system_monitor_uptime'][0] == 1797064985.0 and out['sensor.system_monitor_uptime'][2] == 'epoch'
+    assert 'sensor.system_monitor_disk_free_config' not in out and 'sensor.system_monitor_swap_usage' not in out
