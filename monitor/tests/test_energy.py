@@ -187,3 +187,27 @@ def test_fetch_states_keeps_ha_box_health(tmp_path, monkeypatch):
     assert out['sensor.system_monitor_load_1_min'][0] == 0.31
     assert out['sensor.system_monitor_uptime'][0] == 1797064985.0 and out['sensor.system_monitor_uptime'][2] == 'epoch'
     assert 'sensor.system_monitor_disk_free_config' not in out and 'sensor.system_monitor_swap_usage' not in out
+
+
+def test_ha_health_seeds_from_file_and_flags_down(tmp_path):
+    import energy as EN
+    (tmp_path / 'state').mkdir()
+    (tmp_path / 'state' / 'usage.json').write_text(json.dumps({'rows': [[1000, {}], [2000, {}]]}))
+    EN.HA_HEALTH.update(ok_t=None, error=None, seeded=False)
+    h = EN.ha_health(str(tmp_path), now=2300)
+    assert h['ok_t'] == 2000 and h['down_since'] is None
+    h = EN.ha_health(str(tmp_path), now=2000 + EN.HA_DOWN_AFTER + 1)
+    assert h['down_since'] == 2000
+
+
+def test_update_usage_records_health(tmp_path):
+    import energy as EN
+    EN.HA_HEALTH.update(ok_t=None, error=None, seeded=True)
+    p = str(tmp_path / 'usage.json')
+    EN.update_usage(p, now=5000, fetch=lambda: {}, fetch_hist=lambda *a: {})
+    assert EN.HA_HEALTH['ok_t'] == 5000 and EN.HA_HEALTH['error'] is None
+    def boom():
+        raise OSError('timed out')
+    EN.update_usage(p, now=5060, fetch=boom, fetch_hist=lambda *a: {})
+    assert EN.HA_HEALTH['ok_t'] == 5000 and 'timed out' in EN.HA_HEALTH['error']
+    assert EN.ha_health(str(tmp_path), now=5000 + 700)['down_since'] == 5000

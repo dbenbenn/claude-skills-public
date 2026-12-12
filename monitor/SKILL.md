@@ -198,7 +198,7 @@ person", so the page reads top-down by what wants attention (`www/glance.js`, `w
    a Needs-you row instead of an amber tile.
 2. **Needs you**: one list of everything waiting for a person: missions waiting on him or ready to
    start, section alerts (with the section's state when not running), STALE sections, unreadable
-   section files, the OAI queue's need-a-person groups, and the inboxes (which had their own box
+   section files, the OAI queue's need-a-person groups, the inboxes, and (since 2026-12-12) **Home Assistant not answering** for over 10 min (`energy.ha_health`, status.json `ha` {ok_t, error, down_since}; HA's own failure alerts cannot fire while it is down) (which had their own box
    above the nav before). "Nothing needs you right now" when empty.
 3. **Missions in flight** (below).
 4. **Hand-offs** (below): long waits a headless agent handed over before exiting.

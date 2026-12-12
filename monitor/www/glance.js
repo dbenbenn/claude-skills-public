@@ -167,6 +167,10 @@ function drawNeeds(){
   // the Disk tile left the main page (2026-12-08); its amber level lives on here
   const dn = last.system && last.system.disk && last.system.disk.now;
   if (dn && dn.free < 40) rows.push({text: `<a href="/page/system.html#t-disk">Disk</a>: ${dn.free.toFixed(0)} GiB free; the OAI queue stops launching new work below 40 GiB (the banner warns below 20)`, tag: 'disk'});
+  // Home Assistant's own failure alerts cannot fire while it is down; the monitor polls it every minute (2026-12-12)
+  const ha = last.ha;
+  if (ha && ha.down_since) rows.push({text: `<a href="/page/system.html#t-ha">Home Assistant</a> not answering since ${esc(fmtAt(ha.down_since))}` +
+    ` (${esc(ago(Math.max(0, Math.round(Date.now() / 1000 - ha.down_since))))})${ha.error ? ': <span class="atext">' + esc(ha.error) + '</span>' : ''}`, tag: 'home assistant'});
   const Q = agentsData && agentsData.queue;
   if (Q && (Q.needs_person || []).length)
     rows.push({text: `OAI queue: ${Q.needs_person.length} group${Q.needs_person.length > 1 ? 's' : ''} the queue will not retry by itself`, tag: 'queue',

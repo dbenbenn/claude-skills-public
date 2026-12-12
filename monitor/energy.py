@@ -255,9 +255,11 @@ def update_usage(path, now=None, fetch=fetch_states, fetch_hist=fetch_history):
             ents[eid] = {'name': name, 'unit': unit}
         rows.append([now, {eid: round(v, 2 if eid in HA_SYS_IDS else 1) for eid, (v, _, _) in got.items()}])
         cur.update(error=None)
+        HA_HEALTH.update(ok_t=now, error=None)
         ok = True
     except Exception as e:                     # no token, HA unreachable, a changed reply: keep what we have
         cur['error'] = str(e)[:300]
+        HA_HEALTH['error'] = cur['error']
         ok = False
     cur['rows'] = [r for r in rows if r[0] >= now - USAGE_KEEP]
     if ok:                                     # HA answers again: fill the gap its absence left, from its own history
@@ -268,6 +270,26 @@ def update_usage(path, now=None, fetch=fetch_states, fetch_hist=fetch_history):
     cur['t'] = now
     _save(path, cur)
     return cur
+
+
+# when HA last answered a poll, for the monitor's "Home Assistant not answering" Needs-you row (2026-12-12, dbenbenn).
+# Kept in memory by update_usage; ha_health seeds it once from usage.json's newest row after a restart.
+HA_HEALTH = {'ok_t': None, 'error': None, 'seeded': False}
+HA_DOWN_AFTER = 600
+
+
+def ha_health(home, now=None):
+    """{'ok_t', 'error', 'down_since'}: down_since = the last answer's time once HA has been silent over
+    HA_DOWN_AFTER seconds (None while it answers, or before anything was ever recorded)."""
+    now = now or time.time()
+    if not HA_HEALTH['seeded']:
+        HA_HEALTH['seeded'] = True
+        if HA_HEALTH['ok_t'] is None:
+            rows = _load(os.path.join(home, 'state', 'usage.json')).get('rows') or []
+            HA_HEALTH['ok_t'] = rows[-1][0] if rows else None
+    t = HA_HEALTH['ok_t']
+    return {'ok_t': t, 'error': HA_HEALTH['error'],
+            'down_since': t if t is not None and now - t > HA_DOWN_AFTER else None}
 
 
 def token_stamp(token_file=HA_TOKEN):

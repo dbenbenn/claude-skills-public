@@ -606,7 +606,11 @@ def build_status(now, sections, problems, system, flags, lean, trouble=None):
               [dict(what='Lean health', **e) for e in flags if not e['active']]
     cleared = [{k: e[k] for k in ('what', 'first', 'last', 'n')} | {'text': e['worst']}
                for e in sorted(cleared, key=lambda e: -e['last'])]
-    return {'updated': now, 'host': socket.gethostname(), 'alerts': alerts, 'cleared': cleared, 'problems': problems,
+    try:
+        ha = EN.ha_health(State.home, now)
+    except Exception as e:                     # noqa: BLE001
+        ha = {'error': repr(e)[:200]}
+    return {'updated': now, 'host': socket.gethostname(), 'alerts': alerts, 'ha': ha, 'cleared': cleared, 'problems': problems,
             'system': dict(system, lean=lean), 'sections': sections}
 
 
