@@ -150,6 +150,13 @@ function drawNow(tl){
       `<div class="bar"><i style="width:${Math.max(0, Math.min(100, S.now.soc))}%"></i></div><p>${doing}` +
       (nowS() - S.t > 600 ? ` <span class="hint">(as of ${hm(S.t)})</span>` : '') + `</p></div>`);
   } else tiles.push(`<div class="tile"><div class="lab">Battery</div><div class="big">—</div><p class="hint">The battery level can't be read right now.</p></div>`);
+  // Home Assistant down (2026-12-12): the planner's own reading from Enphase's cloud, if it is newer
+  const T = B && B.tick;
+  if ((!S || nowS() - S.t > 600) && T && T.soc != null && T.source === 'Enphase' && (!S || T.checked > S.t)) {
+    tiles[0] = `<div class="tile"><div class="lab">Battery</div><div class="big">${Math.round(T.soc)}%</div>` +
+      `<div class="bar"><i style="width:${Math.max(0, Math.min(100, T.soc))}%"></i></div>` +
+      `<p>Read from Enphase's website at ${hm(T.checked)}. <span class="hint">The house's Home Assistant, which normally gives the minute-by-minute reading, isn't answering${S ? ' since ' + at(S.t) : ''}.</span></p></div>`;
+  }
   if (r) {
     const [cls, w] = priceWord(r), today = prices().filter(x => day(x[0]) === day(nowS()));
     let lo = today[0], hi = today[0];
