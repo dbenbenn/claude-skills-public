@@ -717,6 +717,8 @@ def step(home, now=None):
     save_json(os.path.join(st, 'agent_costs.json'), costs)
     save_json(os.path.join(st, 'quota.json'), quota)
     save_json(os.path.join(st, 'status.json'), status)
+    if 'ok_t' in status['ha']:                        # ha_health itself failed: don't read that as "cleared"
+        threading.Thread(target=_ha_push, args=(home, status['ha']), daemon=True).start()
     State.status = json.dumps(status, ensure_ascii=False).encode()
 
 
@@ -979,6 +981,20 @@ def usage_loop(home):
         except OSError as e:
             print('usage poll save failed: %r' % e, flush=True)
         time.sleep(USAGE_EVERY)
+
+
+_HA_PUSH_LOCK = threading.Lock()
+
+
+def _ha_push(home, ha):
+    if not _HA_PUSH_LOCK.acquire(blocking=False):      # a slow ntfy call: skip this round, next one retries
+        return
+    try:
+        EN.ha_push(home, ha)
+    except Exception as e:                             # noqa: BLE001
+        print('ha_push: %r' % e, flush=True)
+    finally:
+        _HA_PUSH_LOCK.release()
 
 
 def main():

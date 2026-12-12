@@ -433,3 +433,53 @@ def battery_json(d=None):
     except OSError as e:
         res['error'] = f'log.txt: {e.__class__.__name__}'
     return json.dumps(res).encode()
+
+
+# Phone pushes for the Home Assistant rows (2026-12-12, David; Carey suggested ntfy, which the household already uses):
+# when "HA not answering" or "lights unavailable" starts or clears, one message to the ntfy.sh topic named in
+# NTFY_TOPIC_FILE (a random name: ntfy.sh topics are readable by anyone who knows it). No file = no pushes.
+# state/ha_push.json remembers what was last pushed, so a monitor restart doesn't repeat an alert.
+NTFY_TOPIC_FILE = os.path.expanduser('~/.config/monitor/ntfy-topic')
+
+
+def ntfy_send(title, body, priority='default', tags='', topic_file=NTFY_TOPIC_FILE):
+    try:
+        topic = open(topic_file).read().strip()
+    except OSError:
+        return False
+    if not topic:
+        return False
+    req = urllib.request.Request('https://ntfy.sh/' + topic, data=body.encode(),
+                                 headers={'Title': title, 'Priority': priority, 'Tags': tags,
+                                          'Click': 'https://bosgame.taila1b358.ts.net/page/system.html#t-ha'})
+    urllib.request.urlopen(req, timeout=15).read()
+    return True
+
+
+def _hm(t):
+    return datetime.datetime.fromtimestamp(t, TZ).strftime('%H:%M')
+
+
+def ha_push(home, ha, send=ntfy_send):
+    """Push start/clear of ha['down_since'] and ha['lights_down_since']. Returns the messages sent."""
+    path = os.path.join(home, 'state', 'ha_push.json')
+    seen = _load(path)
+    sent = []
+    down = ha.get('down_since')
+    lights = ha.get('lights_down_since') if not down else seen.get('lights')    # while HA is silent, lights can't be read
+    if down and not seen.get('down'):
+        sent.append(('Home Assistant not answering', 'No answer since %s (%s). Box frozen or off?' % (_hm(down), (ha.get('error') or '')[:120]), 'high', 'rotating_light'))
+    elif seen.get('down') and not down:
+        sent.append(('Home Assistant answering again', 'Was silent from %s.' % _hm(seen['down']), 'default', 'white_check_mark'))
+    if lights and not seen.get('lights'):
+        l = ha.get('lights') or {}
+        sent.append(('Lights unavailable', '%s of %s lights unavailable since %s (Zigbee dongle?): %s' % (
+            l.get('unavailable'), l.get('total'), _hm(lights), ', '.join(l.get('names') or [])), 'high', 'bulb,warning'))
+    elif seen.get('lights') and not lights:
+        sent.append(('Lights back', 'Lights available again (outage from %s).' % _hm(seen['lights']), 'default', 'white_check_mark'))
+    for title, body, prio, tags in sent:
+        send(title, body, prio, tags)
+    if sent or seen.get('down') != down or seen.get('lights') != lights:
+        _save(path, {'down': down, 'lights': lights})
+    return [m[0] for m in sent]
+

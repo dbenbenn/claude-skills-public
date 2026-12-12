@@ -236,3 +236,25 @@ def test_mass_unavailable_lights_flagged_after_delay(tmp_path, monkeypatch):
         s['state'] = 'off'                                                          # back: 2 left, under threshold
     EN.update_usage(p, now=1360, fetch=fetch, fetch_hist=lambda *a: {})
     assert EN.ha_health(str(tmp_path), now=1360)['lights_down_since'] is None
+
+
+def test_ha_push_start_clear_and_no_repeat(tmp_path):
+    import energy as EN
+    (tmp_path / 'state').mkdir()
+    got = []
+    send = lambda *a: got.append(a)
+    h = str(tmp_path)
+    lights = {'unavailable': 49, 'total': 54, 'names': ['Kitchen']}
+    assert EN.ha_push(h, {'ok_t': 1, 'down_since': None, 'lights_down_since': None}, send) == []
+    assert EN.ha_push(h, {'ok_t': 1, 'down_since': None, 'lights_down_since': 1797106680, 'lights': lights}, send) == ['Lights unavailable']
+    assert '49 of 54' in got[-1][1] and got[-1][2] == 'high'
+    assert EN.ha_push(h, {'ok_t': 1, 'down_since': None, 'lights_down_since': 1797106680, 'lights': lights}, send) == []
+    # HA goes silent: one "not answering", and the lights alert neither clears nor repeats
+    assert EN.ha_push(h, {'ok_t': 1, 'down_since': 1797110000, 'lights_down_since': None}, send) == ['Home Assistant not answering']
+    assert EN.ha_push(h, {'ok_t': 2, 'down_since': None, 'lights_down_since': None}, send) == ['Home Assistant answering again', 'Lights back']
+    assert EN.ha_push(h, {'ok_t': 2, 'down_since': None, 'lights_down_since': None}, send) == []
+
+
+def test_ntfy_send_without_topic_is_silent(tmp_path):
+    import energy as EN
+    assert EN.ntfy_send('t', 'b', topic_file=str(tmp_path / 'none')) is False
