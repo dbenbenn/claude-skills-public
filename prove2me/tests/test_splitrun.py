@@ -1131,6 +1131,36 @@ def test_a_sketch_whose_import_is_really_open_is_not_resent(split):
     assert [p for p in api.posted if p == ('verify', 'A.mid_s2')] == [('verify', 'A.mid_s2')]
 
 
+def test_a_sketch_resting_on_someone_elses_open_statement_is_not_resent(split):
+    # q806 (2026-12-13): a native carve's goal piece imported Open sibling milestones (Theorems.* of the plan's
+    # external_defs); its own imports were Proved, so the stale recheck sent the same reduction again
+    d, cfg = split
+    plan = dict(PLAN, external_defs={'B.ext': 'Theorems.Thm_B_ext'})
+    (d / 'plan.json').write_text(json.dumps(plan))
+    (d / 'out' / 'solutions' / 'Sol_A_mid_s2.lean').write_text(
+        'import Mathlib\nimport Theorems.Thm_B_ext\n\ntheorem solution : True := trivial\n')
+    api = FakeApi(script={'verify:A.mid_s2': [('SKETCH_ACCEPTED', None)]},
+                  published={'A.top': 'TOP', 'B.ext': 'id-B.ext'})
+    r, t = _clocked(cfg, api)
+    r.run()
+    assert [p for p in api.posted if p == ('verify', 'A.mid_s2')] == [('verify', 'A.mid_s2')]
+    assert 'recheck' not in (d / 'PROGRESS.log').read_text()
+
+
+def test_a_sketch_resting_on_someone_elses_proved_statement_is_still_resent(split):
+    d, cfg = split
+    plan = dict(PLAN, external_defs={'B.ext': 'Theorems.Thm_B_ext'})
+    (d / 'plan.json').write_text(json.dumps(plan))
+    (d / 'out' / 'solutions' / 'Sol_A_mid_s2.lean').write_text(
+        'import Mathlib\nimport Theorems.Thm_B_ext\n\ntheorem solution : True := trivial\n')
+    api = FakeApi(script={'verify:A.mid_s2': [('SKETCH_ACCEPTED', None)]},
+                  published={'A.top': 'TOP', 'B.ext': 'id-B.ext'})
+    api.proved.add('B_ext')
+    r, t = _clocked(cfg, api)
+    r.run()
+    assert [p for p in api.posted if p == ('verify', 'A.mid_s2')] == [('verify', 'A.mid_s2')] * 2
+
+
 def test_a_bundle_waiting_long_for_proved_imports_finds_a_stale_sketch_below_it(split):
     d, cfg = split
     plan = json.loads(json.dumps(PLAN))

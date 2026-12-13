@@ -370,6 +370,8 @@ class Runner:
         self.__dict__.setdefault('_stmt_proved', {}).pop(piece, None)       # a fresh read
         if self.statement_proved(piece) or not all(self.statement_proved(c) for c in self._imports(piece)):
             return False
+        if not self.foreign_imports_proved(piece):
+            return False
         st.update(state='todo', recheck=STALE_RECHECK)
         st.pop('recheck_due', None)
         self.log(piece, 'recheck', 'Open although every import is Proved: sending the same proof again')
@@ -900,6 +902,36 @@ class Runner:
             st.update(state='inflight', sid=sid, sha=self.file_sha(x), sent=self.clock())
             self.log(x, 'submit piece (try %d)' % (sum(st['history'].values()) + 1), sid)
             self.save()
+
+    def foreign_names(self, path):
+        """The statements published by someone else (`external` nodes and the `Theorems.*` modules of the plan's
+        external_defs) that the file at `path` imports."""
+        from .importcheck import theorem_imports
+        foreign = {m: n for n, m in (self.plan.get('external_defs') or {}).items() if m.startswith('Theorems.')}
+        for n in self.ext:
+            name = C.statement_name(self.plan, n)
+            foreign['Theorems.Thm_' + C.slug(name)] = name
+        return sorted({foreign[m] for m in theorem_imports(open(path, encoding='utf-8').read()) if m in foreign})
+
+    def foreign_imports_proved(self, piece):
+        """Is every statement of someone else that the piece imports Proved? A reduction onto an Open sibling
+        milestone (a native carve's goal piece) stays Open for that reason, not because the platform missed a
+        verdict, so it is not resent (q806). True when the API cannot tell."""
+        tid_of, status = getattr(self.api, 'theorem_id', None), getattr(self.api, 'theorem_status', None)
+        if tid_of is None or status is None:
+            return True
+        try:
+            names = self.foreign_names(self.info(piece)['file'])
+        except OSError:
+            return True
+        for name in names:
+            try:
+                tid = tid_of(name)
+                if not tid or status(tid) != 'Proved':
+                    return False
+            except Exception:
+                return False
+        return True
 
     def disproved_imports(self, path):
         """The statements published by someone else (`external` nodes and the `Theorems.*` modules of
