@@ -3747,3 +3747,30 @@ def test_whole_mathlib_flag_reads_the_whole_header(tmp_path):
     assert CP.imports_whole_mathlib(str(f))
     f.write_text('import Mathlib.Data.Nat.Basic\n\n-- import Mathlib\ndef x := 1\n')
     assert not CP.imports_whole_mathlib(str(f))
+
+
+def test_times_path_is_stored_absolute_since_the_detached_driver_runs_in_the_carve_dir(tmp_path, monkeypatch):
+    # q807: `--times carve-se/times.jsonl` given from the carve's parent was stored as given; the detached
+    # unit runs with WorkingDirectory=the carve dir, so `extdefs` looked for carve-se/carve-se/times.jsonl
+    cp = _cp()
+    (tmp_path / 'carve-se').mkdir()
+    (tmp_path / 'carve-se' / 'times.jsonl').write_text('{"module": "Solutions.F.A", "build_s": 1.0}\n')
+    monkeypatch.chdir(tmp_path)
+    a = cp.parse(['carve-se', '--native', '--folder', 'F', '--root-module', 'Solutions.F.Main',
+                  '--target', 'F.goal', '--bundle-prefix', 'F', '--times', 'carve-se/times.jsonl'])
+    a.dir = os.path.abspath(a.dir)
+    p = cp.load_params(a)
+    want = str(tmp_path / 'carve-se' / 'times.jsonl')
+    assert p['times'] == want
+    assert json.load(open(tmp_path / 'carve-se' / 'pipeline.json'))['times'] == want
+
+
+def test_detached_argv_carries_the_absolute_times_path(tmp_path, monkeypatch):
+    cp = _cp()
+    monkeypatch.chdir(tmp_path)
+    argv = ['carve-se', '--native', '--times', 'carve-se/times.jsonl', '--detach']
+    a = cp.parse(argv)
+    want = str(tmp_path / 'carve-se' / 'times.jsonl')
+    assert cp.absolute_args(argv, a) == ['carve-se', '--native', '--times', want, '--detach']
+    argv2 = ['carve-se', '--times=carve-se/times.jsonl']
+    assert cp.absolute_args(argv2, cp.parse(argv2)) == ['carve-se', '--times=' + want]

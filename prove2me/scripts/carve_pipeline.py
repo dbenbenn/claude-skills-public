@@ -265,7 +265,24 @@ def parse(argv):
     a.forced = expand_forced(a.forced)
     # a bare bundle name is its Definitions module (oaiq-042: `lake build Def_X` is no target)
     a.defs = [('Definitions.' + d if d.startswith('Def_') else d) for d in a.defs] if a.defs else a.defs
+    # a relative --times names a file from the caller's cwd; the detached driver runs in the carve dir (q807)
+    if a.times:
+        a.times = os.path.abspath(os.path.expanduser(a.times))
     return a
+
+
+def absolute_args(argv, a):
+    """argv with the --times value replaced by parse()'s absolute path, for the detached run (q807)."""
+    out, i = [], 0
+    while i < len(argv):
+        x = argv[i]
+        if x == '--times' and i + 1 < len(argv):
+            out += [x, a.times]
+            i += 2
+            continue
+        out.append('--times=' + a.times if x.startswith('--times=') else x)
+        i += 1
+    return out
 
 
 def expand_forced(forced):
@@ -355,7 +372,7 @@ def detach(a, argv):
               'own end) or stop it (`kill PID`: it stops its children first); nothing was started.'
               % runlock.describe(h), file=sys.stderr)
         return 3
-    rest = list(argv)
+    rest = absolute_args(list(argv), a)
     rest.remove(a.dir_arg)
     run_id = '%s-%d' % (time.strftime('%Y%m%d%H%M%S'), os.getpid())
     unit, cmd = detach_command(a.dir, rest, os.path.abspath(__file__), os.environ, run_id)
