@@ -126,7 +126,10 @@ source, a mission's repo, stale live text and the paper's own Lean sit with thei
   submit the reduction, never a HOLD (2026-11-06); linking it as a milestone follows earlier
   milestone decisions;
 - deprecate theorems, definitions and submissions, since deprecation is reversible, always with a
-  reason naming the replacement (2026-10-16);
+  reason naming the replacement (2026-10-16); a theorem or definition also gets a retirement note
+  naming its replacement appended to its `natural_language_statement` in the same PATCH
+  (`contribute.md`, "Deprecate"), since the flag and reason alone leave a reader of the node
+  guessing (M17 c7bd7765 was first retired without one, 2026-12-13);
 - port other users' published proofs to our Mathlib and publish or submit them, crediting the authors
   and ids in every `source` and explanation (2026-10-08);
 - merge a pushed, stable mission branch into main (fast-forward via `gh api`, never force; 2026-09-26).
