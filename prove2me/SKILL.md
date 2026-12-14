@@ -430,6 +430,11 @@ Formalpedia export, refreshed each night (`fp-refresh.timer`). Use it before any
   whole-Mathlib statement (heavy to import; see the narrow-imports rule).
 - The mirror can be up to a day old: confirm a hit's status and id with the API before importing it.
   If `fp` says semantic search or the reranker is unavailable, `systemctl --user restart fp-embed fp-rerank`.
+- **Missions: `pm`** (dbenbenn, 2026-12-14; daily mirror of every visible mission and its milestones,
+  ~/claude/p2m-missions). Before starting a mission, check whether someone already runs one on the same
+  paper or goal: `pm "paper title or result"`, `pm -s "a milestone's statement"` (milestones, naming their
+  mission), `pm --theorem NAME` (missions using a statement), `pm --show ID_OR_NAME`; filters `--status`,
+  `--type`, `--creator`, `--field`. Its git history shows how a mission changed day to day.
 
 **Search the neighbouring Lean projects too** (dbenbenn, 2026-09-24), which none of the above
 covers: **Lean Pool**, canonical repository `Vilin97/lean-pool` (other copies are forks — check
