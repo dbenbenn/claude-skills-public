@@ -289,7 +289,7 @@ def test_build_module_writes_outputs_and_caches_the_graph_reading(monkeypatch, t
     ok, secs, errs = LI.build_module(str(f), 'P.M', out + '.olean', out + '.ilean', ws=ws)
     assert ok and secs == 1.5 and errs == []
     a = seen[0]
-    assert a[:4] == ['lake', 'env', '/bin/leaninfo', str(f)]
+    assert a[:3] == ['timeout', '-s', 'KILL'] and a[4:8] == ['lake', 'env', '/bin/leaninfo', str(f)]
     for x in ('--idents', '--no-decls', '-DautoImplicit=false'):
         assert x in a
     assert a[a.index('--module') + 1] == 'P.M' and a[a.index('--ilean') + 1] == out + '.ilean'
@@ -464,3 +464,64 @@ def test_idents_on_a_long_unified_chain_is_not_quadratic():
     deep = [c for c in data['commands'] if c.get('names') == ['deep']][0]
     assert 'HAppend List List List' in deep['inst_keys']
     assert took < 40, took
+
+
+def test_build_module_timeout_scales_with_the_module_size(tmp_path):
+    # q842: de-meta'd openai/math modules reach 10 MB (ABC Fold.CongruenceBridge 10.7 MB, ~19 min alone, over 50 min
+    # under LeanInfo on a busy machine); the flat 3000 s bound killed the build of every family-382/383 port there
+    small = tmp_path / 'S.lean'
+    small.write_text('theorem t : True := trivial\n')
+    big = tmp_path / 'B.lean'
+    with open(big, 'wb') as f:
+        f.truncate(10_700_000)
+    assert LI.module_timeout(str(small)) == 3000
+    assert LI.module_timeout(str(big)) >= 3 * 3600
+
+
+def test_build_module_bounds_its_reading_by_the_module_size_and_kills_the_group(monkeypatch, tmp_path):
+    # subprocess's own timeout kills only `lake env`; the orphaned LeanInfo went on elaborating (q842), so GNU timeout
+    # wraps the first reading too, with the size-scaled bound
+    monkeypatch.setattr(LI, 'CACHE', str(tmp_path / 'cache'))
+    monkeypatch.setattr(LI, 'native_tool', lambda ws: '/bin/leaninfo')
+    ws = _ws(tmp_path)
+    f = tmp_path / 'ws' / 'M.lean'
+    with open(f, 'wb') as h:
+        h.truncate(10_700_000)
+    seen = []
+
+    def fake(args, **k):
+        seen.append((args, k))
+        open(args[args.index('--olean') + 1], 'w').close()
+        return _Done(out=_info_json(str(f)))
+    monkeypatch.setattr(LI.subprocess, 'run', fake)
+    out = str(tmp_path / 'out' / 'M')
+    ok, secs, errs = LI.build_module(str(f), 'P.M', out + '.olean', out + '.ilean', ws=ws)
+    assert ok, errs
+    args, k = seen[0]
+    assert args[:3] == ['timeout', '-s', 'KILL'] and int(args[3]) == LI.module_timeout(str(f)), args[:5]
+    assert args[4:8] == ['lake', 'env', '/bin/leaninfo', str(f)]
+    assert k['timeout'] > int(args[3])
+
+
+def test_build_module_reports_a_timeout_as_a_failed_build(monkeypatch, tmp_path):
+    # q842: TimeoutExpired escaped build_module and ended the whole build round with a traceback
+    monkeypatch.setattr(LI, 'CACHE', str(tmp_path / 'cache'))
+    monkeypatch.setattr(LI, 'native_tool', lambda ws: '/bin/leaninfo')
+    ws = _ws(tmp_path)
+    f = tmp_path / 'ws' / 'M.lean'
+    f.write_text('theorem t : True := trivial\n')
+
+    def killed(args, **k):
+        open(args[args.index('--olean') + 1], 'w').close()
+        return _Done(rc=137, out='')                    # GNU timeout -s KILL
+    monkeypatch.setattr(LI.subprocess, 'run', killed)
+    out = str(tmp_path / 'out' / 'M')
+    ok, secs, errs = LI.build_module(str(f), 'P.M', out + '.olean', out + '.ilean', ws=ws)
+    assert not ok and len(errs) == 1 and 'timed out after 3000 s' in errs[0], errs
+    assert not os.path.exists(out + '.olean')
+
+    def expired(args, **k):
+        raise LI.subprocess.TimeoutExpired(args, k.get('timeout'))
+    monkeypatch.setattr(LI.subprocess, 'run', expired)
+    ok, secs, errs = LI.build_module(str(f), 'P.M', out + '.olean', out + '.ilean', ws=ws)
+    assert not ok and 'timed out' in errs[0], errs

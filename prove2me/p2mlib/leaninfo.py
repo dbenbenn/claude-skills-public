@@ -374,7 +374,18 @@ def is_cached(path, parse_only=False, ws=None, candidates=(), idents=False, modu
 BUILD_OPTIONS = ('autoImplicit=false',)   # what the verifier and `lean -DautoImplicit=false` use
 
 
-def build_module(path, module, olean, ilean, options=BUILD_OPTIONS, ws=None, timeout=3000):
+def module_timeout(path):
+    """The time bound for building one module: 3000 s, or about 1 s per 800 bytes of source when that is more.
+    De-meta'd openai/math modules reach 10 MB (q842: ABC Fold.CongruenceBridge, 10.7 MB, ~19 min alone and over
+    50 min under LeanInfo on a busy machine; NetworkConstruction, 9.5 MB, 1407 s), past the flat 3000 s."""
+    try:
+        size = os.path.getsize(path)
+    except OSError:
+        size = 0
+    return max(3000, size // 800)
+
+
+def build_module(path, module, olean, ilean, options=BUILD_OPTIONS, ws=None, timeout=None):
     """Compile `path` as `module` into olean/ilean with the compiled LeanInfo, and cache the reading
     `carve.module_info` asks for (idents, no decls, these options) from the same elaboration, so
     `carve.py graph` does not elaborate the module again (2026-10-27). Returns (ok, build seconds,
@@ -385,6 +396,7 @@ def build_module(path, module, olean, ilean, options=BUILD_OPTIONS, ws=None, tim
     exe = native_tool(ws)
     if not exe:
         return None
+    timeout = timeout or module_timeout(path)
     # the key hashes the imports' builds as they are now (built before this module)
     key = _key(path, False, ws, (), True, module, True, options)
     for f in (olean, ilean):
@@ -393,14 +405,25 @@ def build_module(path, module, olean, ilean, options=BUILD_OPTIONS, ws=None, tim
     # (lean-cap gives untimed calls two since 2026-10-28)
     env = dict(os.environ, LEAN_NUM_THREADS='1')
 
-    def info(extra, o, i, bound=()):
-        args = list(bound) + ['lake', 'env', exe, path, '--idents', '--module', module, '--no-decls'] + \
+    def info(extra, o, i, bound=None):
+        # GNU timeout kills the whole group: subprocess's own timeout kills only `lake env`, and the orphaned
+        # LeanInfo went on elaborating (q842)
+        bound = bound or timeout
+        args = ['timeout', '-s', 'KILL', str(bound)] + ['lake', 'env', exe, path, '--idents', '--module', module,
+                                                        '--no-decls'] + \
             ['-D' + x for x in tuple(options) + extra] + ['--olean', o, '--ilean', i]
-        r = subprocess.run(args, cwd=ws, capture_output=True, text=True, timeout=timeout, env=env)
+        timed_out = ['%s:1:0: error: LeanInfo timed out after %d s (module source %.1f MB)'
+                     % (path, bound, os.path.getsize(path) / 1e6 if os.path.exists(path) else 0)]
+        try:
+            r = subprocess.run(args, cwd=ws, capture_output=True, text=True, timeout=bound + 120, env=env)
+        except subprocess.TimeoutExpired:
+            return None, 0.0, timed_out
         out = r.stdout.strip().split('\n')[-1] if r.stdout.strip() else ''
         try:
             data = json.loads(out)
         except ValueError:
+            if r.returncode in (124, 137, -9):
+                return None, 0.0, timed_out
             tail = (r.stdout + r.stderr)[-2000:]
             return None, 0.0, ['%s:1:0: error: LeanInfo failed (exit %s): %s' % (path, r.returncode, tail)]
         errs = ['%s:%d:%d: error: %s' % (path, m['start']['line'], m['start']['col'], m['text'])
@@ -423,8 +446,12 @@ def build_module(path, module, olean, ilean, options=BUILD_OPTIONS, ws=None, tim
         # heartbeats than `lean`'s asynchronous proofs; a module the verifier would accept failed here. Build it as
         # `lean` does, then take the reading with the limit lifted (written to scratch outputs, then dropped).
         t0 = time.monotonic()
-        r = subprocess.run(['lake', 'env', 'lean', '-o', olean, '-i', ilean] + ['-D' + o for o in options] + [path],
-                           cwd=ws, capture_output=True, text=True, timeout=timeout, env=env)
+        try:
+            r = subprocess.run(['lake', 'env', 'lean', '-o', olean, '-i', ilean] + ['-D' + o for o in options] +
+                               [path], cwd=ws, capture_output=True, text=True, timeout=timeout, env=env)
+        except subprocess.TimeoutExpired:
+            drop(olean, ilean)
+            return False, secs, ['%s:1:0: error: lean timed out after %d s' % (path, timeout)]
         if r.returncode:
             drop(olean, ilean)
             lerrs = [l for l in (r.stdout + r.stderr).split('\n') if re.match(r'\S.*:\d+:\d+: error', l)]
@@ -434,7 +461,7 @@ def build_module(path, module, olean, ilean, options=BUILD_OPTIONS, ws=None, tim
         # kills only `lake env`: GNU timeout kills the whole group
         wall = time.monotonic() - t0
         bound = int(min(timeout, max(600, 20 * wall)))
-        data, secs, errs = info(('maxHeartbeats=0',), o, i, ('timeout', '-s', 'KILL', str(bound)))
+        data, secs, errs = info(('maxHeartbeats=0',), o, i, bound)
         drop(o, i)
         if errs:
             return True, secs or wall, []        # built; `carve.py graph` reads it itself
