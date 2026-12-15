@@ -1,13 +1,20 @@
 #!/usr/bin/env python3
 """Renew the prove2.me API key before it expires (p2mlib.api.renew_key); run daily by a user timer.
 
-usage: renew_key.py [--min-days N] [--force] [--check] [--monitor]
+usage: renew_key.py [--min-days N] [--force] [--check] [--rollback] [--monitor]
 
-Mints a new 30-day key with POST /agent/api-key when the key in the workspace's credentials.json has
-fewer than N days left (default 20), checks the new key works, and swaps it in (old file kept as
-credentials.json.prev). --check only prints the expiry. Never prints a key. Exit 1 on failure: the
-current key is left untouched, and the oai-queue card alerts 3 days before it expires. --monitor (the
-timer's mode) also shows a failure as a `p2m-key` section on the monitoring page, removed on success.
+Each run first checks prove2.me still accepts the key in the workspace's credentials.json. If it is
+rejected (401/403: invalidated, even before its expiry), it rolls back to the newest stored key that
+still works (credentials.json.history, then credentials.json.prev). Then it mints a new 30-day key with
+POST /agent/api-key when the key has fewer than N days left (default 20), checks the new key works, and
+swaps it in (old file kept as credentials.json.prev; every installed key is kept in
+credentials.json.history until it expires).
+
+--check only prints the expiry. --rollback returns to the newest stored key that works now, even if
+the current key is accepted (to undo a renewal by hand). Never prints a key. Exit 1 on failure: a
+working key is left in place if there is one, and the oai-queue card alerts 3 days before expiry or
+on a 401. --monitor (the timer's mode) also shows a failure as a `p2m-key` section on the monitoring
+page, removed on success.
 """
 import os
 import sys
@@ -45,6 +52,14 @@ def main(argv):
     if '--check' in argv:
         print('API key expires %s' % utc(api.key_expiry()))
         return 0
+    if '--rollback' in argv:
+        try:
+            r = api.rollback_key(reason='by hand')
+        except Exception as e:  # noqa: BLE001
+            print('ROLLBACK FAILED: %s' % e)
+            return 1
+        print('rolled back: API key now expires %s (stored key #%d tried)' % (utc(r['expires_at']), r['tried']))
+        return 0
     try:
         r = api.renew_key(min_days=min_days, force='--force' in argv)
     except Exception as e:  # noqa: BLE001
@@ -55,6 +70,8 @@ def main(argv):
         return 1
     if '--monitor' in argv:
         monitor(True, '')
+    if r.get('rolled_back'):
+        print('ROLLED BACK: prove2.me rejected the current key; restored a stored key that works')
     if r['renewed']:
         print('renewed: API key now expires %s (was %s)' % (utc(r['expires_at']), utc(r['previous_expires_at'])))
     else:

@@ -81,24 +81,112 @@ def _exchange(key):
     return json.load(urllib.request.urlopen(req, timeout=60))['access_token']
 
 
-def renew_key(min_days=20, force=False, ws=None, call=None, exchange=None, now=None):
-    """Mint a fresh 30-day API key (POST /agent/api-key, documented in setup.md) when the current one
-    has under `min_days` left, or when `force`. Minting does not revoke older keys. The new key must
-    exchange for an access token before it replaces credentials.json (written atomically, mode 600;
-    the old file is kept as credentials.json.prev). Never returns or prints a key: the result is
-    {'renewed': bool, 'expires_at': epoch, 'previous_expires_at': epoch}; raises RuntimeError on failure,
-    leaving the current key in place."""
+def _write_secret(target, data):
+    """Write JSON `data` to `target` atomically, mode 600."""
+    tmp = target + '.tmp'
+    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, 'w') as fh:
+        json.dump(data, fh)
+    os.chmod(tmp, 0o600)
+    os.replace(tmp, target)
+
+
+def _read_json(path, default):
+    try:
+        with open(path) as fh:
+            return json.load(fh)
+    except Exception:  # noqa: BLE001
+        return default
+
+
+HISTORY_MAX = 10
+
+
+def _remember(path, key, now, note):
+    """Record `key` in credentials.json.history (newest first, deduplicated, at most HISTORY_MAX), so a
+    later rollback can return to it. Every key that has ever been installed is kept until it expires."""
+    hist = [h for h in _read_json(path + '.history', []) if isinstance(h, dict) and h.get('api_key') != key]
+    hist.insert(0, {'api_key': key, 'saved_at': now, 'expires_at': _jwt_exp(key), 'note': note})
+    _write_secret(path + '.history', hist[:HISTORY_MAX])
+
+
+def _rejected(e):
+    """True only when prove2.me refused the key itself (401/403), not on a network error or a 5xx."""
+    return isinstance(e, urllib.error.HTTPError) and e.code in (401, 403) or 'HTTP 401' in str(e)
+
+
+def _install(path, creds, key, now, note):
+    """Swap `key` into credentials.json: the old file goes to credentials.json.prev, both keys to the history."""
     global _token
+    if creds.get('api_key'):
+        _remember(path, creds['api_key'], now, 'replaced: ' + note)
+    _remember(path, key, now, note)
+    _write_secret(path + '.prev', dict(creds))
+    _write_secret(path, dict(creds, api_key=key))
+    _token = None
+
+
+def rollback_key(ws=None, exchange=None, now=None, reason='current key rejected'):
+    """Return to the newest stored key that prove2.me still accepts (credentials.json.history, then
+    credentials.json.prev), skipping the current key and expired ones. The rejected key stays in the
+    history and in credentials.json.prev. Returns {'rolled_back': True, 'expires_at': epoch,
+    'tried': n}; raises RuntimeError when no stored key works (a person must paste a new one)."""
+    ws = ws or workspace()
+    exchange = exchange or _exchange
+    now = time.time() if now is None else now
+    path = os.path.join(ws, 'credentials.json')
+    creds = _read_json(path, {})
+    current = creds.get('api_key')
+    seen, cands = {current}, []
+    for h in _read_json(path + '.history', []) + [_read_json(path + '.prev', {})]:
+        k = h.get('api_key') if isinstance(h, dict) else None
+        exp = _jwt_exp(k) if isinstance(k, str) else None
+        if k and k not in seen and (exp is None or exp > now):
+            seen.add(k)
+            cands.append(k)
+    cands.sort(key=lambda k: -(_jwt_exp(k) or 0))  # longest-lived first
+    for k in cands:
+        try:
+            exchange(k)
+        except Exception as e:  # noqa: BLE001
+            if _rejected(e):
+                continue
+            raise RuntimeError('could not check stored keys (%s); credentials.json unchanged' % e)
+        _install(path, creds, k, now, 'rollback: ' + reason)
+        return {'rolled_back': True, 'expires_at': _jwt_exp(k), 'tried': cands.index(k) + 1}
+    raise RuntimeError('prove2.me rejects the current key and all %d stored unexpired keys; a person must '
+                       'paste a new one (prove2.me -> account menu -> API key)' % len(cands))
+
+
+def renew_key(min_days=20, force=False, ws=None, call=None, exchange=None, now=None):
+    """Check the current API key still works, then mint a fresh 30-day key (POST /agent/api-key,
+    documented in setup.md) when it has under `min_days` left, or when `force`.
+
+    If prove2.me rejects the current key (401/403 from /agent/refresh, even before its JWT expiry: it was
+    invalidated), `rollback_key` returns to the newest stored key that still works, and renewal then
+    proceeds from that key. Minting does not revoke older keys. A new key must exchange for an access
+    token before it replaces credentials.json (written atomically, mode 600; the old file is kept as
+    credentials.json.prev and every installed key in credentials.json.history). Never returns or prints a
+    key: the result is {'renewed': bool, 'rolled_back': bool, 'expires_at': epoch, 'previous_expires_at':
+    epoch}; raises RuntimeError on failure, leaving a working key in place when there is one."""
     ws = ws or workspace()
     call = call or globals()['call']
     exchange = exchange or _exchange
     now = time.time() if now is None else now
     path = os.path.join(ws, 'credentials.json')
-    with open(path) as fh:
-        creds = json.load(fh)
+    creds = _read_json(path, {})
+    rolled = False
+    try:
+        exchange(creds.get('api_key', ''))
+    except Exception as e:  # noqa: BLE001
+        if not _rejected(e):
+            raise RuntimeError('could not check the current key (%s); credentials.json unchanged' % e)
+        rollback_key(ws=ws, exchange=exchange, now=now)
+        rolled = True
+        creds = _read_json(path, {})
     old_exp = _jwt_exp(creds.get('api_key', ''))
     if not force and old_exp is not None and old_exp - now >= min_days * 86400:
-        return {'renewed': False, 'expires_at': old_exp, 'previous_expires_at': old_exp}
+        return {'renewed': False, 'rolled_back': rolled, 'expires_at': old_exp, 'previous_expires_at': old_exp}
     r = call('POST', '/agent/api-key', {})
     key = r.get('api_key') if isinstance(r, dict) else None
     if not isinstance(key, str) or not key.startswith('p2m_'):
@@ -107,15 +195,8 @@ def renew_key(min_days=20, force=False, ws=None, call=None, exchange=None, now=N
     if not isinstance(new_exp, (int, float)) or (old_exp is not None and new_exp <= old_exp):
         raise RuntimeError('the minted key does not outlive the current one; credentials.json unchanged')
     exchange(key)  # raises if prove2.me refuses the new key
-    for target, data in ((path + '.prev', dict(creds)), (path, dict(creds, api_key=key))):
-        tmp = target + '.tmp'
-        fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-        with os.fdopen(fd, 'w') as fh:
-            json.dump(data, fh)
-        os.chmod(tmp, 0o600)
-        os.replace(tmp, target)
-    _token = None
-    return {'renewed': True, 'expires_at': float(new_exp), 'previous_expires_at': old_exp}
+    _install(path, creds, key, now, 'minted')
+    return {'renewed': True, 'rolled_back': rolled, 'expires_at': float(new_exp), 'previous_expires_at': old_exp}
 
 
 def call(method, path, body=None):
