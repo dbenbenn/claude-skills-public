@@ -598,33 +598,40 @@ def wrap_long_lines(text, limit=LONG_LINE, width=WRAP_WIDTH, indent='    '):
     """`text` with each line longer than `limit` broken into lines of about `width` characters: a newline
     and `indent` replace a space that stands in code (not a comment or literal) directly inside `(`, `⟨` or
     `[`, which Lean parses without column positions, preferably the space before an opening bracket.
-    A long line with a column-sensitive construct (`by`, `do`, `match`, `calc`, `where`, `|`) is left alone.
-    Returns (text, [1-based line numbers of long lines left as they were])."""
+    A column-sensitive construct (`by`, `do`, `match`, `calc`, `where`, `|`) taints the bracket it stands in
+    from there to its close: no break at that level, while a bracket opened after it starts clean (q840:
+    `:= by exact (by …; exact (huge term))`, a whole line left as it was until then).
+    Returns (text, [1-based line numbers of long lines with such a construct still over `limit`])."""
     lines = text.split('\n')
     if all(len(x) <= limit for x in lines):
         return text, []
     code = code_only(text.replace(' ', _SPACE))     # a real code space stays _SPACE; literal text blanks to ' '
-    out, left, stack, pos = [], [], [], 0
+    out, left, stack, pos = [], [], [], 0           # stack: [bracket, tainted]
     for no, line in enumerate(lines, 1):
         cl = code[pos:pos + len(line)]
         pos += len(line) + 1
-        long_ = len(line) > limit and not _POSITIONAL.search(cl.replace(_SPACE, ' '))
-        if len(line) > limit and not long_:
-            left.append(no)
+        long_ = len(line) > limit
+        marks = {m.start() for m in _POSITIONAL.finditer(cl.replace(_SPACE, ' '))} if long_ else set()
         start, buf = 0, []
         for i, ch in enumerate(cl):
+            if i in marks and stack:
+                stack[-1][1] = True
             if ch in _WRAP_OPEN or ch in _OTHER_OPEN:
-                stack.append(ch)
+                stack.append([ch, False])
             elif ch in _WRAP_CLOSE or ch == '}':
                 if stack:
                     stack.pop()
-            elif (long_ and ch == _SPACE and stack and stack[-1] in _WRAP_OPEN and i + 1 < len(cl)
-                  and cl[i + 1] != _SPACE and i - start >= width
+            elif (long_ and ch == _SPACE and stack and stack[-1][0] in _WRAP_OPEN and not stack[-1][1]
+                  and i + 1 < len(cl) and cl[i + 1] != _SPACE and i - start >= width
                   and (cl[i + 1] in _WRAP_OPEN or i - start >= 2 * width)):
                 buf.append(line[start:i])
                 start = i + 1
         if buf:
-            out.append(('\n' + indent).join(buf + [line[start:]]))
+            pieces = buf + [line[start:]]
+            out.append(('\n' + indent).join(pieces))
         else:
+            pieces = [line]
             out.append(line)
+        if marks and any(len(x) > limit for x in pieces):
+            left.append(no)
     return '\n'.join(out), left

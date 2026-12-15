@@ -57,6 +57,29 @@ def test_wrap_long_lines_breaks_a_long_data_line_inside_brackets_only():
     assert wrap_long_lines(text, limit=len(line)) == (text, [])      # nothing over the limit: unchanged
 
 
+def test_wrap_long_lines_breaks_inside_brackets_opened_after_a_by(tmp_path=None):
+    # q840 (2026-12-15): the de-meta'd family-382 closure prints proofs as one line, `:= by exact (by rename_i h;
+    # exact (@f (…) (…) …))`, up to 541k characters; the soundness guard's token scanner timed out on five pieces
+    # (31 tries each) because a line with any `by` was left whole. A bracket opened after the `by` is parsed
+    # without column positions, so its inside may be broken; the `by` level itself never is.
+    from p2mlib.leantext import wrap_long_lines
+    term = '(@f ' + ' '.join(['(g a (h b c))'] * 2500) + ')'
+    line = 'lemma l : P := by exact (by rename_i h; exact %s)' % term
+    out, left = wrap_long_lines(line, limit=20000, width=1500)
+    assert left == []
+    parts = out.split('\n')
+    assert len(parts) > 10 and max(len(x) for x in parts) < 3100
+    assert parts[0].startswith('lemma l : P := by exact (by rename_i h; exact (@f ')     # nothing broken before the term
+    assert re.sub(r'\s+', ' ', out) == re.sub(r'\s+', ' ', line)
+    # a `by` or `|` inside the term taints only its own bracket: no break between its tactics or alternatives
+    tac = '(by ' + 'simp; ' * 400 + 'rfl)'
+    alt = '(match x with ' + ' '.join(['| %d => 0' % i for i in range(400)]) + ')'
+    line2 = 'lemma m : P := by exact (@f %s %s %s)' % (tac, alt, ' '.join(['(g a)'] * 4000))
+    out2, left2 = wrap_long_lines(line2, limit=20000, width=1500)
+    assert left2 == [] and tac in out2 and alt in out2
+    assert re.sub(r'\s+', ' ', out2) == re.sub(r'\s+', ' ', line2)
+
+
 def test_wrap_long_lines_keeps_literals_comments_and_column_sensitive_lines():
     from p2mlib.leantext import wrap_long_lines
     s = '"' + 'a b (c ' * 400 + '"'
