@@ -4759,3 +4759,65 @@ def test_a_dropped_open_private_leaves_aliases_for_the_short_names_it_gave():
                                   {'A.B.prefixW', 'A.C.Phase.emit', 'A.D.prefixW'})
     assert out == 'open _root_.A.B (prefixW)\nopen _root_.A.C (Phase.emit)'
     assert carver._private_aliases('open private gone from %s' % M, set()) == ''
+
+
+def _open_list_fixture(text, names):
+    """A fake graph and command for the `open NS (…)` / `hiding` / `renaming` list edits: every name
+    in `names` is a public declaration `NS.<name>` the file still has."""
+    from types import SimpleNamespace as NS
+    idents, pos = [], 0
+    o = text.index(b'NS')
+    idents.append({'role': 'open', 'name': 'NS', 'start': o, 'end': o + 2})
+    pos = o + 2
+    for n in names:
+        a = text.index(n.encode(), pos)
+        idents.append({'role': 'hiding', 'name': n, 'start': a, 'end': a + len(n)})
+        pos = a + len(n)
+    g = NS(open_targets=lambda tok, ns, m, opened=(): ['NS'],
+           pub={'NS.' + n: ['NS.' + n] for n in names})
+    cv = C.Carver.__new__(C.Carver)
+    cv.g = g
+    info = NS(text_bytes=text)
+    c = NS(idents=idents, namespace='', heads=[], private=None, doc=None, value_start=None,
+           end=NS(byte=len(text)))
+    return cv, info, c
+
+
+def _apply_edits(text, edits):
+    for a, b, s in sorted(edits, reverse=True):
+        text = text[:a] + s.encode() + text[b:]
+    return text.decode()
+
+
+def test_open_lists_take_the_rename_of_a_promoted_name():
+    # q837 carve-l (2026-12-15): `Q812CF4.sSt` was promoted to the statement `sSt_q837l`; the carver
+    # renamed its uses but left `open Q812CF4 (Ag sLd sSt)` as it was: "Unknown constant
+    # `Q812CF4.sSt`" in 16 pieces. The open list (and `hiding`, and a `renaming` source) must name the
+    # declaration by its new name.
+    have = {'NS.a', 'NS.b', 'NS.sSt'}
+    rename = {'NS.sSt': 'sSt_q837l'}
+    text = b'open NS (a sSt b)\n'
+    cv, info, c = _open_list_fixture(text, ['a', 'sSt', 'b'])
+    assert _apply_edits(text, cv._hiding_edits(info, c, 'M', have, rename)) == 'open NS (a sSt_q837l b)\n'
+    text = b'open NS hiding sSt a\n'
+    cv, info, c = _open_list_fixture(text, ['sSt', 'a'])
+    assert _apply_edits(text, cv._hiding_edits(info, c, 'M', have, rename)) == 'open NS hiding sSt_q837l a\n'
+    # `renaming x → y`: only the source names the declaration
+    text = b'open NS renaming sSt \xe2\x86\x92 sSt, a -> b\n'
+    cv, info, c = _open_list_fixture(text, ['sSt', 'sSt', 'a', 'b'])
+    assert _apply_edits(text, cv._hiding_edits(info, c, 'M', have, rename)) == \
+        'open NS renaming sSt_q837l → sSt, a -> b\n'
+
+
+def test_open_in_head_lists_take_the_rename_of_a_promoted_name():
+    # the same for an `open NS (…) in` head of a kept declaration
+    have = {'NS.a', 'NS.sSt'}
+    rename = {'NS.sSt': 'sSt_q837l'}
+    text = b'open NS (a sSt) in\ntheorem t : True := trivial\n'
+    cv, info, c = _open_list_fixture(text, ['a', 'sSt'])
+    c.heads = [{'kind': 'Lean.Parser.Command.open', 'start': 0, 'end': text.index(b'in\n') + 2}]
+    cv._open = lambda *args: []
+    cv._rename_edits = lambda *args: []
+    cv._pin_edits = lambda *args: []
+    edits = cv._decl_edits(info, c, 'M', have, set(), [], set(), False, False, rename)
+    assert _apply_edits(text, edits) == 'open NS (a sSt_q837l) in\ntheorem t : True := trivial\n'

@@ -4393,7 +4393,7 @@ class Carver:
                 if r is None:
                     drop.add(c.index)
                     continue
-                r = list(r) + self._hiding_edits(info, c, m, have)
+                r = list(r) + self._hiding_edits(info, c, m, have, rename)
                 if r:
                     txt = _cmd_text(info, c, r)
                     # `open X hiding` left with no names, `open X ()` left empty (Hecke 7/8 B000:
@@ -4931,21 +4931,35 @@ class Carver:
                 return True
         return False
 
-    def _hiding_edits(self, info, c, m, have):
+    def _hiding_edits(self, info, c, m, have, rename=None, span=None, drop_gone=True):
         """Remove from an `open X hiding a b` / `open X (a b)` list the names that were project
-        declarations of X and are not in the carved file ("Unknown constant `X.a`")."""
+        declarations of X and are not in the carved file ("Unknown constant `X.a`"), and give a
+        renamed declaration (a promoted statement's suffix, the `_oai` target, a collision) its new
+        name (q837 carve-l 2026-12-15: `open Q812CF4 (Ag sLd sSt)` kept `sSt` after its promotion
+        to `sSt_q837l`, "Unknown constant `Q812CF4.sSt`"). In `renaming a → b` only the source a
+        names a declaration. `span`: only the tokens in it (an `open … in` head)."""
         g, t = self.g, info.text_bytes
+        rename = rename or {}
+        inside = (lambda i: span[0] <= i['start'] < span[1]) if span else (lambda i: True)
         targets = []
         for i in c.idents or []:
-            if i['role'] == 'open':
+            if i['role'] == 'open' and inside(i):
                 targets += g.open_targets(i['name'], c.namespace, m)
-        edits = []
+        edits, prev = [], None
         for i in c.idents or []:
-            if i['role'] != 'hiding':
+            if i['role'] != 'hiding' or not inside(i):
+                continue
+            # the target of `renaming a → b` (or `a -> b`) is a new name, not a declaration of X
+            target = prev is not None and t[prev:i['start']].strip() in ('\u2192'.encode(), b'->')
+            prev = i['end']
+            if target:
                 continue
             full = [join(x, i['name']) for x in targets]
             proj = [n for f in full for n in g.pub.get(f, ())]
-            if proj and all(pubname(n) not in have for n in proj):
+            new = [x for x in (rename.get(n) or rename.get(pubname(n)) for n in proj) if x]
+            if new:
+                edits.append((i['start'], i['end'], new[0]))
+            elif drop_gone and proj and all(pubname(n) not in have for n in proj):
                 edits.append((i['start'], _skip_ws(t, i['end']), ''))
         return edits
 
@@ -5093,7 +5107,7 @@ class Carver:
                 if r is None:
                     cut.append(span)
                 else:
-                    edits += r
+                    edits += r + self._hiding_edits(info, c, m, have, rename, span=span, drop_gone=False)
         edits = [e for e in edits if not any(a <= e[0] < b for a, b in cut)]
         edits += [(a, b, '') for a, b in cut]
         if deprivatize and c.private:
