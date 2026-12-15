@@ -2538,6 +2538,11 @@ def make_plan(g, targets, forced=(), budget=60.0, piece_size=700_000, bundle_bud
                 t, 'not a theorem' if not g.nodes[t].theorem else
                 'its statement needs %s' % sorted(g.nodes[t].sig - B - set(ext))))
 
+    def private_ok(k):
+        nd = g.nodes[k]
+        return nd.private and nd.theorem and ascii_ok(k) and nd.sig <= b_or_ext and k not in renames \
+            and k not in excluded and not max_only_universes(g, k) and not instance_command(g, k)
+
     if promote_private:
         # the automatic split of a slow piece (carve_pipeline calibrate_pieces) may promote these
         # private lemmas as well, as a `forced` private node name is: published under their public
@@ -2546,10 +2551,7 @@ def make_plan(g, targets, forced=(), budget=60.0, piece_size=700_000, bundle_bud
         public_ok, allowed = ok_node, None if promote_private is True else set(promote_private)
 
         def ok_node(k):
-            nd = g.nodes[k]
-            return public_ok(k) or ((allowed is None or k in allowed) and nd.private and nd.theorem and ascii_ok(k)
-                                    and nd.sig <= b_or_ext and k not in renames and k not in excluded
-                                    and not max_only_universes(g, k) and not instance_command(g, k))
+            return public_ok(k) or ((allowed is None or k in allowed) and private_ok(k))
 
     def fresh(n):
         s, todo = set(), [n]
@@ -2573,10 +2575,18 @@ def make_plan(g, targets, forced=(), budget=60.0, piece_size=700_000, bundle_bud
             while pcost(s) > budget or psize(s) > piece_size:
                 cand = [k for k in kids[n] if k not in nodes and ok_node(k)] or \
                     [x for x in s if x != n and x not in nodes and ok_node(x)]
+                if not cand and psize(s) > piece_size:
+                    # the size cap is the verifier's (1 MiB file), not an estimate calibrate re-measures:
+                    # a piece left over it cannot be sent, so its private lemmas are promoted too (q840:
+                    # 4,148 hoisted `ec…` proof lemmas of a de-meta'd module made one 2.8 MB piece)
+                    cand = [x for x in s if x != n and x not in nodes and private_ok(x)]
+                    by = psize
+                else:
+                    by = pcost
                 if not cand:
                     over.append(n)
                     break
-                k = max(cand, key=lambda k: (pcost(memo.get(k, {k})), k))
+                k = max(cand, key=lambda k: (by(memo.get(k, {k})), k))
                 nodes.add(k)
                 s = fresh(n)
             memo[n] = s

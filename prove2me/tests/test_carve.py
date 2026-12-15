@@ -117,6 +117,30 @@ def test_promote_private_true_allows_every_private_theorem(g, monkeypatch):
     assert h in after['nodes'] and 'CD.main' not in after['over']
 
 
+def test_a_piece_over_the_size_cap_promotes_private_lemmas_when_nothing_public_is_left(g, monkeypatch):
+    # q840 (2026-12-15, family 382 de-meta'd closure): two pieces of 4,148 and 2,431 hoisted private `ec…`
+    # proof lemmas planned at 2.8 MB and 1.6 MB, over the verifier's 1 MiB file cap, because the greedy
+    # pass could promote public theorems only. Size is a hard cap (unlike time, which calibrate
+    # re-measures), so a piece still over `piece_size` with no public candidate promotes private ones
+    h = '_private.CarveDev.Top.0.CD.helper'
+    monkeypatch.setattr(C, 'collision_renames', lambda g: {})
+    sizes = {k: n.size for k, n in g.nodes.items()}
+    monkeypatch.setattr(g.nodes[h], 'size', 10**6)
+    try:
+        kw = dict(budget=10**6, piece_size=10**5, bundle_budget=10**6, bundle_size=10**7,
+                  cost=C.size_costs(g, bytes_per_second=10**9), bundle_prefix='PS')
+        after = C.make_plan(g, ['CD.main'], **kw)
+        assert h in after['nodes'] and 'CD.main' not in after['over']
+        assert h not in after['pieces']['CD.main']['keep']
+        # over time only, private lemmas still need `promote_private` (calibrate splits slow pieces)
+        monkeypatch.setattr(g.nodes[h], 'size', sizes[h])
+        slow = dict(C.size_costs(g, bytes_per_second=10**9), **{h: 1.0})
+        kw.update(budget=0.05, piece_size=10**6, cost=slow)
+        assert h not in C.make_plan(g, ['CD.main'], **kw)['nodes']
+    finally:
+        monkeypatch.setattr(g.nodes[h], 'size', sizes[h])
+
+
 def test_folded_statements_are_never_promoted(g):
     # q160 (Kadison similarity): config `folded` lists statements the verifier cannot check (CoeT WA);
     # the plan promoted them as split points all the same, and fold_statements merged them straight
