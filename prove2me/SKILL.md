@@ -1029,6 +1029,15 @@ re-queued PENDING job was listed). What the captain can do is tell transient fro
 `scripts/check_server_shape.py MISSION_DIR NAME` on the failed item. It compiled in 3 s locally, so
 the failures were the platform's, and the retry published it.
 
+**Bridge others' statements to ours as soon as ours publish** (dbenbenn, 2026-12-16): any Open
+statement elsewhere that our goal or milestones imply, consequences included, gets a proof importing
+ours right away. While ours is Open that proof is a reduction (`SKETCH_ACCEPTED`), and it resolves when
+ours is Proved. The OAI abc mission sat complete for two days before anyone looked: by then other users
+had bridged six default-environment abc copies, and Pasten's-exponent problem QED-M082 still took only
+an afternoon. A statement in another Lean environment (`mathlib_rev` c5ea003) cannot import ours; list
+it for dbenbenn (a relink request to the admins, or a re-port). The tracker's `after_submit` carries
+this task.
+
 **A statement is Open the moment its job publishes**, before review and before the last item.
 Submit ready solutions as each one comes up; nothing waits for approval. `scripts/submit_all.py
 MISSION_DIR --proposal ID --check MOD…` builds and prunes whatever has been published, then
