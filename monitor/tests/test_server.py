@@ -160,6 +160,9 @@ def test_publish_jobs_route(server, tmp_path, monkeypatch):
     assert json.loads(get(base, '/publish-jobs.json')[1]) == {'missing': True}
     (home / 'publish-jobs.json').write_text('{"stored": 3, "failed": []}')
     assert json.loads(get(base, '/publish-jobs.json')[1])['stored'] == 3
+    assert json.loads(get(base, '/publish-slots.json')[1]) == {'missing': True}
+    (home / 'publish-slots.json').write_text('{"rows": []}')
+    assert json.loads(get(base, '/publish-slots.json')[1]) == {'rows': []}
 
 
 def test_missions_route_and_requests(server, tmp_path, monkeypatch):

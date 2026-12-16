@@ -864,6 +864,15 @@ def publish_jobs_body():
         return b'{"missing": true}'
 
 
+def publish_slots_body():
+    """MONITOR_HOME/publish-slots.json, the publish-jobs poller's 48 h of slot use by every running split_run
+    publisher (in flight, waiting for a slot, cap) and of our publish jobs PENDING / COMPILING on prove2.me."""
+    try:
+        return open(os.path.join(State.home, 'publish-slots.json'), 'rb').read()
+    except OSError:
+        return b'{"missing": true}'
+
+
 def post_request(headers, body):
     """(status, reply) for POST /request: queue {action, key} as a file for the service `kind` names:
     the mission tracker (MONITOR_HOME/requests/, the default) or the hand-off service
@@ -933,6 +942,8 @@ class Handler(BaseHTTPRequestHandler):
                 body = EN.battery_json()
             elif path == '/publish-jobs.json':
                 body = publish_jobs_body()
+            elif path == '/publish-slots.json':
+                body = publish_slots_body()
             elif path.startswith('/agent/'):
                 code, body, ctype, extra = agent_file(path, query)
             elif path.startswith('/carvelog/'):

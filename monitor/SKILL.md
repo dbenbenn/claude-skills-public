@@ -254,6 +254,16 @@ and the fixed/retrying/still-failing definitions). Page code `www/publishing.{ht
 (it does not load main.js). Statements link to `https://prove2.me/theorems/<id>`; bundles have no page
 on prove2.me.
 
+**Publish slots** (2026-12-16, dbenbenn: no visibility into how much of the publishers' slots we use, after
+12 slots turned out to hold back ~228 ready statements; the cap is 48 since): a card at the top of the
+Publishing page (`www/publishing-slots.js`, an IIFE beside publishing.js; uPlot). Per carve, two step charts
+(bundles+statements, proofs) of in flight (area) against the cap (dashed) and items waiting for a slot
+(line), plus one chart of our publish jobs PENDING vs COMPILING on prove2.me; 3 h / 24 h / 48 h. Data:
+`GET /publish-slots.json` = `MONITOR_HOME/publish-slots.json`, one row a minute for 48 h, written by the
+same publish-jobs poller (`sample_slots`: it finds every `split_run.py --go` in /proc and reads its
+`<state>_slots.json`, which split_run writes each pass since prove2me 2026-12-16; a publisher on an older
+snapshot has no report, so its in-flight counts come from its state file and "waiting" is unknown).
+
 **Scroll position.** Every redraw (status every 30 s, agents every 15 s, missions every 30 s, a phase click, a
 width change) runs inside `keepScroll`: it finds the element at the top of the viewport, the nearest ancestor with
 an id (agent cards are `ag-<name>`, missions `m-<key>`, sections `sec-<id>`) and the child-index path down to it,

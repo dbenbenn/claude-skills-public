@@ -1256,3 +1256,21 @@ def test_already_exists_with_other_text_still_stops(split):
     st = json.loads((d / 'run_state.json').read_text())
     assert st['statement:A.low']['state'] == 'stop'
     assert 'statement:A.low' in summary['stopped']
+
+
+def test_writes_slot_report_each_pass(split):
+    # the monitor's Publishing page charts slot use from <state>_slots.json (dbenbenn 2026-12-16)
+    d, cfg = split
+    r = R.Runner(dict(cfg, jobs=1), FakeApi(), sleep=lambda s: None)
+    r.reconcile()
+    r.step()
+    rep = json.load(open(r.slots_path()))
+    assert rep['jobs'] == 1 and rep['piece_jobs'] == R.PIECE_JOBS and rep['pid'] == os.getpid()
+    assert set(rep['inflight']) == set(rep['waiting']) == {'bundle', 'statement', 'piece'}
+    assert sum(rep['inflight'][k] for k in ('bundle', 'statement')) <= 1
+    r.step()                                                  # XB000 live; XB001 and A.low_s2 want the one slot
+    rep = json.load(open(r.slots_path()))
+    assert sum(rep['inflight'][k] for k in ('bundle', 'statement')) == 1 and sum(rep['waiting'].values()) >= 1
+    r.run()
+    rep = json.load(open(r.slots_path()))
+    assert sum(rep['inflight'].values()) == 0 and sum(rep['waiting'].values()) == 0

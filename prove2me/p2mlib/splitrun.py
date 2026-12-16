@@ -971,8 +971,37 @@ class Runner:
         """Poll what is in flight, then send what is ready. True while there is anything to wait for."""
         self.poll()
         self._recheck_pending = self.stale_checks()
-        sent = self.submit(self.ready())
+        ready = self.ready()
+        sent = self.submit(ready)
+        self.write_slots(ready)
         return bool(self.inflight() or sent or self._recheck_pending)
+
+    def slots_path(self):
+        return os.path.splitext(self.cfg['state'])[0] + '_slots.json'
+
+    def write_slots(self, ready):
+        """<state>_slots.json: this pass's slot use, for the monitor's Publishing page (claude-private
+        tools/publish-jobs samples it while this process runs; dbenbenn 2026-12-16, after 12 slots turned out to
+        hold back ~228 ready statements). `inflight` and `waiting` (ready, not sent for want of a slot) by kind;
+        `jobs` is the cap bundles and statements share, `piece_jobs` the proofs' own. Never fatal."""
+        try:
+            kinds = ('bundle', 'statement', 'piece')
+            inflight = {k: 0 for k in kinds}
+            waiting = {k: 0 for k in kinds}
+            for x, st in self.state.items():
+                if isinstance(st, dict) and st.get('state') == 'inflight' and x.split(':', 1)[0] in inflight:
+                    inflight[x.split(':', 1)[0]] += 1
+            for x in ready:
+                if self.state.get(x, {}).get('state', 'todo') == 'todo' and x.split(':', 1)[0] in waiting:
+                    waiting[x.split(':', 1)[0]] += 1
+            out = {'t': int(self.clock()), 'pid': os.getpid(), 'jobs': self.cfg.get('jobs', 8),
+                   'piece_jobs': self.cfg.get('piece_jobs', PIECE_JOBS), 'inflight': inflight, 'waiting': waiting}
+            tmp = self.slots_path() + '.tmp'
+            with open(tmp, 'w') as f:
+                json.dump(out, f)
+            os.replace(tmp, self.slots_path())
+        except Exception:                       # noqa: BLE001  a report, never a reason to stop publishing
+            pass
 
     def run(self, max_hours=None):
         t0 = time.time()

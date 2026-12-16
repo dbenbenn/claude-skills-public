@@ -34,3 +34,6 @@
 .chip.open{color:var(--alarm)}.chip.retrying{color:var(--series-1)}.chip.fixed{color:var(--good)}
 .dtab.pj{grid-template-columns:auto auto auto auto}
 @media (max-width:560px){.pj-row{grid-template-columns:1fr}.pj-row .when{text-align:left}}
+.pj-slot{border-top:1px solid var(--grid);padding:10px 0 4px}.pj-slot:first-child{border-top:0;padding-top:4px}
+.pj-slot h3{overflow-wrap:anywhere}.pj-slot h4{font-size:13px;font-weight:600;color:var(--text-secondary);margin:4px 0 0}
+.pj-slot-sub{color:var(--text-secondary);font-size:13px;margin:0 0 4px}.pj-slot-sub b{color:var(--text-primary);font-variant-numeric:tabular-nums}

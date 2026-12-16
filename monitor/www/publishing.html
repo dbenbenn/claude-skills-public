@@ -2,16 +2,29 @@
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>monitor: publishing</title>
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/vendor/uPlot.min.css">
 <link rel="stylesheet" href="/agents.css">
+<link rel="stylesheet" href="/glance.css">
+<script src="/vendor/uPlot.iife.min.js"></script>
 <link rel="stylesheet" href="/main.css">
 <link rel="stylesheet" href="/publishing.css"></head>
 <body data-view="publishing"><main>
 <h1>monitor: publishing</h1>
 <p class="sub" id="upd">Loading…</p>
 <div class="alarm" id="alarm" role="alert" hidden></div>
-<nav class="nav" aria-label="Views"><a href="/">← Back to the monitor</a><a href="/page/done.html">Finished</a><a href="#t-days">Per day</a><a href="#t-jobs">Jobs</a><a href="https://prove2.me/my-submissions">prove2.me: my proof submissions ↗</a></nav>
+<nav class="nav" aria-label="Views"><a href="/">← Back to the monitor</a><a href="/page/done.html">Finished</a><a href="#t-slots">Slots</a><a href="#t-days">Per day</a><a href="#t-jobs">Jobs</a><a href="https://prove2.me/my-submissions">prove2.me: my proof submissions ↗</a></nav>
 <p class="chart-sub">What you have tried to publish on prove2.me: definitions <b>bundles</b> and theorem <b>statements</b>, from the API's publish jobs (<code>GET /api/v1/publish-jobs</code>), polled every 2 minutes by <code>claude-private/tools/publish-jobs</code>. prove2.me's own My submissions page lists proofs only. A failure counts as <i>fixed</i> once a later job of the same kind and name published, and <i>retrying</i> while a later one is still running.</p>
 <section class="pj-tiles" id="tiles" aria-label="At a glance"></section>
+<section class="card" aria-labelledby="t-slots">
+<h2 id="t-slots">Publish slots</h2>
+<p class="chart-sub" id="slot-sub">Loading…</p>
+<div class="toolbar">
+  <div class="seg" role="group" aria-label="Slots time range" id="slot-ranges"></div>
+  <span class="hint">Drag across a chart to zoom · double-click to reset · hover for values</span>
+</div>
+<div id="slots"></div>
+<p class="hint">Each carve's publisher (<code>split_run.py --go</code>) keeps at most a fixed number of items on prove2.me at once: its <i>slots</i>, one set shared by bundles and statements (<code>jobs</code>, 48 since 16 Dec; 12 before) and one for proofs (<code>piece_jobs</code>, 32). <i>In flight</i> = sent and not yet decided; <i>waiting for a slot</i> = ready to send (everything it imports is live) but held back by the cap. Waiting above zero with every slot full means the cap is what limits the pace; slots free with nothing waiting means the carve's dependencies are. The top chart is the server's side: of all our bundle and statement jobs, how many prove2.me is compiling and how many sit in its queue. Sampled once a minute by <code>claude-private/tools/publish-jobs</code>, kept 48 hours.</p>
+</section>
 <section class="card" aria-labelledby="t-days">
 <h2 id="t-days">Per day, last 30 days</h2>
 <p class="chart-sub">Jobs by the day they were submitted (CET/CEST). Hover or tap a day for its numbers.</p>
@@ -34,4 +47,4 @@
 <p><button class="zoomed" id="more" hidden>Show more</button></p>
 </section>
 </main>
-<script src="/publishing.js"></script></body></html>
+<script src="/publishing.js"></script><script src="/publishing-slots.js"></script></body></html>
