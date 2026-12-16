@@ -442,9 +442,9 @@ def battery_json(d=None):
 NTFY_TOPIC_FILE = os.path.expanduser('~/.config/monitor/ntfy-topic')
 
 
-def ntfy_send(title, body, priority='default', tags='', topic_file=NTFY_TOPIC_FILE):
+def ntfy_send(title, body, priority='default', tags='', topic_file=None):
     try:
-        topic = open(topic_file).read().strip()
+        topic = open(topic_file or NTFY_TOPIC_FILE).read().strip()     # read at call time: tests repoint it
     except OSError:
         return False
     if not topic:
