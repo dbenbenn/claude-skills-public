@@ -91,4 +91,10 @@ def test_wrap_long_lines_keeps_literals_comments_and_column_sensitive_lines():
     out, left = wrap_long_lines('-- c\n' + tactic, limit=20000)
     assert out == '-- c\n' + tactic and left == [2]
     com = '/- ' + 'x (y ' * 6000 + '-/'                                 # a comment has no code to break
-    assert wrap_long_lines(com, limit=20000) == (com, [])
+    assert wrap_long_lines(com, limit=20000) == (com, [1])               # reported: every line left long is
+
+
+def test_longest_line():
+    from p2mlib.leantext import longest_line
+    assert longest_line('a\n' + 'b' * 30 + '\n' + 'c' * 40 + '\nd', limit=25) == (3, 40)
+    assert longest_line('short\nlines', limit=25) is None

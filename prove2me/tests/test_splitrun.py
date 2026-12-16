@@ -1274,3 +1274,57 @@ def test_writes_slot_report_each_pass(split):
     r.run()
     rep = json.load(open(r.slots_path()))
     assert sum(rep['inflight'].values()) == 0 and sum(rep['waiting'].values()) == 0
+
+
+def test_a_line_over_the_scanner_limit_is_not_sent(split):
+    # q841: a 538k-character line timed out in prove2.me's token scanner on all 25 tries; such a file waits
+    # for a person instead (blocked, listed by the dry run), unless RUN.json "allow_long_lines" names it
+    from p2mlib.leantext import SCANNER_LINE_LIMIT
+    d, cfg = split
+    r = R.Runner(cfg, FakeApi(), sleep=lambda s: None)
+    x = 'piece:A.low'
+    f = r.info(x)['file']
+    open(f, 'a').write('\n-- ' + 'x' * (SCANNER_LINE_LIMIT + 10) + '\n')
+    why = r.check(x)
+    assert why and 'token scanner' in why and 'wrap_carve_lines.py' in why
+    assert x in r.unsendable()
+    r2 = R.Runner(dict(cfg, allow_long_lines=[x]), FakeApi(), sleep=lambda s: None)
+    assert r2.check(x) is None
+
+
+def test_wrap_carve_lines_wraps_measures_and_restores_a_failure(split, tmp_path):
+    # scripts/wrap_carve_lines.py (q841): wrap the long lines of items not yet live, in the publish copy and the
+    # carve's own copy, check them with carve_measure, and put back the old files of any that fail
+    import importlib.util
+    spec = importlib.util.spec_from_file_location('wcl', os.path.join(os.path.dirname(__file__), '..', 'scripts',
+                                                                      'wrap_carve_lines.py'))
+    W = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(W)
+    d, cfg = split
+    carve = tmp_path / 'carve'
+    (carve / 'publish').mkdir(parents=True)
+    gen_out = carve / 'genout'
+    (gen_out / 'solutions').mkdir(parents=True)
+    (carve / 'work').mkdir()
+    (carve / 'config.json').write_text(json.dumps({'out': str(gen_out), 'work': str(carve / 'work')}))
+    run_json = carve / 'publish' / 'run.json'
+    run_json.write_text(json.dumps(cfg))
+    long_term = 'theorem solution : True := (id (' + ' '.join(['(id'] * 4000) + ' trivial' + ')' * 4000 + '))'
+    for n in ('A_low_s2', 'A_mid_s2'):
+        text = 'import Mathlib\n\n' + long_term + '\n'
+        (d / 'out' / 'solutions' / ('Sol_%s.lean' % n)).write_text(text)
+        (gen_out / 'solutions' / ('Sol_%s.lean' % n)).write_text(text)
+    json.dump({'piece:A.low': {'state': 'give_up'}}, open(cfg['state'], 'w'))
+    c = {x['item']: x for x in W.candidates(str(carve), str(run_json))}
+    assert set(c) == {'piece:A.low', 'piece:A.mid'}
+    assert c['piece:A.low']['longest'][1] > 20000 and c['piece:A.low']['after'] <= 20000
+    assert len(c['piece:A.low']['files']) == 2                               # both copies
+
+    def fake_measure(cmd, stdout=None, stderr=None):
+        assert '--only' in cmd and '--force' in cmd
+        json.dump({'piece:A.low': {'ok': True}, 'piece:A.mid': {'ok': False}}, open(carve / 'work' / 'times.json', 'w'))
+    ok = W.go(str(carve), str(run_json), list(c.values()), run=fake_measure, log=lambda m: None)
+    assert ok == {'piece:A.low': True, 'piece:A.mid': False}
+    low = (d / 'out' / 'solutions' / 'Sol_A_low_s2.lean').read_text()
+    assert max(map(len, low.split('\n'))) <= 20000 and (gen_out / 'solutions' / 'Sol_A_low_s2.lean').read_text() == low
+    assert (d / 'out' / 'solutions' / 'Sol_A_mid_s2.lean').read_text() == 'import Mathlib\n\n' + long_term + '\n'

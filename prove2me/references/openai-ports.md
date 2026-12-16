@@ -1146,6 +1146,19 @@ Profile before forcing or splitting anything.
   record of) a stopped bundle you fix by patch: a terminal state (`give_up`, `stop`) is what thaws it for
   `gen`, and split_run resends it once its text changes. Reset, it counts as being published, so it stays
   locked and `gen` fails with "PATCH ON A FROZEN FILE ONLY" (q259, 2026-11-16).
+  **Since 2026-12-16 a long line is caught before it is sent, not after 25 tries** (q841: proofs with
+  161k-542k-character lines, generated on a snapshot from before the in-`by` wrapping, timed out on every
+  try while verdicts called it load). `split_run` refuses an item whose file has a line over
+  `leantext.SCANNER_LINE_LIMIT` (65,000: lines up to 65k went live in q259 and q841, 72k and up failed
+  over and over), so the dry run lists it as unsendable and a live run blocks it with the reason;
+  RUN.json `"allow_long_lines": [ITEM, ...]` sends it anyway. `wrap_long_lines` now reports every line it
+  leaves over 20,000, not only those with a column-sensitive construct (92 carve files kept 20k-43k lines
+  unreported, mostly generated `attribute [-simp] ...` name lists, harmless at that length). For a carve
+  on an older snapshot, `scripts/wrap_carve_lines.py CARVE_DIR [--go]` wraps the long lines of the items
+  not yet live in both copies (publish/out and config `out`), checks them with the carve's own
+  `carve_measure.py --only ... --force`, restores any that fail, and prints the `--reset` a stopped piece
+  needs; a running publisher sends a retried item's new file by itself (q841's five: 6 s each to compile
+  wrapped, against 80 s for the one-line form).
 - **Heartbeat timeouts on the server.** A bundle or piece that compiled in `measure` can still hit the
   verifier's `maxHeartbeats 200000` (oaiq-055: `rfl` lemmas, instance-heavy statements). split_run adds
   `set_option maxHeartbeats 1000000` after the imports and resends once (updating the frozen

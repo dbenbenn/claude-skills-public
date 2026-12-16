@@ -254,6 +254,20 @@ class Runner:
         bad = cache[key]
         if bad:
             return 'the soundness guard would refuse %s: %s' % (os.path.basename(f['file']), guard_message(bad))
+        # prove2.me's token scanner slows with line length: a line over leantext.SCANNER_LINE_LIMIT times out
+        # ("Token scanner timed out after 10s") every try, which verdicts takes for load and retries without end
+        # (q841 2026-12-16: a 538k-character line, 25 tries; the q259 lines failed 31). `gen` wraps long lines
+        # (leantext.wrap_long_lines); one still here is for a person: wrap it (scripts/wrap_carve_lines.py) or
+        # list the item in RUN.json "allow_long_lines" to send it as it is
+        lkey = ('long',) + key
+        if lkey not in cache:
+            from .leantext import longest_line, SCANNER_LINE_LIMIT
+            cache[lkey] = longest_line(open(f['file'], encoding='utf-8').read(), SCANNER_LINE_LIMIT)
+        if cache[lkey] and item not in (self.cfg.get('allow_long_lines') or ()):
+            no, n = cache[lkey]
+            return ('line %d of %s is %d characters: prove2.me\'s token scanner times out on lines this long; '
+                    'wrap it (scripts/wrap_carve_lines.py), or list %s in RUN.json "allow_long_lines"'
+                    % (no, os.path.basename(f['file']), n, item))
         text = open(f['text'], encoding='utf-8').read()
         if f['kind'] == 'piece':
             bad = E.problems(text)

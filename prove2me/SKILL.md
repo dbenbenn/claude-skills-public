@@ -1734,4 +1734,5 @@ script prints its usage when run with no arguments.
 | `wait_published.py` | Wait until named statements or definitions are published, or until a proposal's queue drains. |
 | `watch_targets.py` | Watch published theorems you are about to prove, or are proving, and report status changes. |
 | `workspace_audit.py` | Which untracked files in the prove2me workspace exist nowhere we keep work. |
+| `wrap_carve_lines.py` | Wrap the over-long lines of a carve's unpublished items, check them with carve_measure, and say what to resend. |
 <!-- scripts-index:end -->

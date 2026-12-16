@@ -584,6 +584,9 @@ def guard_message(problems, limit=5):
 # retries each; the same text line-broken went live first try. Lines of 45k and 65k passed, one of 72k
 # passed once in 41 tries: the limit keeps a wide margin below them.
 LONG_LINE = 20000
+# a line longer than this is not sent (splitrun.check): prove2.me's token scanner timed out on every try at
+# 72k-163k (q259) and 161k-542k characters (q841); lines up to 65k went live (q259, q841), one of 179k once
+SCANNER_LINE_LIMIT = 65000
 WRAP_WIDTH = 1500
 _SPACE = '\x01'
 _WRAP_OPEN = {'(': ')', '⟨': '⟩', '[': ']'}
@@ -594,6 +597,15 @@ _POSITIONAL = re.compile(r"(?<![\w'.!?₀-ₜ])(by|do|match|calc|where|terminati
                          r"(?![\w'!?₀-ₜ])|\|")
 
 
+def longest_line(text, limit=LONG_LINE):
+    """(1-based line number, length) of the longest line when it is over `limit`, else None."""
+    best = None
+    for no, line in enumerate(text.split('\n'), 1):
+        if len(line) > limit and (best is None or len(line) > best[1]):
+            best = (no, len(line))
+    return best
+
+
 def wrap_long_lines(text, limit=LONG_LINE, width=WRAP_WIDTH, indent='    '):
     """`text` with each line longer than `limit` broken into lines of about `width` characters: a newline
     and `indent` replace a space that stands in code (not a comment or literal) directly inside `(`, `⟨` or
@@ -601,7 +613,9 @@ def wrap_long_lines(text, limit=LONG_LINE, width=WRAP_WIDTH, indent='    '):
     A column-sensitive construct (`by`, `do`, `match`, `calc`, `where`, `|`) taints the bracket it stands in
     from there to its close: no break at that level, while a bracket opened after it starts clean (q840:
     `:= by exact (by …; exact (huge term))`, a whole line left as it was until then).
-    Returns (text, [1-based line numbers of long lines with such a construct still over `limit`])."""
+    Returns (text, [1-based line numbers of long lines still over `limit`]): every one, since 2026-12-16 (it
+    listed only those with a column-sensitive construct, and 92 carve files kept 20k-43k-character lines
+    unreported, e.g. a generated `attribute [-simp] a b c ...` of 355 names)."""
     lines = text.split('\n')
     if all(len(x) <= limit for x in lines):
         return text, []
@@ -632,6 +646,6 @@ def wrap_long_lines(text, limit=LONG_LINE, width=WRAP_WIDTH, indent='    '):
         else:
             pieces = [line]
             out.append(line)
-        if marks and any(len(x) > limit for x in pieces):
+        if any(len(x) > limit for x in pieces):
             left.append(no)
     return '\n'.join(out), left
