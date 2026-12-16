@@ -69,9 +69,10 @@ LOST_CAP = 2             # resends of a lost submission before giving up for a p
 RELEASE_OPEN_HOURS = 2   # an `open` release older than this is taken as final (its driver died)
 RECONCILE_THREADS = 8    # platform lookups at once when a run starts (reconcile)
 BATCH = 10
-PIECE_JOBS = 32          # proofs in flight at once (config `piece_jobs`), apart from `jobs` for bundles and statements:
+PIECE_JOBS = 48          # proofs in flight at once (config `piece_jobs`), apart from `jobs` for bundles and statements:
                          # a proof only queues on the verifier; dbenbenn 2026-11-06 ("no good reason to rate limit
-                         # proofs") after q153 sent 4 at a time with ~700 waiting
+                         # proofs") after q153 sent 4 at a time with ~700 waiting; 32 -> 48 on 2026-12-16 (dbenbenn,
+                         # after the Publishing page's slot chart showed q841 at 32 of 32)
 RACE_WINDOW = 600        # s: a SKETCH_ACCEPTED proof and an ACCEPTED proof of one of its imports this close together
 RECHECK_DELAY = 900      # s: then, this much later, is the sketch's theorem Proved? (prove2me_feedback#21)
 STALE_BUNDLE_WAIT = 7200  # s a bundle waits for Proved imports before the Open chain under it is walked for stale sketches
