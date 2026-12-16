@@ -101,10 +101,12 @@ function draw(){
   labels.forEach((l, i) => {
     const cur = live[l];
     $('h-sl-' + i).textContent = l;
+    const of = (n, cap) => cap == null ? `<b>${n}</b> in flight` : `<b>${n} of ${cap}</b> slots in use`;
     const sub = cur
-      ? `Running. Bundles and statements: <b>${cur[0]} of ${cur[2]}</b> slots in use` + (cur[1] == null ? '' : `, <b>${cur[1]}</b> waiting`) +
-        `. Proofs: <b>${cur[3]} of ${cur[5]}</b>` + (cur[4] == null ? '' : `, <b>${cur[4]}</b> waiting`) + '.' +
-        (cur[1] == null ? ' This publisher started before slot reports existed, so what waits for a slot is not known until it restarts.' : '')
+      ? `Running. Bundles and statements: ${of(cur[0], cur[2])}` + (cur[1] == null ? '' : `, <b>${cur[1]}</b> waiting`) +
+        `. Proofs: ${of(cur[3], cur[5])}` + (cur[4] == null ? '' : `, <b>${cur[4]}</b> waiting`) + '.' +
+        (cur[1] == null ? ' This publisher runs on a skill snapshot from before slot reports, so what waits for a slot is not known.' : '') +
+        (cur[2] == null ? ' Its slot limits are not known either: its run config was rewritten after it started, and it keeps the limits it read then.' : '')
       : `Not running since ${esc(when(seen[l]))}.`;
     $('s-sl-' + i).innerHTML = sub;
     const [xs, b] = series(rows, r => r[3] && r[3][l] ? r[3][l].slice(0, 3) : null, 3);
