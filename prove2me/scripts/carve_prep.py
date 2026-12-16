@@ -539,8 +539,11 @@ def published_drift(lib, published_lib):
     return drift(lib, published_lib)
 
 
-PUBLISH_JOBS = 12   # bundles and statements in flight at once (was 4; q153, 2026-11-07: 177 bundles and 79
-                    # statements ready waited for 4 slots, ~1.75 bundles live a minute; dbenbenn: no rate limits)
+PUBLISH_JOBS = 48   # bundles and statements in flight at once (was 4; q153, 2026-11-07: 177 bundles and 79
+                    # statements ready waited for 4 slots, ~1.75 bundles live a minute; dbenbenn: no rate limits).
+                    # 12 -> 48 on 2026-12-16 (q841 ZagierMZV, dbenbenn): with 12, ~228 ready statements waited and
+                    # ~1.8 a minute went live; with 48 the server compiled 10 of ours at once, ~13 a minute went
+                    # live, the time from submit to live did not grow (median 4.4 min) and no new failures came.
 
 
 def publish_prep(d, source, tags, sync=False):
