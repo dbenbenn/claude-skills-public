@@ -121,7 +121,9 @@ source, a mission's repo, stale live text and the paper's own Lean sit with thei
   comments on any mission's discussion (dbenbenn 2026-12-03: "Disproofs are always allowed; not
   'destructive' in any sense. And sure you can always post a comment too.");
 - submit any proof we have, including another route to a proved theorem (2026-10-02; Expansion 10's
-  meaningfully-different rule still applies);
+  meaningfully-different rule still applies), on other captains' missions as on ours, a reduction of
+  their statement to ours included (dbenbenn 2026-12-16, Schanuel: "standing permission also applies
+  to others' missions");
 - publish a new statement that a reduction needs (a cited result in full as its Open leaf) and
   submit the reduction, never a HOLD (2026-11-06); linking it as a milestone follows earlier
   milestone decisions;
