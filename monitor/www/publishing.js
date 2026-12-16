@@ -139,7 +139,8 @@ async function load(){
   const age = Date.now()/1000 - D.generated_at;
   $id('upd').textContent = `Polled ${ago(age)} (${fmtAt(D.generated_at)}) · ${n(D.stored)} jobs mirrored` +
     (D.api_total != null && D.api_total !== D.stored ? ` (the API says ${n(D.api_total)})` : '') +
-    ` · full reread ${ago(D.generated_at - D.synced_at)}`;
+    ` · full reread ${ago(D.generated_at - D.synced_at)}` +
+    (D.reread ? ` · another running in the background since ${fmtAt(D.reread)}` : '');
   const stale = age > 900;
   $id('alarm').hidden = !(D.error || stale);
   $id('alarm').innerHTML = D.error ? `<b>The last poll failed</b>${esc(D.error)}. The numbers below are from the poll before.`
