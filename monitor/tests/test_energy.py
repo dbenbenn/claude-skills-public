@@ -189,6 +189,24 @@ def test_fetch_states_keeps_ha_box_health(tmp_path, monkeypatch):
     assert 'sensor.system_monitor_disk_free_config' not in out and 'sensor.system_monitor_swap_usage' not in out
 
 
+def test_fetch_states_keeps_p1_meter(tmp_path, monkeypatch):
+    import io
+    P = 'sensor.entryway_slimmelezer_mini_'
+    states = [{'entity_id': P + 'power_consumed', 'state': '519.0', 'attributes': {'unit_of_measurement': 'W'}},
+              {'entity_id': P + 'power_produced', 'state': '0.0', 'attributes': {'unit_of_measurement': 'W'}},
+              {'entity_id': P + 'energy_consumed_tariff_2', 'state': '34367.99609375', 'attributes': {'unit_of_measurement': 'kWh'}},
+              {'entity_id': P + 'energy_produced_luxembourg', 'state': 'unknown', 'attributes': {'unit_of_measurement': 'kWh'}},
+              {'entity_id': P + 'power_consumed_phase_1', 'state': '519.0', 'attributes': {'unit_of_measurement': 'W'}},
+              {'entity_id': P + 'voltage_phase_1', 'state': '236', 'attributes': {'unit_of_measurement': 'V'}}]
+    tok = tmp_path / 'token'; tok.write_text('x')
+    monkeypatch.setattr(EN.urllib.request, 'urlopen', lambda req, timeout: io.BytesIO(json.dumps(states).encode()))
+    out = EN.fetch_states(url='http://ha', token_file=str(tok))
+    assert sorted(out) == [P + 'energy_consumed_tariff_2', P + 'power_consumed', P + 'power_produced']
+    p = tmp_path / 'usage.json'
+    cur = EN.update_usage(str(p), now=1797064985, fetch=lambda: out, fetch_hist=lambda *a: {})
+    assert cur['rows'][-1][1][P + 'energy_consumed_tariff_2'] == 34367.996     # registers keep Wh
+
+
 def test_ha_health_seeds_from_file_and_flags_down(tmp_path):
     import energy as EN
     (tmp_path / 'state').mkdir()

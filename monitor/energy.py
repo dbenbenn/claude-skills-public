@@ -13,7 +13,8 @@ tax], ...]}, 't', 'error', 'error_t'}, 40 days.
 Usage: read from Home Assistant's REST API (the household's HA polls the Enphase gateway every minute), as a
 non-admin read-only user whose long-lived token is in ~/.config/home-assistant/token (0600, never in a repo).
 `usage_loop` GETs /api/states once a minute (only ever GET: a non-admin token can still call services) and keeps
-every `sensor.solar_*` and `sensor.house_*` in W, kW (as W), %, kWh or Wh (as kWh), except the per-panel inverters, as
+every `sensor.solar_*` and `sensor.house_*` in W, kW (as W), %, kWh or Wh (as kWh), except the per-panel inverters, and
+the smart meter's P1 power and registers (HA_P1_RE), as
 state/usage.json {'t', 'error', 'entities': {id: {name, unit}}, 'rows': [[t, {id: value}]]}, 7 days. Which entity
 is solar, battery or house load is decided on the page (energy.js), once the entity list is known.
 """
@@ -117,6 +118,12 @@ HA_SYS = ('io_pressure_full_10s_average', 'io_pressure_some_10s_average', 'io_pr
           'memory_pressure_full_10s_average', 'memory_pressure_some_10s_average', 'swap_usage', 'memory_usage',
           'load_1_min', 'processor_temperature', 'uptime')
 HA_SYS_IDS = {'sensor.system_monitor_' + k for k in HA_SYS}
+# The smart meter's P1 port, read by a Zuidwijk SlimmeLezer Mini (ESPHome; working in HA since 2026-12-17). Unlike the
+# Envoy's net CT, which misses the batteries' grid charging and selling, this is the grid connection itself: power
+# consumed/produced (W, the meter's own +P/-P) and the four import/export registers (kWh, tariff 1 = low, 2 = normal).
+# Matched by pattern since HA builds the id from the device's area and name. Registers keep 3 decimals (1 Wh): a
+# minute's change is only a few Wh.
+HA_P1_RE = re.compile(r'^sensor\.\w*slimmelezer\w*_(power_(consumed|produced)|energy_(consumed|produced)_tariff_[12])$')
 USAGE_EVERY = 60
 USAGE_KEEP = 7 * 86400
 
@@ -148,7 +155,7 @@ def fetch_states(url=HA_URL, token_file=HA_TOKEN):
                 continue
             out[eid] = (v, a.get('friendly_name') or eid, u)
             continue
-        if not eid.startswith(HA_PREFIXES) or eid.startswith(HA_SKIP) or HA_SKIP_RE.search(eid) or unit not in HA_UNITS:
+        if not (HA_P1_RE.match(eid) or eid.startswith(HA_PREFIXES)) or eid.startswith(HA_SKIP) or HA_SKIP_RE.search(eid) or unit not in HA_UNITS:
             continue
         k, u = HA_UNITS[unit]
         try:
@@ -196,6 +203,11 @@ def fetch_history(t0, t1, ids, url=HA_URL, token_file=HA_TOKEN):
     return out
 
 
+def digits(eid):
+    """Decimals kept for a reading: 3 for the meter's kWh registers, 2 for the HA box's health, else 1."""
+    return 3 if HA_P1_RE.match(eid) and '_energy_' in eid else 2 if eid in HA_SYS_IDS else 1
+
+
 def find_gaps(rows, now):
     """[(t0, t1)]: stretches over GAP_MIN between consecutive readings, within the kept window."""
     return [(a[0], b[0]) for a, b in zip(rows, rows[1:]) if b[0] - a[0] > GAP_MIN and a[0] >= now - USAGE_KEEP]
@@ -236,7 +248,7 @@ def backfill(cur, now, fetch_hist=fetch_history):
                     break
                 v = x
             if v is not None:
-                r[eid] = round(v, 1)
+                r[eid] = round(v, digits(eid))
         if r:
             new.append([t, r])
     cur['rows'] = sorted(cur['rows'] + new, key=lambda r: r[0])
@@ -256,7 +268,7 @@ def update_usage(path, now=None, fetch=fetch_states, fetch_hist=fetch_history):
         got = fetch()
         for eid, (v, name, unit) in got.items():
             ents[eid] = {'name': name, 'unit': unit}
-        rows.append([now, {eid: round(v, 2 if eid in HA_SYS_IDS else 1) for eid, (v, _, _) in got.items()}])
+        rows.append([now, {eid: round(v, digits(eid)) for eid, (v, _, _) in got.items()}])
         cur.update(error=None)
         HA_HEALTH.update(ok_t=now, error=None)
         note_lights(now)

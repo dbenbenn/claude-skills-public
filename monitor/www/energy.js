@@ -98,7 +98,9 @@ function ahead(rows){
 }
 // ---- Home energy, from Home Assistant (energy.py usage_loop): solar, home use and battery power in kW on one
 // chart (+ battery = discharging), the batteries' charge in % on its own. Entities are found by their id pattern.
-const PW = [['--series-5', 'solar', 'solar'], ['--series-1', 'home use', 'home'], ['--series-3', 'battery', 'batt']];
+// Grid (since 2026-12-17): the smart meter's P1 reading via the SlimmeLezer, + = import, - = export. Shown only once the
+// meter's entities are recorded; the Envoy's own grid figures miss the batteries' trading, so they are never charted.
+const PW = [['--series-5', 'solar', 'solar'], ['--series-1', 'home use', 'home'], ['--series-3', 'battery', 'batt'], ['--series-2', 'grid', 'grid']];
 const kw = v => v == null ? '—' : v.toFixed(2);
 function usage(){
   const U = D.usage;
@@ -107,7 +109,11 @@ function usage(){
   const prod = find(/_current_power_production$/), cons = find(/_current_power_consumption$/);
   const bats = E.filter(e => /_encharge_\d+_power$/.test(e)), soc = find(/^sensor\.solar_envoy_\d+_battery$/);
   const stored = find(/_available_battery_energy$/), capE = find(/_battery_capacity$/);
-  const S = {x: [], solar: [], home: [], batt: [], soc: [], kwh: []};
+  const S = {x: [], solar: [], home: [], batt: [], soc: [], kwh: [], grid: []};
+  const p1 = re => find(new RegExp('slimmelezer\\w*_' + re + '$')), gIn = p1('power_consumed'), gOut = p1('power_produced');
+  const regs = d => ['1', '2'].map(n => p1(`energy_${d}_tariff_${n}`)), rIn = regs('consumed'), rOut = regs('produced');
+  const sum = (v, es) => es.every(e => e && v[e] != null) ? es.reduce((a, e) => a + v[e], 0) : null;
+  S.hasGrid = !!gIn;
   const capLast = [...U.rows].reverse().find(r => r[1][capE] != null);
   S.cap = capLast ? capLast[1][capE] : null;                 // kWh (stored from Wh)
   const resE = find(/_reserve_battery_energy$/), resLast = [...U.rows].reverse().find(r => r[1][resE] != null);
@@ -119,11 +125,19 @@ function usage(){
     const b = bats.filter(e => v[e] != null);
     S.batt.push(b.length ? b.reduce((a, e) => a + v[e], 0) / 1000 : null);
     S.soc.push(v[soc] ?? null);
+    S.grid.push(v[gIn] == null ? null : (v[gIn] - (v[gOut] || 0)) / 1000);
     // kWh stored; rows from before it was recorded (2026-12-08) fall back to charge % x capacity
     S.kwh.push(v[stored] ?? (v[soc] != null && S.cap ? v[soc] / 100 * S.cap : null));
   }
   const lastRow = U.rows[U.rows.length - 1][1];
   S.today = {use: lastRow['sensor.house_consumption_today'], solar: lastRow['sensor.solar_production_today']};
+  // today's grid import and export from the meter's registers: now minus the first reading of the day
+  const first = U.rows.find(([t, v]) => day(t) === day(Date.now() / 1000) && sum(v, rIn) != null);
+  if (first && sum(lastRow, rIn) != null) {
+    S.today.imp = sum(lastRow, rIn) - sum(first[1], rIn);
+    S.today.exp = sum(lastRow, rOut) == null ? null : sum(lastRow, rOut) - sum(first[1], rOut);
+    S.today.gridFrom = first[0];
+  }
   S.error = U.error; S.t = U.rows[U.rows.length - 1][0];
   return S;
 }
@@ -162,7 +176,11 @@ function useChart(id, el, keyEl, S, span, height, small, defs, unit, yRange, fmt
   }, [S.x, ...defs.map(([, , k]) => S[k])], el);
   keyEl.innerHTML = keyAt(null);
 }
-const powerDefs = () => PW.map(([c, l, k]) => [c, l, k, k === 'batt' ? battWord : kw]);
+function gridWord(v){ return v == null ? '—' : Math.abs(v) < 0.02 ? '0' : v > 0 ? `${kw(v)} in` : `${kw(-v)} out`; }
+const powerDefs = S => PW.filter(([, , k]) => k !== 'grid' || S.hasGrid).map(([c, l, k]) => [c, l, k, k === 'batt' ? battWord : k === 'grid' ? gridWord : kw]);
+// "grid 3.2 kWh in, 0.1 out today", or "since 19:23" when the day's first reading came after its first minutes
+const gridToday = S => S.today.imp == null ? '' : `grid ${S.today.imp.toFixed(1)} kWh in` + (S.today.exp == null ? '' : `, ${S.today.exp.toFixed(1)} out`) +
+  (S.today.gridFrom - 900 > new Date(S.today.gridFrom * 1000).setHours(0, 0, 0, 0) / 1000 ? ' since ' + hm(S.today.gridFrom) : ' today');
 const powerRange = (u, mn, mx) => [Math.min(0, Math.floor((mn || 0) * 2) / 2), Math.max(0.5, Math.ceil((mx || 0) * 1.1 * 2) / 2)];
 const when = t => (day(t) === day(Date.now()/1000) ? '' : 'tomorrow ') + hm(t);
 
@@ -197,9 +215,10 @@ function drawGlance(){
     $('gv-bat').innerHTML = S.kwh[i] == null ? '—' : `${S.kwh[i].toFixed(1)}<small> / ${S.cap ? S.cap.toFixed(0) : '?'} kWh</small>`;
     $('gs-bat').textContent = (S.soc[i] == null ? '' : `${S.soc[i].toFixed(0)}%`) + (S.reserve != null ? ` · reserve ${S.reserve.toFixed(1)} kWh` : '');
     useChart('g-bat', $('gc-bat'), $('gk-bat'), S, 86400, 128, true, [['--series-3', 'stored', 'kwh', v => v == null ? '—' : v.toFixed(1)]], 'kWh', () => [0, S.cap || 10]);
-    $('gt-use').title = 'From Home Assistant, which reads the Enphase gateway every minute. Battery: out = discharging into the house, in = charging.' +
+    $('gt-use').title = 'From Home Assistant, which reads the Enphase gateway and the smart meter (P1) every minute. Battery: out = discharging, in = charging. Grid: in = import, out = export.' +
+      (gridToday(S) ? ' ' + gridToday(S).replace(/^grid/, 'Grid') + '.' : '') +
       (S.error ? ' Last poll failed: ' + S.error : '');
-    useChart('g-use', $('gc-use'), $('gk-use'), S, 86400, 128, true, powerDefs(), 'kW', powerRange);
+    useChart('g-use', $('gc-use'), $('gk-use'), S, 86400, 128, true, powerDefs(S), 'kW', powerRange);
   }
 }
 
@@ -228,12 +247,14 @@ function drawPage(){
   if (!S) { $('use-sub').textContent = useMsg(); return; }
   const i = S.x.length - 1;
   $('use-sub').textContent = `Now: ${kw(S.home[i])} kW used, ${kw(S.solar[i])} kW solar, battery ${S.batt[i] == null || Math.abs(S.batt[i]) < 0.02 ? 'idle' : battWord(S.batt[i]).replace(' ', ' kW ')} at ${S.soc[i] == null ? '—' : S.soc[i].toFixed(0) + '%'}` +
+    (S.hasGrid ? `, grid ${gridWord(S.grid[i]).replace(' ', ' kW ')}` : '') +
     (S.today.use != null ? `; today ${S.today.use.toFixed(1)} kWh used` : '') + (S.today.solar != null ? `, ${S.today.solar.toFixed(1)} kWh solar` : '') +
+    (gridToday(S) ? `; ${gridToday(S)}` : '') +
     `. Recorded since ${wday(S.x[0])} ${hm(S.x[0])}.` + (S.error ? ' Last poll failed: ' + S.error : '');
   const us = $('use-ranges'), span = urange === '7d' ? 7 * 86400 : 86400;
   us.innerHTML = [['24h', '24 hours'], ['7d', '7 days']].map(([v, l]) => `<button type="button" data-v="${v}" aria-pressed="${v === urange}">${l}</button>`).join('');
   us.onclick = e => { const b = e.target.closest('button'); if (!b) return; urange = b.dataset.v; store.set('urange', urange); drawPage(); };
-  useChart('p-use', $('c-use'), $('k-use'), S, span, 280, false, powerDefs(), 'kW', powerRange);
+  useChart('p-use', $('c-use'), $('k-use'), S, span, 280, false, powerDefs(S), 'kW', powerRange);
   const pct = i => S.soc[i ?? S.x.length - 1];
   useChart('p-soc', $('c-soc'), $('k-soc'), S, span, 150, false, [['--series-3', 'stored', 'kwh', v => v == null ? '—' : v.toFixed(1)]], 'kWh',
     () => [0, S.cap || 10]);
