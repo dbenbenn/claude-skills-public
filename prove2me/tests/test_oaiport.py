@@ -236,7 +236,9 @@ def test_simp_closes_a_numeral_le_infty_with_the_compat_block(tmp_path):
     from p2mlib import carve as C
     block, _ = O.compat_block(open(O_COMPAT, encoding='utf-8').read())
     f = tmp_path / 'OfNatInfty.lean'
-    f.write_text('import Mathlib\nopen scoped ContDiff\n\n' + block + '\n'
+    # the scope after the block, as in a port (Compat.lean is imports + block; files open scopes after
+    # importing it): before it, ContDiff's `ω` notation broke the block's `fun ω =>` lemmas (q251, q258)
+    f.write_text('import Mathlib\n\n' + block + '\nopen scoped ContDiff\n'
                  'example : (2 : WithTop ℕ∞) ≤ ∞ := by simp\n'
                  'example : (3 : WithTop ℕ∞) ≤ ∞ := by simp\n', encoding='utf-8')
     out = C.compile_file(str(f), None, str(tmp_path / 'olean'))
