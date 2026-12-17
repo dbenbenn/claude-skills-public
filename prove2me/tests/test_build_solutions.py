@@ -106,7 +106,10 @@ def test_diagnostic_commands_are_dropped(tmp_path):
     assert '#print' not in text
 
 
+# `alias` is Batteries syntax: without the import merge's parse check (13b5bf0, 2026-10-18) refused the file
+# before the alias was ever looked at
 AMBIG = '''import Solutions.X.Statements
+import Batteries.Tactic.Alias
 
 namespace A.P5
 
