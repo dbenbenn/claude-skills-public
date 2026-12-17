@@ -140,6 +140,33 @@ function drawMode(){
     (planStale() ? ` <b>The latest plan is from ${esc(wday(Date.parse(B.plan.created) / 1000))}, too old to follow</b>, so the planner leaves the battery at its normal reserve until it makes a new one.` : '');
 }
 
+// What the grid meter says about today (2026-12-17: the smart meter's P1 port, read by a SlimmeLezer into Home Assistant;
+// the Enphase gateway's own grid figures miss the battery's trading). From the meter's import/export registers in the
+// monitor's minute readings, each minute's kWh priced at its quarter's price. Bought electricity costs market + VAT +
+// energy tax (no supplier fees). Sold: the same price until net metering ends on 2027-01-01, then the bare market price,
+// a guess at a dynamic contract's feed-in rate.
+const NET_METERING_END = Date.parse('2027-01-01T00:00:00+01:00') / 1000;
+const kwhs = v => v.toFixed(Math.abs(v) < 1 ? 2 : 1);
+function gridToday(){
+  const U = E && E.usage;
+  if (!U || !(U.rows || []).length) return null;
+  const ids = Object.keys(U.entities || {}), reg = d => ['1', '2'].map(n => ids.find(e => new RegExp(`slimmelezer\\w*_energy_${d}_tariff_${n}$`).test(e)));
+  const rIn = reg('consumed'), rOut = reg('produced'), all = [...rIn, ...rOut];
+  if (all.some(e => !e)) return null;
+  const sum = (v, es) => es.reduce((a, e) => a + v[e], 0), P = new Map(prices().map(r => [r[0], r]));
+  const pts = U.rows.filter(([t, v]) => day(t) === day(nowS()) && all.every(e => v[e] != null));
+  if (pts.length < 2) return null;
+  const G = {from: pts[0][0], imp: 0, exp: 0, cost: 0, priced: true};
+  for (let i = 1; i < pts.length; i++) {
+    const [t0, a] = pts[i - 1], [t1, b] = pts[i], di = sum(b, rIn) - sum(a, rIn), de = sum(b, rOut) - sum(a, rOut);
+    G.imp += di; G.exp += de;
+    const r = P.get(Math.floor((t0 + t1) / 2 / Q) * Q);
+    if (!r) { G.priced = false; continue; }
+    G.cost += di * consumer(r) - de * (t1 < NET_METERING_END ? consumer(r) : r[1]);
+  }
+  return G;
+}
+
 function drawNow(tl){
   const S = battery(), r = prices().find(x => x[0] <= nowS() && nowS() < x[0] + Q), tiles = [];
   if (S && S.now.soc != null) {
@@ -172,6 +199,16 @@ function drawNow(tl){
       (nxt ? ` Next: ${esc(stepText(nxt).what.charAt(0).toLowerCase() + stepText(nxt).what.slice(1))} from ${at(nxt.s)}.`
            : ' Nothing special planned after that.') + `</p></div>`);
   } else tiles.push(`<div class="tile"><div class="lab">What the plan says now</div><div class="big">Normal</div><p>No current plan, so the battery just works as usual.</p></div>`);
+  const G = gridToday();
+  if (G) {
+    const since = G.from - Q > midnight(nowS()) ? ` since ${hm(G.from)}` : ' today';
+    tiles.push(`<div class="tile"><div class="lab">Electricity${since}, from the meter</div><div class="big">` +
+      (G.priced ? `€${Math.abs(G.cost).toFixed(2)} <small>${G.cost < 0 ? 'earned' : 'spent'}</small>` : '—') + `</div>` +
+      `<p>Bought ${kwhs(G.imp)} kWh from the grid, sold ${kwhs(G.exp)} kWh back. ` +
+      `<span class="hint">From the electricity meter itself, priced per quarter hour with tax but without the supplier's fees` +
+      (nowS() < NET_METERING_END ? '; electricity sold back counts at the same price as bought until 1 January 2027' : '; electricity sold back counts at the bare market price') +
+      (G.priced ? '' : '; some quarters have no price, so no total') + `.</span></p></div>`);
+  }
   $('now').innerHTML = tiles.join('');
 }
 
