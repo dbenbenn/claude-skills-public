@@ -95,7 +95,7 @@ from p2mlib import oaiport as O  # noqa: E402
 COMPAT = os.path.join(os.path.dirname(HERE), 'lean', 'compat_4_34.lean')
 
 KEEP_KEYS = ('patches', 'external_theorems', 'frozen', 'pinned', 'extra_olean_modules', 'repaired',
-             'instance_names', 'measured', 'bundles_import_statements', 'literal_patches', 'collapse_mathlib')
+             'instance_names', 'measured', 'bundles_import_statements', 'literal_patches', 'collapse_mathlib', 'library_namespaces')
 
 
 def opt(argv, name, default=None):
