@@ -4458,6 +4458,16 @@ def test_an_open_of_a_dead_own_namespace_is_known_to_the_carver():
     assert not C.own_dead_ns(NS(proj_ns=set()), 'GRHLean.Filter')   # no own roots configured
 
 
+def test_an_open_of_a_namespace_the_library_also_owns_is_kept():
+    # q848 (2026-12-17): `open scoped Matrix Matrix.Norms.Operator Kronecker` lost its middle token in
+    # bundles lacking the project's one scoped instance in that namespace; config `library_namespaces`
+    from types import SimpleNamespace as NS
+    g = NS(library_namespaces={'Matrix.Norms.Operator'})
+    assert C.library_ns(g, 'Matrix.Norms.Operator')
+    assert not C.library_ns(g, 'Matrix')
+    assert not C.library_ns(NS(), 'Matrix.Norms.Operator')
+
+
 def test_a_prelude_module_is_bundled_first_and_everything_imports_it(g):
     # GRHLean (2026-11-27): Base's global `attribute [instance low] Classical.propDecidable` names no
     # declaration of the carve, so bundle GRHLean006, which needed none of Base's declarations, lost it

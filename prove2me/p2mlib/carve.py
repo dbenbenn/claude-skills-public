@@ -3871,6 +3871,14 @@ def own_dead_ns(g, x):
     return x not in g.proj_ns and any(x == r or x.startswith(r + '.') for r in roots)
 
 
+def library_ns(g, x):
+    """Is x a namespace the config (`library_namespaces`) says the library also owns, as a scope
+    (q848 2026-12-17: `open scoped Matrix.Norms.Operator`, where Mathlib's scope shares its name with a
+    project namespace holding one scoped instance: a bundle without that instance had the token
+    dropped, and every `‖A‖` on a matrix then failed "Norm (Matrix ..)")? Its `open` is left as written."""
+    return x in (getattr(g, 'library_namespaces', None) or ())
+
+
 class Carver:
     """Cut declarations out of a development's modules, keeping the context they need.
 
@@ -4864,6 +4872,8 @@ class Carver:
             # closed, like proj_ns). Keeping every reading doubled `prior` per token, 2^k strings
             # for an `open` of k tokens (q247 2026-11-11: carve gen at 40 GiB on one stub)
             prior += [x for x in cands if (x in g.ns_stems or x in alive) and x not in prior]
+            if any(library_ns(g, x) for x in cands):
+                continue                      # the library's scope as well: left as written
             known = [x for x in cands if x in g.proj_ns or x in g.ext_ns or own_dead_ns(g, x)]
             if not known:
                 continue                      # Mathlib's, say: carving cannot change it

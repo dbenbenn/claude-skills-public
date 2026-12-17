@@ -73,6 +73,8 @@ CONFIG.json (paths may use ~):
                                               # the bundles of these modules (their global attributes)
    "own_namespaces": ["GRHLean"],             # the project's own roots: an `open` of a namespace under them
                                               # that no carved declaration creates is dropped (GRHLean005)
+   "library_namespaces": ["Matrix.Norms.Operator"],   # project namespaces the library also owns as a
+                                              # scope: an `open` of one is never dropped (q848)
    "statement_suffix": "_s2",                 # published names <name>_s2 (a fresh split of a
                                               # development whose earlier split took the names)
    "statement_suffixes": {"A.b": "_m"},       # one statement published again as A.b_m (q151)
@@ -277,6 +279,7 @@ def load_graph(cfg):
     # a native tree: files carry the Definitions imports of the theorem stubs their modules import
     g.stub_definitions = bool(cfg.get('carry_stub_definitions'))
     g.own_namespaces = list(cfg.get('own_namespaces') or ())
+    g.library_namespaces = set(cfg.get('library_namespaces') or ())
     return g
 
 
