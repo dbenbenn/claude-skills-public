@@ -59,7 +59,7 @@ Tests run inside `hermetic` (no network, empty home, only this repository writab
 
 ```
 hermetic python3 -m pytest tests/              # unit + offline (minutes)
-L="-e P2M_LEAN -r ~/.elan -r ~/claude/prove2me_workspace -r ~/claude/claude-private/tools/lean-cap"
+L="--lean -e P2M_LEAN -r ~/claude/prove2me_workspace -r ~/claude/claude-private/tools/lean-cap"   # --lean: under the Lean cap
 P2M_LEAN=1 hermetic $L python3 -m pytest tests/                  # + Lean: LeanInfo, golden rebuilds, assembly
 P2M_LEAN=1 P2M_LIVE=1 hermetic $L -e P2M_LIVE --net python3 -m pytest tests/  # + read-only live platform checks
 ```
