@@ -654,7 +654,7 @@ def cmd_bundle_prose(argv):
 # ---------------------------------------------------------------- checking the text
 
 IDENT = re.compile(r"[A-Za-z_][\w'.₀-₉ᵢ]*")
-SKIP = {'theorem', 'lemma', 'def', 'fun', 'by', 'sorry', 'import', 'Type', 'Prop', 'True', 'False',
+SKIP = {'theorem', 'lemma', 'def', 'fun', 'by', 'sorry', 'axiom', 'import', 'Type', 'Prop', 'True', 'False',
         'solution', 'type_of', 'set_option', 'rfl', 'simp', 'true', 'false'}
 
 

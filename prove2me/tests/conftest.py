@@ -13,6 +13,16 @@ SCRIPTS = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__)
 sys.path.insert(0, SCRIPTS)
 sys.path.insert(0, os.path.dirname(SCRIPTS))          # p2mlib
 
+# Tests never see the real prove2.me workspace (2026-12-17, hermetic test runs): scripts resolve it at import
+# (stage_auditor.WS), so an empty skeleton is set here, before any test module imports them. The `lean` tests
+# (P2M_LEAN=1) need the real one and keep whatever P2M_WORKSPACE says.
+if not os.environ.get('P2M_LEAN'):
+    import tempfile
+    _ws = tempfile.mkdtemp(prefix='p2m-test-ws-')
+    for _d in ('Theorems', 'Solutions'):
+        os.makedirs(os.path.join(_ws, _d))
+    os.environ['P2M_WORKSPACE'] = _ws
+
 
 def fake_olean(path, payload=64):
     """Write `path` as a minimal .olean that p2mlib.leaninfo.olean_ok accepts: the `olean` header, a base

@@ -142,6 +142,7 @@ def test_quiet_groups_unbacked_by_two_levels(world, monkeypatch, capsys):
     write(os.path.join(world['ws'], 'Solutions', 'top.lean'), 'theorem top_new_thing_here : True := trivial\n')
     monkeypatch.setattr(WA, 'workspace', lambda: world['ws'])
     monkeypatch.setattr(WA, 'find_repos', lambda: [world['repo']])
+    monkeypatch.setattr(WA, 'mission_repos', lambda **kw: [])     # not the real ~/claude
     monkeypatch.setattr(WA, 'github', lambda url: True)
     monkeypatch.setattr(WA, 'CACHE', None)
     WA.main(['--quiet'])
