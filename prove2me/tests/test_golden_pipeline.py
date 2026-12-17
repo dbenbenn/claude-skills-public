@@ -46,8 +46,34 @@ def params():
         yield pytest.param(c, marks=marks, id=c)
 
 
+def golden_imports():
+    """The workspace modules (Definitions., Theorems.) the golden cases' sources import."""
+    out = set()
+    for c in CASES:
+        src = os.path.join(GOLDEN, c, 'src')
+        for f in os.listdir(src):
+            for m in re.findall(r'^import\s+(\S+)', open(os.path.join(src, f), encoding='utf-8').read(), re.M):
+                if m.startswith(('Definitions.', 'Theorems.')):
+                    out.add(m)
+    return sorted(out)
+
+
+@pytest.fixture(scope='module')
+def golden_imports_built():
+    """Build what the goldens import first: merge parses each module against its imports' .oleans, and the
+    live workspace keeps only what someone built lately (2026-12-17: Def_MooreTrees and three more had no
+    .olean, so both cases failed MERGE-FAIL). ~40 s; run the suite with `hermetic -o <workspace>` so the
+    build lands in a throwaway overlay, not the workspace."""
+    from prune_solution import _workspace
+    mods = golden_imports()
+    if mods:
+        r = subprocess.run(['lake', 'build'] + mods, cwd=_workspace(), capture_output=True, text=True)
+        if r.returncode != 0:
+            pytest.fail('building the golden imports failed:\n' + (r.stdout + r.stderr)[-3000:])
+
+
 @pytest.mark.parametrize('case', params())
-def test_rebuild_matches_accepted(case, tmp_path):
+def test_rebuild_matches_accepted(case, tmp_path, golden_imports_built):
     import build_solutions as B
     from prune_solution import _workspace
     meta = json.load(open(os.path.join(GOLDEN, case, 'meta.json')))
