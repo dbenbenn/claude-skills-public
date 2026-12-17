@@ -1483,6 +1483,26 @@ def test_split_many_skips_a_piece_with_nothing_to_promote_when_asked(g, monkeypa
     assert Q['pieces']['CD.top_pick'] == P['pieces']['CD.top_pick']
 
 
+def test_split_many_halves_the_proof_closure_not_the_extra_roots(g):
+    # q853 (2026-12-17): a 147 s piece (gseal_cN) asked for 2 parts came back "0 new statements": the target was
+    # half the recorded keep, which counts the instances and attributed lemmas extra_roots adds, while
+    # split_piece compares only the proof's closure (fresh) with it; with those roots half the cost the
+    # closure already met the target and nothing was promoted. The target is the closure's cost / parts.
+    import importlib.util
+    spec = importlib.util.spec_from_file_location('carve_cli_t2', os.path.join(os.path.dirname(HERE), 'scripts', 'carve.py'))
+    CLI = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(CLI)
+    P = _whole_plan(g)
+    cost = dict(C.size_costs(g, bytes_per_second=10000))
+    kit = C._PieceKit(g, P, cost, 'schedule')
+    extra = set(P['pieces']['CD.main']['keep']) - kit.fresh('CD.main')
+    assert 'CD.simpA' in extra
+    cost['CD.simpA'] = 0.2                           # the extra roots outweigh the closure
+    Q, done, un = CLI.split_many(g, P, 'CD.main=2', cost, {'chunker': 'schedule'}, skip_unsplittable=True)
+    assert done.get('CD.main'), done
+    assert C.check_plan(g, Q) == []
+
+
 def test_gen_applies_recorded_repairs(tmp_path):
     # carve_measure cuts a failing context command and records the cut in work/repairs.json;
     # Boone-Higman (2026-10-24): a later `carve.py gen` rewrote the bundle without the cut, so the

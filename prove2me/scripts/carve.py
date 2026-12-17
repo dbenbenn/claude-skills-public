@@ -543,8 +543,11 @@ def split_many(g, P, specs, cost, cfg, parts=2.0, skip_unsplittable=False):
         n, _, k = spec.partition('=')
         if n not in Q['pieces']:
             raise C.CarveError('%s has no piece in the plan' % n)
-        keep = Q['pieces'][n]['keep']
-        target = sum(cost.get(x, 0.0) for x in keep) / max(float(k) if k else parts, 1.0)
+        # split_piece compares the proof's own closure (fresh) with the target; the recorded keep also counts
+        # the instances and attributed lemmas extra_roots adds, and a target from it could already be met
+        # (q853: a 147 s piece asked for 2 parts promoted nothing)
+        kit = C._PieceKit(g, Q, cost, cfg.get('chunker', 'bands'))
+        target = kit.pcost(kit.fresh(n)) / max(float(k) if k else parts, 1.0)
         try:
             Q, new = C.split_piece(g, Q, n, target, cost, cfg.get('chunker', 'bands'),
                                    cfg.get('promote_private', ()),
