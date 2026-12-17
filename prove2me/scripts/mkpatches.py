@@ -209,9 +209,10 @@ def why_missing_names(why, texts, ws):
 
 
 def port_folder(pristine, repaired, ws):
-    """The workspace's Solutions/<FOLDER> PRISTINE was copied from: a folder holding every PRISTINE module
-    by name, the one holding one of them with PRISTINE's or REPAIRED's text when several do; None when
-    no folder or no single one fits."""
+    """The workspace's Solutions/<FOLDER> PRISTINE was copied from: the one folder holding every PRISTINE
+    module by name and one of them with PRISTINE's or REPAIRED's text; None when no folder or no single one
+    fits. The text is checked even for a single folder: a bare name match took an unrelated port for it
+    (2026-12-17: a two-line A.lean matched the live Solutions/CtInst, whose A.lean is 14 KB)."""
     names = set(pristine) - set(GENERATED)
     if not names:
         return None
@@ -223,17 +224,17 @@ def port_folder(pristine, repaired, ws):
             continue
         if names <= have:
             cands.append(d.rstrip(os.sep))
-    if len(cands) > 1:
-        def same(d):
-            for f in names:
-                try:
-                    t = open(os.path.join(d, f), encoding='utf-8').read()
-                except OSError:
-                    continue
-                if t == pristine[f] or t == repaired.get(f):
-                    return True
-            return False
-        cands = [d for d in cands if same(d)]
+
+    def same(d):
+        for f in names:
+            try:
+                t = open(os.path.join(d, f), encoding='utf-8').read()
+            except OSError:
+                continue
+            if t == pristine[f] or t == repaired.get(f):
+                return True
+        return False
+    cands = [d for d in cands if same(d)]
     return cands[0] if len(cands) == 1 else None
 
 

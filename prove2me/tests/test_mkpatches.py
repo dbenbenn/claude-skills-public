@@ -267,3 +267,7 @@ def test_port_folder_found_in_the_workspace(tmp_path):
     assert M.port_folder({'A.lean': 'mine\n'}, {'A.lean': 'fixed\n'}, str(ws)) == str(ws / 'Solutions' / 'Mine')
     assert M.port_folder({'A.lean': 'x\n'}, {'A.lean': 'third\n'}, str(ws)) == str(ws / 'Solutions' / 'Third')
     assert M.port_folder({'Z.lean': 'x\n'}, {}, str(ws)) is None
+    # Other alone holds C.lean, but not this text: a name alone is no match (the live CtInst, 2026-12-17)
+    (ws / 'Solutions' / 'Other' / 'C.lean').write_text('theirs\n')
+    assert M.port_folder({'C.lean': 'mine\n'}, {'C.lean': 'fixed\n'}, str(ws)) is None
+    assert M.port_folder({'C.lean': 'theirs\n'}, {}, str(ws)) == str(ws / 'Solutions' / 'Other')
