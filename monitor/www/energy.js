@@ -121,9 +121,13 @@ function usage(){
   for (const [t, v] of U.rows) {
     S.x.push(t);
     S.solar.push(v[prod] == null ? null : Math.max(0, v[prod]) / 1000);    // the Envoy reads a few W negative at night
-    S.home.push(v[cons] == null ? null : v[cons] / 1000);
     const b = bats.filter(e => v[e] != null);
     S.batt.push(b.length ? b.reduce((a, e) => a + v[e], 0) / 1000 : null);
+    // Home use (2026-12-18): the Envoy's "consumption" is its net CT plus solar, but that CT is wired as a house-load CT
+    // (it sees neither solar nor the batteries), so it counts solar twice. With the P1 meter, use the energy balance
+    // grid + solar + battery out instead; rows from before the meter keep the Envoy's figure.
+    const sol = v[prod] == null ? 0 : Math.max(0, v[prod]) / 1000, bt = S.batt[S.batt.length - 1];
+    S.home.push(v[gIn] != null && bt != null ? (v[gIn] - (v[gOut] || 0)) / 1000 + sol + bt : v[cons] == null ? null : v[cons] / 1000);
     S.soc.push(v[soc] ?? null);
     S.grid.push(v[gIn] == null ? null : (v[gIn] - (v[gOut] || 0)) / 1000);
     // kWh stored; rows from before it was recorded (2026-12-08) fall back to charge % x capacity
@@ -131,6 +135,17 @@ function usage(){
   }
   const lastRow = U.rows[U.rows.length - 1][1];
   S.today = {use: lastRow['sensor.house_consumption_today'], solar: lastRow['sensor.solar_production_today']};
+  // HA's house_consumption_today is built from the Envoy's consumption, which counts solar twice (see above): on a day the
+  // meter covers from its first quarter hour, sum the minute home-use values instead (gaps over 5 min are not bridged)
+  const d0 = new Date().setHours(0, 0, 0, 0) / 1000, i0 = S.x.findIndex(t => t >= d0);
+  if (S.hasGrid && i0 >= 0 && S.x[i0] - d0 < 900 && U.rows[i0][1][gIn] != null) {
+    let kwh = 0;
+    for (let i = i0 + 1; i < S.x.length; i++) {
+      const dt = S.x[i] - S.x[i - 1];
+      if (dt <= 300 && S.home[i] != null && S.home[i - 1] != null) kwh += (S.home[i] + S.home[i - 1]) / 2 * dt / 3600;
+    }
+    S.today.use = kwh;
+  }
   // today's grid import and export from the meter's registers: now minus the first reading of the day
   const first = U.rows.find(([t, v]) => day(t) === day(Date.now() / 1000) && sum(v, rIn) != null);
   if (first && sum(lastRow, rIn) != null) {
