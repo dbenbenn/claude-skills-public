@@ -53,3 +53,7 @@ p.more.card{padding:10px 16px}
 h2 .solo{font-size:12px;font-weight:400;margin-left:10px;color:var(--series-1);text-decoration:none}h2 .solo:hover{text-decoration:underline}
 .runbox{margin-top:8px}.runbox summary{cursor:pointer}
 body[data-view="section"] main{max-width:900px}
+/* hovering must not reflow the key (2026-12-20, dbenbenn: "latest" is shorter than "23:11 CET", so the Memory key
+   wrapped and unwrapped as the mouse moved, and the charts jumped): reserve the widest each value gets */
+.u-legend .u-value{display:inline-block;min-width:8ch}
+.u-legend .u-series:first-child .u-value{min-width:21ch}
