@@ -164,6 +164,8 @@ move to `warnings`, shown amber under "Superseded: <why>" with links to the newe
 section leaves Needs you (`monitor.queue_batch`, `load_sections(..., superseded)`). The batch is found from the
 section id (`<batch>`, `headless-<batch>`), an owner `queue worker <batch>`, or a worker-log link.
 
+**Compression** (2026-12-20): responses of 1 KiB or more go out gzipped (level 5) when the browser accepts it (`gzipped`; status.json's compressed copy is kept between samples). dbenbenn saw the glance charts take ~10 s to appear: status.json (~2 MB) shared the Tailscale link with energy.json (~16 MB); now ~0.25 and ~0.45 MB.
+
 **Routes** (all in `monitor.py`; page files under `www/` are read per request, so page changes need no restart):
 `/` and `/page/<name>.html` (= `www/<name>.html`), any other `www/` path with extension .js .css .html .svg .png
 .ico (plain path segments only, nothing resolving outside `www/`), `/status.json` (now with `quota.series` rows

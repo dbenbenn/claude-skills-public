@@ -8,6 +8,7 @@ shows; handy for reading from a shell). No Claude involvement: it runs as the sy
 monitor.service."""
 import datetime
 import glob
+import gzip
 import json
 import os
 import re
@@ -930,6 +931,26 @@ def publish_slots_body():
         return b'{"missing": true}'
 
 
+# Responses are gzipped (2026-12-20, dbenbenn: the top charts sometimes took ~10 s to appear). status.json is
+# ~2 MB and energy.json ~16 MB of JSON, fetched together on load; over Tailscale from a phone or Wi-Fi the 16 MB
+# shared the line with status.json, which the glance charts wait for. Gzip makes them ~0.25 and ~0.4 MB. The
+# compressed copy of a body that is reused (status.json between samples, cached agents.json) is kept.
+GZIP_MIN = 1024
+_GZ = {'src': None, 'gz': None}
+_GZ_LOCK = threading.Lock()
+
+
+def gzipped(body):
+    with _GZ_LOCK:
+        if _GZ['src'] is body:
+            return _GZ['gz']
+    gz = gzip.compress(body, 5, mtime=0)
+    if body is State.status:              # the one big body every page polls
+        with _GZ_LOCK:
+            _GZ['src'], _GZ['gz'] = body, gz
+    return gz
+
+
 def post_request(headers, body):
     """(status, reply) for POST /request: queue {action, key} as a file for the service `kind` names:
     the mission tracker (MONITOR_HOME/requests/, the default) or the hand-off service
@@ -1018,9 +1039,16 @@ class Handler(BaseHTTPRequestHandler):
                 body, ctype = f
         except Exception as e:                 # a bad request must not kill the thread's connection silently
             code, body, ctype = 500, repr(e).encode(), 'text/plain'
+        enc = None
+        if len(body) >= GZIP_MIN and re.search(r'\bgzip\b', self.headers.get('Accept-Encoding', '')) \
+                and not ctype.startswith(('image/png',)):
+            body, enc = gzipped(body), 'gzip'
         self.send_response(code)
         self.send_header('Content-Type', ctype)
         self.send_header('Cache-Control', 'no-store')
+        self.send_header('Vary', 'Accept-Encoding')
+        if enc:
+            self.send_header('Content-Encoding', enc)
         self.send_header('Content-Length', str(len(body)))
         for k, v in extra.items():
             self.send_header(k, str(v))

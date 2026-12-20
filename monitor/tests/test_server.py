@@ -214,3 +214,20 @@ def test_handoffs_route_and_requests(server, tmp_path, monkeypatch):
     # Retry submit is the mission tracker's only
     assert post(base, '/request', {'action': 'submit', 'key': 'gm', 'kind': 'handoff'})[0] == 400
     assert post(base, '/request', {'action': 'submit', 'key': 'gm'})[0] == 202
+
+
+def test_large_bodies_are_gzipped_when_the_client_accepts_it(server, monkeypatch):
+    import gzip
+    base, _ = server
+    big = json.dumps({'rows': list(range(5000))}).encode()
+    monkeypatch.setattr(M.State, 'status', big)
+    code, body, h = get(base, '/status.json')                 # no Accept-Encoding: plain
+    assert code == 200 and body == big and h.get('Content-Encoding') is None
+    for _ in range(2):                                          # second time from the kept copy
+        r = urllib.request.urlopen(urllib.request.Request(base + '/status.json', headers={'Accept-Encoding': 'gzip, br'}))
+        z = r.read()
+        assert r.headers['Content-Encoding'] == 'gzip' and int(r.headers['Content-Length']) == len(z) < len(big)
+        assert gzip.decompress(z) == big
+    monkeypatch.setattr(M.State, 'status', b'{"ok": true}')   # small: not worth it
+    r = urllib.request.urlopen(urllib.request.Request(base + '/status.json', headers={'Accept-Encoding': 'gzip'}))
+    assert r.headers.get('Content-Encoding') is None and r.read() == b'{"ok": true}'
