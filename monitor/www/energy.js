@@ -53,7 +53,7 @@ const nowHook = u => {
 const wd = t => new Date(t*1000).toLocaleDateString('en-GB', {timeZone: TZ, weekday: 'short'});
 function keyHtml(r, t, small){
   const when = r ? `<span class="gkt">${esc((t && day(t) !== day(Date.now()/1000) ? (small ? wd(t) : wday(t)) + ' ' : '') + hm(r[0]) + '–' + hm(r[0] + Q))}</span>` : '<span class="gkt"></span>';
-  return when + SERIES.map(([c, l, f]) => `<span><i style="background:var(${c})"></i>${esc(l)} <b>${r ? ct(f(r)) : '—'}</b></span>`).join('') +
+  return when + SERIES.map(([c, l, f]) => `<span><i style="background:var(${c})"></i>${esc(l)} <b class="vn">${r ? ct(f(r)) : '—'}</b></span>`).join('') +
     '<span>ct/kWh</span>';
 }
 
@@ -174,7 +174,7 @@ function useChart(id, el, keyEl, S, span, height, small, defs, unit, yRange, fmt
   const now = Date.now() / 1000, x0 = now - span;
   const ax = {stroke: css('--text-muted'), grid: {stroke: css('--grid'), width: 1}, font: small ? '10.5px system-ui' : '11.5px system-ui'};
   const keyAt = i => `<span class="gkt">${i == null ? 'latest' : esc((day(S.x[i]) !== day(now) ? (small ? wd(S.x[i]) : wday(S.x[i])) + ' ' : '') + hm(S.x[i]))}</span>` +
-    defs.map(([c, l, k, f]) => `<span><i style="background:var(${c})"></i>${esc(l)} <b>${(f || fmt)(S[k][i ?? S.x.length - 1])}</b></span>`).join('') + `<span>${unit}</span>`;
+    defs.map(([c, l, k, f]) => `<span><i style="background:var(${c})"></i>${esc(l)} <b class="${f === battWord || f === gridWord ? 'vw' : 'vn'}">${(f || fmt)(S[k][i ?? S.x.length - 1])}</b></span>`).join('') + `<span>${unit}</span>`;
   if (charts[id]) charts[id].destroy();
   charts[id] = new uPlot({
     width: Math.max(200, el.clientWidth), height,

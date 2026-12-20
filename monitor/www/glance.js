@@ -38,7 +38,7 @@ function setTile(id, {value, sub, level}){
 // the key line under a chart's title: one swatch and value per series, at the cursor (with its time) or the latest sample
 function setKey(id, t, items){
   const when = `<span class="gkt">${t == null || t === 'now' ? 'latest' : esc(fmtT(t))}</span>`;   // always there: see .gkt
-  $id('gk-' + id).innerHTML = when + items.map(([c, l, v, dashed]) => `<span><i${dashed ? ` class="dash" style="border-color:var(${c})"` : ` style="background:var(${c})"`}></i>${esc(l)} <b>${v}</b></span>`).join('');
+  $id('gk-' + id).innerHTML = when + items.map(([c, l, v, dashed]) => `<span><i${dashed ? ` class="dash" style="border-color:var(${c})"` : ` style="background:var(${c})"`}></i>${esc(l)} <b class="vn">${v}</b></span>`).join('');
 }
 
 function gChart(id, height, series, data, yRange, yLabel, onCursor){
