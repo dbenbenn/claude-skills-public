@@ -77,3 +77,9 @@ a.gt:hover{border-color:var(--text-muted)}
 #energy-glance:empty{display:none}
 .e-wait{margin:auto 0;padding:20px 0;text-align:center;color:var(--text-muted);font-size:13px}
 .gkey i.dash{background:none;border-top:2px dashed;height:0;width:12px;border-radius:0;vertical-align:3px}
+/* the time slot is always there ("latest" when not hovering) and as wide as its longest value, so moving the mouse
+   never reflows a key and the charts below it do not jump (dbenbenn 2026-12-20) */
+.gkey .gkt{display:inline-block;min-width:6ch}
+#gk-price .gkt{min-width:15ch}
+#gk-quota .gkt{min-width:21ch}
+#gk-use .gkt,#gk-bat .gkt{min-width:9ch}

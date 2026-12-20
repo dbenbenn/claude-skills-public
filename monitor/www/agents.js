@@ -227,7 +227,7 @@ function quotaKey(id, u, xs, ys){
   let j = xs.length - 1;
   if (t != null) { while (j > 0 && xs[j] > t) j--; if (xs[j] > t) j = -1; }
   const v = j >= 0 && !(t > xs[xs.length - 1]) ? ys[j] : null;   // right of now (up to the next reset) has no value yet
-  k.innerHTML = (t == null ? '' : `<span class="gkt">${esc(fmtAt(t))}</span>`) +
+  k.innerHTML = `<span class="gkt">${t == null ? 'latest' : esc(fmtAt(t))}</span>` +
     `<span><i style="background:var(--series-1)"></i>7-day <b>${v == null ? '—' : v.toFixed(1) + '%'}</b></span>`;
 }
 

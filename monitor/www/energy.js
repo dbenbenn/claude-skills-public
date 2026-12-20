@@ -48,8 +48,11 @@ const nowHook = u => {
   c.restore();
 };
 
-function keyHtml(r, t){
-  const when = r ? `<span class="gkt">${esc((t && day(t) !== day(Date.now()/1000) ? wday(t) + ' ' : '') + hm(r[0]) + '–' + hm(r[0] + Q))}</span>` : '';
+// small (the main page's tile): the weekday alone for another day, so the hovered key stays on one line (dbenbenn
+// 2026-12-20: "Mon 21 Dec 23:00–23:15" wrapped and the chart jumped as the mouse moved)
+const wd = t => new Date(t*1000).toLocaleDateString('en-GB', {timeZone: TZ, weekday: 'short'});
+function keyHtml(r, t, small){
+  const when = r ? `<span class="gkt">${esc((t && day(t) !== day(Date.now()/1000) ? (small ? wd(t) : wday(t)) + ' ' : '') + hm(r[0]) + '–' + hm(r[0] + Q))}</span>` : '<span class="gkt"></span>';
   return when + SERIES.map(([c, l, f]) => `<span><i style="background:var(${c})"></i>${esc(l)} <b>${r ? ct(f(r)) : '—'}</b></span>`).join('') +
     '<span>ct/kWh</span>';
 }
@@ -78,12 +81,12 @@ function priceChart(id, el, keyEl, rows, height, small){
     series: [{}, ...SERIES.map(([c]) => ({stroke: css(c), width: 2, points: {show: false}, paths: uPlot.paths.stepped({align: 1})}))],
     hooks: {draw: [nowHook], setCursor: [u => {
       const i = (u.cursor.left < 0 || u.cursor.left > u.over.clientWidth) ? null : u.cursor.idx, r = i == null ? cur(rows) : pts[Math.min(i, pts.length - 2)];
-      keyEl.innerHTML = keyHtml(r, r && r[0]);
+      keyEl.innerHTML = keyHtml(r, r && r[0], small);
     }]},
   };
   if (charts[id]) charts[id].destroy();
   charts[id] = new uPlot(opts, data, el);
-  keyEl.innerHTML = keyHtml(cur(rows), null);
+  keyEl.innerHTML = keyHtml(cur(rows), null, small);
 }
 
 const cur = rows => { const now = Date.now() / 1000; return rows.find(r => r[0] <= now && now < r[0] + Q) || null; };
@@ -170,7 +173,7 @@ function battWord(v){ return v == null ? '—' : Math.abs(v) < 0.02 ? 'idle' : v
 function useChart(id, el, keyEl, S, span, height, small, defs, unit, yRange, fmt){
   const now = Date.now() / 1000, x0 = now - span;
   const ax = {stroke: css('--text-muted'), grid: {stroke: css('--grid'), width: 1}, font: small ? '10.5px system-ui' : '11.5px system-ui'};
-  const keyAt = i => (i == null ? '' : `<span class="gkt">${esc((day(S.x[i]) !== day(now) ? wday(S.x[i]) + ' ' : '') + hm(S.x[i]))}</span>`) +
+  const keyAt = i => `<span class="gkt">${i == null ? 'latest' : esc((day(S.x[i]) !== day(now) ? (small ? wd(S.x[i]) : wday(S.x[i])) + ' ' : '') + hm(S.x[i]))}</span>` +
     defs.map(([c, l, k, f]) => `<span><i style="background:var(${c})"></i>${esc(l)} <b>${(f || fmt)(S[k][i ?? S.x.length - 1])}</b></span>`).join('') + `<span>${unit}</span>`;
   if (charts[id]) charts[id].destroy();
   charts[id] = new uPlot({
