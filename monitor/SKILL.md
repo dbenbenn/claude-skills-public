@@ -164,6 +164,8 @@ move to `warnings`, shown amber under "Superseded: <why>" with links to the newe
 section leaves Needs you (`monitor.queue_batch`, `load_sections(..., superseded)`). The batch is found from the
 section id (`<batch>`, `headless-<batch>`), an owner `queue worker <batch>`, or a worker-log link.
 
+**agents.json speed** (2026-12-20): `agents_json` summarizes every agent dir cheaply (`summarize(..., full=False)`) and computes goals and phases (the carve-dir globbing) only for the running and recent ones it shows; with ~1,100 hidden finished agents the full pass took 5-16 s and held up the one-agent page.
+
 **Compression** (2026-12-20): responses of 1 KiB or more go out gzipped (level 5) when the browser accepts it (`gzipped`; status.json's compressed copy is kept between samples). dbenbenn saw the glance charts take ~10 s to appear: status.json (~2 MB) shared the Tailscale link with energy.json (~16 MB); now ~0.25 and ~0.45 MB.
 
 **Routes** (all in `monitor.py`; page files under `www/` are read per request, so page changes need no restart):

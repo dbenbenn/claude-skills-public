@@ -305,7 +305,9 @@ def state_view(root, name, body):
     return body if got is st else json.dumps(got, indent=1).encode()
 
 
-def summarize(name, root, now, registry=None, cost_hist=None, jobs=None, ports=None, args=None):
+def summarize(name, root, now, registry=None, cost_hist=None, jobs=None, ports=None, args=None, full=True):
+    """full=False skips goals and phases (the carve-dir globbing, ~4 ms an agent): agents_json fills them in only for
+    the agents it shows (2026-12-20: 1,100 hidden finished agents made agents.json take 5-16 s)."""
     d = os.path.join(root, name)
     meta, st, us = (load(os.path.join(d, f), {}) for f in ('meta.json', 'state.json', 'usage.json'))
     st = checked_state(root, name, st, args)
@@ -326,7 +328,7 @@ def summarize(name, root, now, registry=None, cost_hist=None, jobs=None, ports=N
             'cost': us.get('estimated_cost_usd'), 'cost_exact': us.get('cost_is_exact'),
             'budget': meta.get('budget_usd'), 'cost_series': (cost_hist or {}).get(name, []),
             'last_text': last, 'active': int(tmtime) if tmtime else None,
-            'goals': goals_for(name, registry), 'phases': phases_for(name, jobs, ports, registry)}
+            **({'goals': goals_for(name, registry), 'phases': phases_for(name, jobs, ports, registry)} if full else {})}
 
 
 def agents_json(root, now, registry=None, cost_hist=None, jobs=None, ports=None, queue=None):
@@ -336,10 +338,12 @@ def agents_json(root, now, registry=None, cost_hist=None, jobs=None, ports=None,
     for n in sorted(os.listdir(root)) if os.path.isdir(root) else []:
         if not NAME.match(n) or not os.path.isfile(os.path.join(root, n, 'state.json')):
             continue
-        rows.append(summarize(n, root, now, registry, cost_hist, jobs, ports, args))
+        rows.append(summarize(n, root, now, registry, cost_hist, jobs, ports, args, full=False))
     running = [r for r in rows if r['state'] == 'running']
     recent = [r for r in rows if r['state'] != 'running'
               and now - (r['ended'] or r['active'] or r['started'] or 0) <= FINISHED_WINDOW]
+    for r in running + recent:                     # only the shown ones: see summarize
+        r['goals'], r['phases'] = goals_for(r['name'], registry), phases_for(r['name'], jobs, ports, registry)
     key = lambda r: -(r['ended'] or r['active'] or r['started'] or 0)
     return {'updated': int(now), 'running': sorted(running, key=lambda r: -(r['started'] or 0)),
             'recent': sorted(recent, key=key), 'hidden': len(rows) - len(running) - len(recent), 'queue': queue}
