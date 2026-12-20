@@ -76,7 +76,7 @@ producer unit, and let the section expire.
 ## Reading it from a shell
 
 `~/claude/monitor/state/status.json` is exactly what the page shows: `alerts`; `system.machine` rows
-`{t, total, mem: {group: GiB}, cpu: {group: cores}, load1, swap, swap_total, disk}` (swap in GiB, recorded since 2026-10-30 and charted as "Swap in use"; `disk` = GiB used on /, since 2026-11-02); `system.psi` rows `[t, cpu some, memory
+`{t, total, mem: {group: GiB}, cpu: {group: cores}, load1, swap, swap_total, disk, gpu}` (swap in GiB, recorded since 2026-10-30 and charted as "Swap in use"; `disk` = GiB used on /, since 2026-11-02); `system.psi` rows `[t, cpu some, memory
 some, memory full, io some, io full]` (avg10, %); `system.free_gib`, `swap_free_gib`, `swap_total_gib`; `system.lean`; and `sections` with history, rates
 and ETAs; `system.disk` = `{now: {used, total, free}, rows, labels, every_secs}` (the Disk card, below). The top banner is for machine trouble only (dbenbenn 2026-10-18): memory full > 5%, I/O full >
 20%, CPU some > 50%, less than 4 GiB of memory and swap available together (low free RAM alone is
@@ -348,6 +348,15 @@ step, and a measure step recorded as running but later than the current step is 
 **Stacked-chart legends** read `u._raw`, which `upsert` (and the disk chart) refresh along with the data:
 a reused chart's legend otherwise kept the values of the page's first load (2026-11-05: a tab open
 since the morning showed queue workers at 1.2 GiB beside an 18 GiB band).
+
+## GPU (2026-12-20)
+
+dbenbenn asked for a GPU usage graph on the System page. bosgame's GPU is the AMD APU (amdgpu, the first
+`/sys/class/drm/card*/device` with `gpu_busy_percent`; `monitor.gpu_dev`). `gpu_busy_percent` is an instantaneous
+reading, so the `gpu_loop` thread reads it every second and each 30 s sample takes the mean and the peak since the
+last one (`gpu_take`). Machine rows gain `gpu: {busy, busy_max, mem, mem_total}` (%, %, GiB; memory = VRAM carve-out +
+GTT, the system RAM mapped for the GPU, so it overlaps the Memory chart). The System page has two charts, "GPU busy"
+(mean and 1 s peak, 0-100%) and "GPU memory in use". No GPU = no field, no thread.
 
 ## Electricity (2026-12-08)
 

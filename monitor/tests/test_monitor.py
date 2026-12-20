@@ -344,3 +344,21 @@ def test_carve_agent_step_log_and_route(tmp_path, monkeypatch):
     assert M.carve_log('/carvelog/carve-aaaa/driver')[0] == 404
     monkeypatch.setattr(M, 'CARVE_ROOTS', [str(tmp_path / 'elsewhere')])
     assert M.carve_log('/carvelog/carve-aaaa/check_text')[0] == 404
+
+
+def test_gpu_take_averages_readings_and_sums_memory(tmp_path):
+    G = M.G
+    d = tmp_path / 'card1' / 'device'
+    d.mkdir(parents=True)
+    for f, v in {'gpu_busy_percent': 7, 'mem_info_vram_used': G, 'mem_info_gtt_used': 3 * G,
+                 'mem_info_vram_total': 2 * G, 'mem_info_gtt_total': 62 * G}.items():
+        (d / f).write_text('%d\n' % v)
+    (tmp_path / 'card1-DP-1').mkdir()
+    dev = M.gpu_dev(str(tmp_path))
+    assert dev == str(d)
+    M.GPU.acc = [10, 20, 60]
+    assert M.gpu_take(dev) == {'busy': 30.0, 'busy_max': 60, 'mem': 4.0, 'mem_total': 64.0}
+    assert M.GPU.acc == []
+    assert M.gpu_take(dev)['busy'] == 7.0          # nothing accumulated: one direct reading
+    assert M.gpu_take(None) is None
+    assert M.gpu_dev(str(tmp_path / 'none')) is None

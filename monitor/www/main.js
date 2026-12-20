@@ -140,6 +140,20 @@ function drawSystem(sy){
             [0, swapTotal]); b.key = key; upsert('c-swap', b);
   b = lines(document.getElementById('c-load'), H, x, [{label: 'load', color: '--series-1', ys: M.map(r => r.load1)}], v => v.toFixed(1), '',
             (u, mn, mx) => [0, Math.max(1, Math.ceil((mx || 0) * 1.15))]); b.key = key; upsert('c-load', b);
+  // GPU (since 2026-12-20): busy % = mean of 1 s readings over each 30 s sample, plus that sample's peak;
+  // memory = VRAM carve-out + GTT (system RAM mapped for the APU's GPU)
+  if ($id('c-gpu')){
+    const gr = M.map(r => r.gpu || null), lg = lastRow && lastRow.gpu;
+    b = lines($id('c-gpu'), H, x, [
+          {label: 'busy (30 s mean)', color: '--series-1', ys: gr.map(g => g && g.busy != null ? g.busy : null)},
+          {label: 'peak (1 s)', color: '--series-3', ys: gr.map(g => g && g.busy_max != null ? g.busy_max : null)}],
+          v => v.toFixed(0), '%', [0, 100]); b.key = key; upsert('c-gpu', b);
+    const gtot = (lg && lg.mem_total) || 64;
+    b = lines($id('c-gpumem'), H, x, [{label: 'GPU memory', color: '--series-4', ys: gr.map(g => g && g.mem != null ? g.mem : null)}],
+          v => v.toFixed(1), ' GiB', (u, mn, mx) => [0, Math.min(gtot, Math.max(1, Math.ceil((mx || 0) * 1.15)))]); b.key = key; upsert('c-gpumem', b);
+    $id('s-gpu').textContent = lg && lg.busy != null ? `now ${lg.busy.toFixed(0)}% (peak ${lg.busy_max}% in the last 30 s) · history starts 20 Dec` : 'no GPU reading';
+    $id('s-gpumem').textContent = lg && lg.mem != null ? `now ${lg.mem.toFixed(1)} of ${gtot} GiB the GPU can map (VRAM carve-out + GTT in system RAM; scale fits the visible range)` : 'no GPU reading';
+  }
   const P = sy.psi || [], lp = P.length ? P[P.length-1] : null;
   b = lines(document.getElementById('c-psi'), H, P.map(r => r[0]), [
         {label: 'memory (full)', color: '--series-4', ys: P.map(r => r[3])},

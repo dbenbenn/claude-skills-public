@@ -13,7 +13,7 @@
 <h1 id="h1">monitor: system</h1>
 <p class="sub" id="upd">Loading…</p>
 <div class="alarm" id="alarm" role="alert" hidden></div>
-<nav class="nav" aria-label="Views"><a href="/">← Back to the monitor</a><a href="#t-sys">System</a><a href="#t-disk">Disk</a><a href="#t-ha">Home Assistant box</a><a href="/page/done.html">Finished</a><a href="/page/publishing.html">Publishing</a></nav>
+<nav class="nav" aria-label="Views"><a href="/">← Back to the monitor</a><a href="#t-sys">System</a><a href="#c-gpu">GPU</a><a href="#t-disk">Disk</a><a href="#t-ha">Home Assistant box</a><a href="/page/done.html">Finished</a><a href="/page/publishing.html">Publishing</a></nav>
 <section class="card" aria-labelledby="t-sys">
 <h2 id="t-sys">System resources</h2>
 <p class="chart-sub">The whole machine, split by what uses it; sampled every 30 s · times in Berlin time (CET/CEST). Memory: each category's own process memory (file cache excluded): Lean (Lean, lake, the Lean slots), queue workers (the queue supervisor, headless agents and detached carve drivers), Claude sessions (interactive ones and their tools); the rest is everything else in use.</p>
@@ -27,6 +27,8 @@
 <div class="chart"><h3>Swap in use</h3><p class="chart-sub" id="s-swap"></p><div id="c-swap"></div></div>
 <div class="chart"><h3>CPU in use</h3><p class="chart-sub" id="s-cpu"></p><div id="c-cpu"></div></div>
 <div class="chart"><h3>System load (1-min average)</h3><p class="chart-sub" id="s-load"></p><div id="c-load"></div></div>
+<div class="chart"><h3>GPU busy</h3><p class="chart-sub" id="s-gpu"></p><div id="c-gpu"></div></div>
+<div class="chart"><h3>GPU memory in use</h3><p class="chart-sub" id="s-gpumem"></p><div id="c-gpumem"></div></div>
 <div class="chart wide"><h3>Stall pressure</h3><p class="chart-sub" id="s-psi"></p><div id="c-psi"></div></div>
 </div>
 <h3 style="margin-top:16px">Lean processes</h3><div id="lean"></div>

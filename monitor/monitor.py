@@ -285,6 +285,59 @@ DISK_LOW_GIB = 20          # the banner; the OAI queue already holds launches be
 IONICE = shutil.which('ionice') or '/run/current-system/sw/bin/ionice'
 
 
+# ---- GPU (2026-12-20, dbenbenn: a GPU usage graph on the System page) ----
+# bosgame's GPU is the AMD APU (amdgpu). gpu_busy_percent is an instantaneous reading, so a 1 s thread
+# (gpu_loop) accumulates it and each 30 s sample takes the mean and peak since the last one (gpu_take).
+# Memory: VRAM (the BIOS carve-out) + GTT (system RAM mapped for the GPU, where most of an APU's use lives).
+def gpu_dev(base='/sys/class/drm'):
+    for d in sorted(glob.glob(os.path.join(base, 'card*', 'device'))):
+        if os.path.exists(os.path.join(d, 'gpu_busy_percent')):
+            return d
+    return None
+
+
+def _read_int(p):
+    try:
+        with open(p) as f:
+            return int(f.read().strip())
+    except (OSError, ValueError):
+        return None
+
+
+class GPU:
+    lock = threading.Lock()
+    acc = []          # busy % readings since the last take
+
+
+def gpu_loop(dev, every=1.0):
+    while True:
+        v = _read_int(os.path.join(dev, 'gpu_busy_percent'))
+        if v is not None:
+            with GPU.lock:
+                GPU.acc.append(v)
+        time.sleep(every)
+
+
+def gpu_take(dev):
+    """{busy (mean %), busy_max, mem (GiB used, VRAM+GTT), mem_total} for the sample, or None without a GPU."""
+    if not dev:
+        return None
+    with GPU.lock:
+        acc, GPU.acc = GPU.acc, []
+    if not acc:
+        v = _read_int(os.path.join(dev, 'gpu_busy_percent'))
+        acc = [v] if v is not None else []
+    r = {}
+    if acc:
+        r['busy'] = round(sum(acc) / len(acc), 1)
+        r['busy_max'] = max(acc)
+    m = [_read_int(os.path.join(dev, f)) for f in ('mem_info_vram_used', 'mem_info_gtt_used', 'mem_info_vram_total', 'mem_info_gtt_total')]
+    if None not in m:
+        r['mem'] = round((m[0] + m[1]) / G, 2)
+        r['mem_total'] = round((m[2] + m[3]) / G, 1)
+    return r or None
+
+
 def disk_roots(home=os.path.expanduser('~')):
     j = lambda *a: os.path.join(home, *a)
     return {'claude': j('claude'), 'dotclaude': j('.claude'), 'cache': j('.cache'), 'elan': j('.elan'), 'tmp': '/tmp'}
@@ -630,6 +683,7 @@ def save_json(p, x):
 
 
 class State:
+    gpu_dev = None
     status = b'{}'
     costs = {}                      # agent -> [[t, cost]], from the sampler
     agents = (0, b'{}')             # (time, body) cache of /agents.json
@@ -673,6 +727,9 @@ def step(home, now=None):
     prev = res.get('prev')
     row, res['prev'] = machine_row(now, procs, mi, read_stat(), prev, cg=cgroup_usage())
     row['load1'] = float(open('/proc/loadavg').read().split()[0])
+    g = gpu_take(State.gpu_dev)
+    if g:
+        row['gpu'] = g
     res['machine'] = [fold_row(r) for r in res.get('machine', []) if r['t'] >= now - KEEP] + [row]
     psi = read_psi()
     if psi:
@@ -1017,6 +1074,9 @@ def main():
     srv = ThreadingHTTPServer(('', PORT), Handler)
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     threading.Thread(target=disk_loop, args=(home,), daemon=True).start()
+    State.gpu_dev = gpu_dev()
+    if State.gpu_dev:
+        threading.Thread(target=gpu_loop, args=(State.gpu_dev,), daemon=True).start()
     threading.Thread(target=usage_loop, args=(home,), daemon=True).start()
     threading.Thread(target=EN.price_loop, args=(home,), daemon=True).start()
     threading.Thread(target=EN.usage_loop, args=(home,), daemon=True).start()
