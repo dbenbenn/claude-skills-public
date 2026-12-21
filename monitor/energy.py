@@ -454,7 +454,7 @@ def battery_json(d=None):
 NTFY_TOPIC_FILE = os.path.expanduser('~/.config/monitor/ntfy-topic')
 
 
-def ntfy_send(title, body, priority='default', tags='', topic_file=None):
+def ntfy_send(title, body, priority='default', tags='', topic_file=None, click='/page/system.html#t-ha'):
     try:
         topic = open(topic_file or NTFY_TOPIC_FILE).read().strip()     # read at call time: tests repoint it
     except OSError:
@@ -463,13 +463,46 @@ def ntfy_send(title, body, priority='default', tags='', topic_file=None):
         return False
     req = urllib.request.Request('https://ntfy.sh/' + topic, data=body.encode(),
                                  headers={'Title': title, 'Priority': priority, 'Tags': tags,
-                                          'Click': 'https://bosgame.taila1b358.ts.net/page/system.html#t-ha'})
+                                          'Click': 'https://bosgame.taila1b358.ts.net' + click})
     urllib.request.urlopen(req, timeout=15).read()
     return True
 
 
 def _hm(t):
     return datetime.datetime.fromtimestamp(t, TZ).strftime('%H:%M')
+
+
+def alert_push(home, sections, send=ntfy_send, now=None):
+    """One push per new alert of a section that opted in (`"push": true`, section.py set --push; 2026-12-21, David:
+    told when a q685 round ends). ntfy.sh is a third party, so the message names only the section id; the alert text
+    stays on the page the push links to. state/alert_push.json holds the alerts already pushed: an alert is recorded
+    only once its push went out (a failed one is retried next round), and forgotten when it leaves the section, so
+    raising it again pushes again. Returns the section ids pushed."""
+    path = os.path.join(home, 'state', 'alert_push.json')
+    seen = _load(path)
+    keep, sent = {}, []
+    for s in sections:
+        new = []
+        for a in (s.get('alerts') or []) if s.get('push') else []:
+            k = s['id'] + '\n' + a
+            if k in seen:
+                keep[k] = seen[k]
+            elif k not in new:
+                new.append(k)
+        if not new:
+            continue
+        try:
+            ok = send('%s needs you' % s['id'], 'New alert on the monitoring page. Tap to open it.', 'high', 'bell',
+                      click='/#sec-' + s['id'])
+        except Exception as e:                         # noqa: BLE001
+            print('alert_push %s: %r' % (s['id'], e), flush=True)
+            continue
+        if ok is not False:
+            keep.update((k, int(now or time.time())) for k in new)
+            sent.append(s['id'])
+    if keep != seen:
+        _save(path, keep)
+    return sent
 
 
 def ha_push(home, ha, send=ntfy_send):

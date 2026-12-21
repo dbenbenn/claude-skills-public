@@ -70,3 +70,15 @@ def test_cli_needs_a_title_for_a_new_section(tmp_path):
 def test_phase_note_may_contain_colons(tmp_path):
     S.main(['--home', str(tmp_path), 'set', 'job', '--title', 'J', '--phase', 'A=1/2:running:ETA 12:30'])
     assert read(tmp_path, 'job')['phases'][0]['note'] == 'ETA 12:30'
+
+
+def test_cli_push_flag_is_kept_until_no_push(tmp_path):
+    import json
+    import section as S
+    h = ['--home', str(tmp_path), 'set', 'x']
+    read = lambda: json.load(open(S.path_of('x', str(tmp_path))))
+    S.main(h + ['--title', 'X', '--push'])
+    S.main(h + ['--alert', 'a'])
+    assert read()['push'] is True
+    S.main(h + ['--no-push'])
+    assert read()['push'] is False

@@ -60,6 +60,8 @@ def validate(sec):
                 p.append('phases[%d].%s: a number >= 0' % (i, k))
         if ph.get('state', 'running') not in STATES:
             p.append('phases[%d].state: one of %s' % (i, ', '.join(STATES)))
+    if not isinstance(sec.get('push', False), bool):
+        p.append('push: true or false')
     for k in ('alerts',):
         if not all(isinstance(a, str) for a in sec.get(k, [])):
             p.append(k + ': strings')
@@ -91,14 +93,17 @@ def write(sid, sec, home=None):
 
 
 def publish(sid, title, state='running', phases=(), alerts=(), processes=(), links=(), note='', owner='',
-            heartbeat_secs=300, expires_secs=86400, home=None, now=None):
+            heartbeat_secs=300, expires_secs=86400, home=None, now=None, push=False):
     """Write the whole section. A phase is {'name', 'done', 'total'} plus optional 'state' and 'note'.
     heartbeat_secs: how often this producer updates; three missed updates mark the section stale.
-    expires_secs: a done or failed section leaves the page this long after its last update."""
+    expires_secs: a done or failed section leaves the page this long after its last update.
+    push: each new alert of this section also pings dbenbenn's phone (energy.alert_push)."""
     sec = {'title': title, 'updated': int(now if now is not None else time.time()), 'state': state,
            'note': note, 'owner': owner, 'heartbeat_secs': heartbeat_secs, 'expires_secs': expires_secs,
            'alerts': list(alerts), 'processes': list(processes), 'links': list(links),
            'phases': [dict({'state': 'running', 'note': ''}, **p) for p in phases]}
+    if push:
+        sec['push'] = True
     return write(sid, sec, home)
 
 
@@ -142,6 +147,8 @@ def main(argv=None):
     s.add_argument('--drop-phase', action='append', default=[], metavar='NAME')
     s.add_argument('--alert', action='append', default=[])
     s.add_argument('--clear-alerts', action='store_true')
+    s.add_argument('--push', action=argparse.BooleanOptionalAction,
+                   help='each new alert of this section also pings the phone via ntfy (kept until --no-push)')
     s.add_argument('--process', action='append', type=pair('process', 'label', 'match'), default=[],
                    help='LABEL=REGEX matched against process command lines')
     s.add_argument('--link', action='append', type=pair('link', 'label', 'url'), default=[], help='LABEL=URL')
@@ -174,6 +181,8 @@ def main(argv=None):
         if getattr(a, k) is not None:
             sec[k] = getattr(a, k)
     sec.setdefault('state', 'running')
+    if a.push is not None:
+        sec['push'] = a.push
     if a.heartbeat:
         sec['heartbeat_secs'] = a.heartbeat
     if a.expires:

@@ -276,3 +276,22 @@ def test_ha_push_start_clear_and_no_repeat(tmp_path):
 def test_ntfy_send_without_topic_is_silent(tmp_path):
     import energy as EN
     assert EN.ntfy_send('t', 'b', topic_file=str(tmp_path / 'none')) is False
+
+
+def test_alert_push_opt_in_once_retry_and_reraise(tmp_path):
+    import energy as EN
+    (tmp_path / 'state').mkdir()
+    h, got = str(tmp_path), []
+    send = lambda *a, **k: got.append((a, k))
+    sec = lambda *al, push=True: [{'id': 'q1', 'title': 'Secret', 'push': push, 'alerts': list(al)}]
+    def boom(*a, **k):
+        raise OSError('no net')
+    assert EN.alert_push(h, sec('round 9 over', push=False), send) == []
+    assert EN.alert_push(h, sec('round 9 over'), boom) == []                 # failed: not recorded
+    assert EN.alert_push(h, sec('round 9 over'), lambda *a, **k: False) == []  # no topic: not recorded either
+    assert EN.alert_push(h, sec('round 9 over', 'round 9 over'), send) == ['q1']
+    assert len(got) == 1 and 'round 9' not in str(got) and 'Secret' not in str(got)
+    assert got[0][1] == {'click': '/#sec-q1'}
+    assert EN.alert_push(h, sec('round 9 over'), send) == []                 # no repeat
+    assert EN.alert_push(h, sec(), send) == []
+    assert EN.alert_push(h, sec('round 9 over'), send) == ['q1']             # cleared, raised again

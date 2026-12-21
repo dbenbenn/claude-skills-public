@@ -777,6 +777,7 @@ def step(home, now=None):
     save_json(os.path.join(st, 'status.json'), status)
     if 'ok_t' in status['ha']:                        # ha_health itself failed: don't read that as "cleared"
         threading.Thread(target=_ha_push, args=(home, status['ha']), daemon=True).start()
+    threading.Thread(target=_alert_push, args=(home, secs), daemon=True).start()
     State.status = json.dumps(status, ensure_ascii=False).encode()
 
 
@@ -1080,6 +1081,20 @@ def usage_loop(home):
 
 
 _HA_PUSH_LOCK = threading.Lock()
+
+
+_ALERT_PUSH_LOCK = threading.Lock()
+
+
+def _alert_push(home, secs):
+    if not _ALERT_PUSH_LOCK.acquire(blocking=False):
+        return
+    try:
+        EN.alert_push(home, secs)
+    except Exception as e:                             # noqa: BLE001
+        print('alert_push: %r' % e, flush=True)
+    finally:
+        _ALERT_PUSH_LOCK.release()
 
 
 def _ha_push(home, ha):
