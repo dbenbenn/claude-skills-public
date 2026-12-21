@@ -26,7 +26,8 @@ data, not code: MISSION_DIR/mission.py defines
                GOAL being the first; draft.goals(M) is the list every check uses
   READBACK_MODEL id of the model that wrote the read-backs (default claude-opus-5-6). Set it whenever the
                auditors ran on anything else: subagents of a Sonnet run are Sonnet, and a mission read back
-               before 2026-12-21 that relied on the default was claude-opus-5-5
+               before 2026-12-21 that relied on the default was claude-opus-5-5. An item's own
+               `readback_model` overrides it, when only some read-backs were re-run on another model
   NOT_LEAN     optional set of backticked names in the prose that are not Lean (C identifiers, file
                names, an upstream name the republication changed); the dead-reference check skips them
   WHOLE_MATHLIB optional {'<name>': 'reason'}: statements kept on `import Mathlib` on purpose (verify
@@ -141,7 +142,7 @@ def desired(M, mdir):
             'natural_language_statement': D['nls'], 'tags': D.get('tags', getattr(M, 'TAGS', [])),
             'source': M.src(D['page'], D['result'], D.get('extra'), D.get('ref')),
             'readback': rb('Def_' + D['name']) if D.get('readback') is not False else None,
-            'readback_model': model}
+            'readback_model': D.get('readback_model', model)}
         if D.get('readback') is False:
             # a republished library bundle whose fidelity rests on a mechanical identity check, by the
             # human's decision (zlib CRC-32, 2026-11-22: read-backs only for the bundles that give the
@@ -157,7 +158,7 @@ def desired(M, mdir):
             'preamble': pre, 'formal_statement': fs, 'natural_language_statement': T['nls'],
             'tags': T.get('tags', getattr(M, 'TAGS', [])),
             'source': M.src(T['page'], T['result'], T.get('extra'), T.get('ref')),
-            'readback': rb(T['name']), 'readback_model': model}
+            'readback': rb(T['name']), 'readback_model': T.get('readback_model', model)}
     miles = {}
     for R in M.REFERENCES:
         # a referenced definition bundle is an item, not an attack target: no milestone_title
