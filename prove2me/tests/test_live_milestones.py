@@ -85,3 +85,9 @@ def test_edit_body_relinks_when_the_file_names_another_theorem():
     assert L.edit_body(spec, m, 'old') == {}
     assert L.edit_body(dict(spec, theorem=None), m, None) == {}
     assert L.edit_body(dict(spec, title='T2'), m, 'old') == {'title': 'T2'}
+
+
+def test_plan_insert_at_the_start():
+    # `--after -`: right after the goal, before every milestone (oai-shaav had none, 2026-12-21)
+    assert L.plan_insert([], None, 1) == ([0], [])
+    assert L.plan_insert(MS, None, 1) == ([0], [('a', 0, 1), ('b', 1, 2), ('c', 2, 3), ('d', 3, 4)])

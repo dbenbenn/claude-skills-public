@@ -4,7 +4,9 @@
 usage: live_milestones.py add MISSION_ID --after MILESTONE FILE.md [FILE.md ...] [--go]
        live_milestones.py edit MISSION_ID MILESTONE FILE.md --reason TEXT [--go]
 
-MISSION_ID is the full id; MILESTONE a milestone id or a unique prefix of one.
+MISSION_ID is the full id; MILESTONE a milestone id or a unique prefix of one; `--after -` puts the new milestones first,
+right after the goal (which is never a milestone), e.g. on a mission launched with none (oai-shaav,
+2026-12-21).
 
 FILE.md: a front matter with `title:` (the milestone title, starting with the source index) and,
 for `add`, `theorem:` (the full name of the published theorem to link); the body is the milestone
@@ -55,10 +57,13 @@ def plan_insert(ms, after, k):
     """Sort orders for k milestones placed right after milestone `after`, and the moves
     [(id, old, new)] that keep every later milestone after them, in its reading order."""
     order = _order(ms)
-    i = next((j for j, m in enumerate(order) if m['id'] == after), None)
-    if i is None:
-        raise KeyError(after)
-    base = order[i]['sort_order']
+    if after is None:                       # at the start
+        i, base = -1, -1
+    else:
+        i = next((j for j, m in enumerate(order) if m['id'] == after), None)
+        if i is None:
+            raise KeyError(after)
+        base = order[i]['sort_order']
     new = [base + 1 + j for j in range(k)]
     moves, prev = [], new[-1] if new else base
     for m in order[i + 1:]:
@@ -120,7 +125,7 @@ def add(a):
     from p2m import call
     from submit_solution import theorem_id
     ms = _milestones(a.mission)
-    anchor = _resolve(ms, a.after)
+    anchor = {'id': None, 'title': '(start: right after the goal)'} if a.after == '-' else _resolve(ms, a.after)
     linked = linked_theorem_ids(ms)
     todo = []
     for f in a.files:
@@ -141,7 +146,7 @@ def add(a):
         print('nothing to add')
         return
     new, moves = plan_insert(ms, anchor['id'], len(todo))
-    print('after  %s  %s' % (anchor['id'][:8], anchor['title']))
+    print('after  %s  %s' % ((anchor['id'] or '-')[:8], anchor['title']))
     for (f, s, tid), so in zip(todo, new):
         print('  new  %3d  %s  -> %s' % (so, s['title'], s['theorem']))
     for mid, old, want in moves:
@@ -156,7 +161,7 @@ def add(a):
              {'title': s['title'], 'milestone_description': s['description'], 'sort_order': so,
               'theorem_id': tid})
     after = _order(_milestones(a.mission))
-    i = next(j for j, m in enumerate(after) if m['id'] == anchor['id'])
+    i = -1 if anchor['id'] is None else next(j for j, m in enumerate(after) if m['id'] == anchor['id'])
     bad = 0
     for k, (f, s, tid) in enumerate(todo):
         m = after[i + 1 + k] if i + 1 + k < len(after) else {}
