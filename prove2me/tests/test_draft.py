@@ -310,3 +310,20 @@ def test_repo_references_flag_private_repository_mentions():
     vis = lambda o, r: 'public' if r == 'pub' else 'private'
     where = [w for w, _ in D.repo_references(items, miles, 'Description.', visibility=vis)]
     assert where == ['a', 'b readback', 'm milestone']
+
+
+def test_emphasis_across_display_flagged():
+    # tatedivisors 2026-12-21: the site splits $$…$$ into its own paragraph, so "*… $$x$$ … *" printed
+    # literal asterisks; closing the italics before the display fixes it
+    items = {'a': {'natural_language_statement': 'p. 2: “*For every $A$, Moreover, $$\\lim L = c \\quad (1.1)$$*”'},
+             'b': {'natural_language_statement': 'p. 2: “*For every $A$, Moreover,* $$\\lim L = c \\quad (1.1)$$”'},
+             'c': {'natural_language_statement': '**Route.** Use $a*b$ and `x*y` and $$\\sum_i a_i$$ then *done*.'},
+             'd': {'natural_language_statement': 'An *unbalanced star with no display'},
+             'e': {'natural_language_statement': '__Bold \\[ x \\] spanning__'},
+             # false positives in others' live items: a literal star, and \(…\) math holding `_`
+             'f': {'natural_language_statement': 'its polar $$s^\\circ$$ is compact in the weak-* topology'},
+             'g': {'natural_language_statement': 'grid \\(\\{2j\\}_{j}\\) and $$x$$ then \\(a_i\\)'},
+             'h': {'natural_language_statement': 'a C*-algebra $$x$$ and the C*-algebra (P*) too'},
+             'i': {'natural_language_statement': '1. **Distance** (1.6).\n$$x$$\nwhere.\n2. **Convex** set.'}}
+    where = [w for w, _ in D.emphasis_across_display(items, {'m': ('T', '*x $$y$$ z*')}, '')]
+    assert where == ['a', 'e', 'm milestone']

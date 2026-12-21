@@ -716,6 +716,81 @@ def extraction_math(items, miles, desc):
     return out
 
 
+# prove2.me's normalizeMathDelimiters (site bundle, 2026-12-21) rewrites every `$$…$$` and `\[…\]` to a
+# display block with blank lines around it before markdown parsing
+SITE_DISPLAY = re.compile(r'\$\$([^$]+?)\$\$|\\\[([\s\S]+?)\\\]')
+
+
+def _emphasis_spans_display(para):
+    r"""True when an emphasis opener before a site display (`$$…$$`, `\[…\]`) is closed after it.
+
+    A simplified CommonMark delimiter scan over `*`/`_` runs: math, code spans and escapes are blanked;
+    a run opens if left-flanking, closes if right-flanking (`_` not inside a word); list items and
+    headings start a new inline block. A star that only closes or only opens and never pairs ("C*-algebra",
+    "(P*)", "weak-* topology") is literal text and is never flagged."""
+    t = re.sub(r'`[^`\n]+`', lambda m: 'x' * len(m.group(0)), para)
+    # a display reads as a formula (a word) where it stands, as it would without the site's split
+    t = SITE_DISPLAY.sub(lambda m: '\x00' + 'x' * (len(m.group(0)) - 1), t)
+    t = re.sub(r'\$[^$\x00]*\$|\\\([\s\S]*?\\\)', lambda m: 'x' * len(m.group(0)), t)
+    t = re.sub(r'\\[*_]', 'xx', t)
+    punct = set('!"#$%&\'()+,-./:;<=>?@[\\]^`{|}~“”‘’—–')
+    stack, crossed = [], 0                       # stack of (char, length, displays seen when opened)
+    for line in t.split('\n'):
+        if re.match(r'\s*(?:[*+-]|\d+[.)]|#+)\s', line):
+            stack = []
+            line = re.sub(r'^\s*(?:[*+-]|\d+[.)]|#+)\s', lambda m: ' ' * len(m.group(0)), line)
+        for m in re.finditer(r'\x00|\*+|_+', line):
+            if m.group(0) == '\x00':
+                crossed += 1
+                continue
+            run, i, j = m.group(0), m.start(), m.end()
+            before = line[i - 1] if i else ' '
+            after = line[j] if j < len(line) else ' '
+            before = 'x' if before == '\x00' else before
+            after = 'x' if after == '\x00' else after
+            lf = not after.isspace() and (after not in punct or before.isspace() or before in punct)
+            rf = not before.isspace() and (before not in punct or after.isspace() or after in punct)
+            if run[0] == '_':
+                lf, rf = lf and (not rf or before in punct), rf and (not lf or after in punct)
+            if before in punct and after in punct:
+                continue                         # a label such as "(*)" is meant literally
+            n = 2 if len(run) >= 2 else 1
+            k = next((x for x in range(len(stack) - 1, -1, -1) if stack[x][:2] == (run[0], n)), None)
+            if rf and k is not None:
+                if stack[k][2] != crossed:
+                    return True
+                del stack[k:]
+            elif lf:
+                stack.append((run[0], n, crossed))
+    return False
+
+
+def emphasis_across_display(items, miles, desc):
+    """[(where, why)] for italics or bold that open before a display formula and close after it.
+
+    The site splits every `$$…$$` into a block of its own, so the emphasis's two delimiters land in
+    different paragraphs and print as literal asterisks. tatedivisors Draft, 2026-12-21: dbenbenn saw
+    "*For every abelian variety … (1.1) *" in the quote of Theorem 1.2, which the paper italicises
+    around display (1.1). Close the emphasis before the display and reopen it after."""
+    texts = [('description', desc)]
+    for k, it in items.items():
+        for f in ('natural_language_statement', 'source'):
+            if it.get(f):
+                texts.append((k + ('' if f == 'natural_language_statement' else ' ' + f), it[f]))
+    for k, (t, d) in miles.items():
+        texts.append((k + ' milestone', (t or '') + '\n' + (d or '')))
+    out = []
+    for where, t in texts:
+        for para in re.split(r'\n\s*\n', t):
+            if not SITE_DISPLAY.search(para):
+                continue
+            if _emphasis_spans_display(para):
+                out.append((where, 'emphasis (`*`/`_`) spans a display formula; p2m puts each `$$…$$` in a '
+                            'paragraph of its own, so the delimiters print literally: close it before the '
+                            'display and reopen after: %s' % ' '.join(para[:100].split())))
+    return out
+
+
 def goal_unquoted(M, items):
     """[(goal, why)] when the source's sentence for the goal never reaches the platform.
 
@@ -846,6 +921,7 @@ def main():
         bad += bundle_relation_docstrings(M, mdir)
         bad += double_backslash(its, mls, open(os.path.join(mdir, 'description.md'), encoding='utf-8').read())
         bad += extraction_math(its, mls, open(os.path.join(mdir, 'description.md'), encoding='utf-8').read())
+        bad += emphasis_across_display(its, mls, open(os.path.join(mdir, 'description.md'), encoding='utf-8').read())
         bad += deprecated_refs(M, its, mls, open(os.path.join(mdir, 'description.md'), encoding='utf-8').read(), call)
         bad += dead_platform_links(its, mls, open(os.path.join(mdir, 'description.md'), encoding='utf-8').read(), call)
         bad += repo_references(its, mls, open(os.path.join(mdir, 'description.md'), encoding='utf-8').read())
