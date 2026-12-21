@@ -299,3 +299,14 @@ def test_reference_theorem_imported_by_a_transitive_bundle_is_needed(tmp_path, m
     items = {'g': {'kind': 'theorem', 'preamble': 'import Definitions.Def_Bun'},
              'Bun': {'kind': 'definition', 'definition': 'import Definitions.Def_Inner\n'}}
     assert D.unneeded_refs(M, str(tmp_path), items, {}, None) == []
+
+
+def test_repo_references_flag_private_repository_mentions():
+    # oai-shaav Draft, 2026-12-21: "the check is in `tools/` of the mission repository"
+    items = {'a': {'natural_language_statement': 'Equal (the check is in `tools/` of the mission repository).'},
+             'b': {'natural_language_statement': 'Fine prose.', 'readback': 'See ~/claude/x.'},
+             'c': {'natural_language_statement': 'See [it](https://github.com/dbenbenn/pub).'}}
+    miles = {'m': ('Lemma 1', 'Recorded in QUESTIONS.md.')}
+    vis = lambda o, r: 'public' if r == 'pub' else 'private'
+    where = [w for w, _ in D.repo_references(items, miles, 'Description.', visibility=vis)]
+    assert where == ['a', 'b readback', 'm milestone']

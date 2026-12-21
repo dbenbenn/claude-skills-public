@@ -107,6 +107,15 @@ def _resolve(ms, prefix):
     return hits[0]
 
 
+def _refuse_repo_leaks(f, s):
+    """Exit when a milestone's title or description points at a repository readers cannot open
+    (p2mlib.repolinks; 2026-12-21)."""
+    from p2mlib.repolinks import repo_leaks
+    leaks = repo_leaks([(f, (s.get('title') or '') + '\n\n' + (s.get('description') or ''))])
+    if leaks:
+        sys.exit('\n'.join('%s: %s' % w for w in leaks))
+
+
 def add(a):
     from p2m import call
     from submit_solution import theorem_id
@@ -122,6 +131,7 @@ def add(a):
             sys.exit('%s: no description' % f)
         if len(s['title']) > 200:
             sys.exit('%s: title over 200 characters' % f)
+        _refuse_repo_leaks(f, s)
         tid = theorem_id(s['theorem'])
         if tid in linked:
             print('already linked, skipped: %s' % s['theorem'])
@@ -180,6 +190,7 @@ def edit(a):
         tid = theorem_id(s['theorem'])
         if not tid:
             sys.exit('%s: theorem %s is not published' % (a.file, s['theorem']))
+    _refuse_repo_leaks(a.file, s)
     body = edit_body(s, m, tid)
     if 'title' in body:
         print('title: %s\n    -> %s' % (m.get('title'), s['title']))

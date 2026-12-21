@@ -169,6 +169,14 @@ def main():
         sys.exit('preamble imports all of Mathlib, which costs every proof importing the statement ~6.4 GB of the '
                  "verifier's 7150 MiB:\n  " + '\n  '.join(wm) + '\n  narrow it: narrow_imports.py %s --write '
                  '(or keep it, with the reason, in mission.py WHOLE_MATHLIB)' % args[0])
+    from p2mlib.repolinks import repo_leaks
+    leaks = repo_leaks([(x.get('theorem_name') or 'Def_' + x.get('definition_name', '?'), x.get(k))
+                        for x in payloads + defs for k in ('theorem_title', 'natural_language_statement', 'source')
+                        if (x.get('theorem_name') or 'Def_' + x.get('definition_name', '?')) not in ids])
+    if leaks:
+        # 2026-12-21: published notes pointed at "the mission repository" / "mission repo `checks/…`"
+        sys.exit('prose of a new item refers to a repository readers cannot open:\n  '
+                 + '\n  '.join('%s: %s' % w for w in leaks))
     hits = pronoun_hits(payloads, defs, ids)
     if hits:
         sys.exit('gendered pronoun in the prose of a new item (use the surname, "the paper" or "they"):\n  '

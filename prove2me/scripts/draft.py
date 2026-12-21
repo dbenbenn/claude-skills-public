@@ -803,6 +803,23 @@ def dead_platform_links(items, miles, desc, call):
     return out
 
 
+def repo_references(items, miles, desc, visibility=None):
+    """[(where, why)] for prose pointing readers at a repository they cannot open: a link to a private or
+    missing GitHub repository, or "the mission repository" / a repo path with no public link in its
+    paragraph (p2mlib.repolinks). oai-shaav Draft, 2026-12-21: "the check is in `tools/` of the mission
+    repository", in two notes; dbenbenn: "we keep hitting this issue". Read-backs are checked too: they
+    are published beside draft items."""
+    from p2mlib.repolinks import repo_leaks, gh_visibility
+    texts = [('description', desc)]
+    for k, it in items.items():
+        for f in ('natural_language_statement', 'source', 'theorem_title', 'readback'):
+            if it.get(f):
+                texts.append((k + ('' if f == 'natural_language_statement' else ' ' + f), it[f]))
+    for k, (t, d) in miles.items():
+        texts.append((k + ' milestone', (t or '') + '\n' + (d or '')))
+    return repo_leaks(texts, visibility=visibility or gh_visibility)
+
+
 def main():
     if len(sys.argv) < 3 or sys.argv[2] not in ('verify', 'upload', 'prune'):
         sys.exit(__doc__)
@@ -831,6 +848,7 @@ def main():
         bad += extraction_math(its, mls, open(os.path.join(mdir, 'description.md'), encoding='utf-8').read())
         bad += deprecated_refs(M, its, mls, open(os.path.join(mdir, 'description.md'), encoding='utf-8').read(), call)
         bad += dead_platform_links(its, mls, open(os.path.join(mdir, 'description.md'), encoding='utf-8').read(), call)
+        bad += repo_references(its, mls, open(os.path.join(mdir, 'description.md'), encoding='utf-8').read())
         import decisions
         bad += decisions.check(mdir)
         # the workspace's statement modules are the plan: a proof compiled against a stale stub

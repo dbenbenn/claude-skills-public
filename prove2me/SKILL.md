@@ -315,6 +315,7 @@ it. Each line names a defect that a mission of ours actually shipped or nearly s
   Milestone-only notions get a sentence each; their precise definitions live in the bundle's and
   the milestones' natural-language statements (dbenbenn, 2026-09-30). Trim Setting, never a dated
   research timeline, when the description runs past the word guideline (same day).
+- **No pointer into our private repository.** "The check is in `tools/` of the mission repository", `QUESTIONS.md`, `proofs/…`: a prove2.me reader cannot open it, so say the fact in the text, publish it, or link a public repository. `draft.py verify`, `publish_standalone.py` and `live_milestones.py` refuse it (`p2mlib.repolinks`; it also asks GitHub whether each linked repository is public). The oai-shaav Draft shipped two such notes (dbenbenn, 2026-12-21: "we keep hitting this issue").
 - Backticked Lean names in the prose must be live: `draft.py verify` resolves every backticked
   head name (`Monod.H ⊥` -> `Monod.H`) against the mission's declarations, `#check` with its
   imports, and the platform, and reports a renamed or removed name as BAD. It looks every
