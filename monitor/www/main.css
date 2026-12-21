@@ -55,5 +55,7 @@ h2 .solo{font-size:12px;font-weight:400;margin-left:10px;color:var(--series-1);t
 body[data-view="section"] main{max-width:900px}
 /* hovering must not reflow the key (2026-12-20, dbenbenn: "latest" is shorter than "23:11 CET", so the Memory key
    wrapped and unwrapped as the mouse moved, and the charts jumped): reserve the widest each value gets */
-.u-legend .u-value{display:inline-block;min-width:8ch}
-.u-legend .u-series:first-child .u-value{min-width:21ch}
+/* + 8px: uPlot pads the value 4px a side inside a border-box, so a bare 8ch did not hold "12.9 cores" and the CPU key
+   still wrapped (2026-12-21). --vw: a chart with longer values sets its own (sectionChart) */
+.u-legend .u-value{display:inline-block;min-width:calc(var(--vw,10ch) + 8px)}
+.u-legend .u-series:first-child .u-value{min-width:calc(21ch + 8px)}

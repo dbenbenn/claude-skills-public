@@ -464,6 +464,8 @@ function sectionChart(s, box){
   box.innerHTML = `<h3 style="margin-top:12px">${esc(name)}: progress over time</h3><p class="chart-sub">${p.done.toLocaleString()} of ${p.total.toLocaleString()} · drag to zoom, double-click to reset</p><div class="secchart"></div>`;
   box._key = [name, p.total, box.clientWidth, css('--series-1'), css('--text-muted')].join('|');
   const el = box.querySelector('div');
+  // the key's value never gets wider than "total of total"
+  el.style.setProperty('--vw', 2 * p.total.toLocaleString().length + 4 + 'ch');
   const opts = {
     width: Math.max(260, el.clientWidth), height: 220,
     tzDate: ts => uPlot.tzDate(new Date(ts*1e3), TZ),

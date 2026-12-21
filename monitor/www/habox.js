@@ -19,13 +19,14 @@ const store = {get(k, d){ try { return localStorage.getItem('habox-' + k) || d; 
                set(k, v){ try { localStorage.setItem('habox-' + k, v); } catch (e) {} }};
 let U = null, range = store.get('range', '24h'), charts = {};
 
+// w: the widest value in characters, reserved in the key so hovering does not slide it
 const CH = {
   psi: {unit: '%', series: [['io_pressure_some_10s_average', 'I/O some', '--series-1'], ['io_pressure_full_10s_average', 'I/O full', '--series-1', true],
                             ['memory_pressure_some_10s_average', 'memory some', '--series-4'], ['memory_pressure_full_10s_average', 'memory full', '--series-4', true]],
-        y: (u, mn, mx) => [0, Math.max(1, Math.ceil((mx || 0) * 1.15))], fmt: v => v.toFixed(2)},
-  mem: {unit: '%', series: [['memory_usage', 'memory', '--series-1'], ['swap_usage', 'swap', '--series-2']], y: () => [0, 100], fmt: v => v.toFixed(0)},
-  load: {unit: '', series: [['load_1_min', 'load (1 min)', '--series-3']], y: (u, mn, mx) => [0, Math.max(1, Math.ceil((mx || 0) * 1.2))], fmt: v => v.toFixed(2)},
-  temp: {unit: '°C', series: [['processor_temperature', 'CPU', '--series-2']], y: (u, mn, mx) => [Math.min(30, Math.floor(mn || 30)), Math.max(70, Math.ceil(mx || 70))], fmt: v => v.toFixed(0)},
+        y: (u, mn, mx) => [0, Math.max(1, Math.ceil((mx || 0) * 1.15))], fmt: v => v.toFixed(2), w: 6},
+  mem: {unit: '%', series: [['memory_usage', 'memory', '--series-1'], ['swap_usage', 'swap', '--series-2']], y: () => [0, 100], fmt: v => v.toFixed(0), w: 3},
+  load: {unit: '', series: [['load_1_min', 'load (1 min)', '--series-3']], y: (u, mn, mx) => [0, Math.max(1, Math.ceil((mx || 0) * 1.2))], fmt: v => v.toFixed(2), w: 5},
+  temp: {unit: '°C', series: [['processor_temperature', 'CPU', '--series-2']], y: (u, mn, mx) => [Math.min(30, Math.floor(mn || 30)), Math.max(70, Math.ceil(mx || 70))], fmt: v => v.toFixed(0), w: 3},
 };
 
 // stretches over OUTAGE seconds between readings (any HA reading counts as an answer), plus the one still going
@@ -72,7 +73,7 @@ function draw(){
       const j = i ?? data[0].length - 1;
       keyEl.innerHTML = (j >= 0 && data[0][j] ? `<span class="gkt">${esc(when(data[0][j]))}</span>` : '') + C.series.map(([, l, col, dash], s) => {
         const v = j >= 0 ? data[s + 1][j] : null;
-        return `<span><i style="background:var(${col})${dash ? ';opacity:.55' : ''}"></i>${esc(l)} <b>${v == null ? '—' : C.fmt(v)}</b></span>`;
+        return `<span><i style="background:var(${col})${dash ? ';opacity:.55' : ''}"></i>${esc(l)} <b style="min-width:${C.w}ch">${v == null ? '—' : C.fmt(v)}</b></span>`;
       }).join('') + (C.unit ? `<span>${C.unit}</span>` : '');
     };
     const ax = {stroke: css('--text-muted'), grid: {stroke: css('--grid'), width: 1}, font: '11.5px system-ui'};

@@ -91,3 +91,6 @@ a.gt:hover{border-color:var(--text-muted)}
 /* the Energy page's own keys name another day in full: "Mon 21 Dec 23:00–23:15", "Mon 21 Dec 23:11" */
 #k-price .gkt{min-width:22ch}
 #k-use .gkt,#k-soc .gkt{min-width:16ch}
+/* the Home Assistant box's keys (habox.js): "Sun 20 Dec 23:57"; each chart sets its values' width (w) */
+[id^="k-ha-"] .gkt{min-width:16ch}
+[id^="k-ha-"] b{display:inline-block;text-align:left}
