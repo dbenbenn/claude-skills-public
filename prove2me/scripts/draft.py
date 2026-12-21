@@ -24,7 +24,9 @@ data, not code: MISSION_DIR/mission.py defines
                goal is already published
   GOALS        optional: every goal in display order (at most 5, platform 0.14.0's goal_item_ids),
                GOAL being the first; draft.goals(M) is the list every check uses
-  READBACK_MODEL optional id of the model that wrote the read-backs (default claude-opus-5-5)
+  READBACK_MODEL id of the model that wrote the read-backs (default claude-opus-5-6). Set it whenever the
+               auditors ran on anything else: subagents of a Sonnet run are Sonnet, and a mission read back
+               before 2026-12-21 that relied on the default was claude-opus-5-5
   NOT_LEAN     optional set of backticked names in the prose that are not Lean (C identifiers, file
                names, an upstream name the republication changed); the dead-reference check skips them
   WHOLE_MATHLIB optional {'<name>': 'reason'}: statements kept on `import Mathlib` on purpose (verify
@@ -59,7 +61,7 @@ run it only for items the human agreed should go.
 import glob, importlib.util, json, os, re, subprocess, sys, tempfile, urllib.parse
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-READBACK_MODEL = 'claude-opus-5-5'
+READBACK_MODEL = 'claude-opus-5-6'
 norm = lambda t: ' '.join((t or '').split())
 
 
