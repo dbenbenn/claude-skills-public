@@ -4,11 +4,13 @@ workspace build tree, printing one `lake build`-format line per module with its 
 carve.parse_build_log reads); then write the elaboration log the carve cost model wants.
 
 usage: oai_build_modules.py FOLDER ROOT [--force] [--log BUILD.log] [--elab-log OUT.log]
-                            [--overhead 3.0] [--ws WORKSPACE]
+                            [--overhead 3.0] [--ws WORKSPACE] [--jobs 1]
        oai_build_modules.py --elab-only BUILD.log OUT.log [--overhead 3.0]
 
   ROOT        the root module's short name (Main for Solutions.FOLDER.Main); dotted names allowed
               for nested folders
+  --jobs      modules compiled at once, imports first (default 1; the box's lean-cap still decides
+              how many of them run)
   --force     rebuild every module (default: a module whose source is newer than its .olean, or
               one of whose imports was rebuilt or has a newer .olean)
   --log       also write the build lines to this file (what --elab-log reads)
@@ -37,6 +39,7 @@ same elaboration writes the .olean/.ilean and caches the reading `carve.py graph
 before cost a second elaboration of every module. The logged seconds are LeanInfo's build_ms (its
 import, elaboration and output writing; about `lean`'s CPU time plus 0.4-1 s). Without the compiled
 tool it falls back to `lean -o`."""
+import concurrent.futures
 import json
 import os
 import re
@@ -45,6 +48,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import threading
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(HERE))
@@ -186,7 +190,7 @@ def build_with_option(ws, src, mod, out):
     return True, cpu, []
 
 
-def build(ws, folder, root, force=False, log=None):
+def build(ws, folder, root, force=False, log=None, jobs=1):
     pre = 'Solutions.' + folder
     d = os.path.join(ws, 'Solutions', folder)
     out_root = os.path.join(ws, '.lake', 'build', 'lib', 'lean')
@@ -199,11 +203,14 @@ def build(ws, folder, root, force=False, log=None):
     def olean_of(m):
         return os.path.join(out_root, *(pre + '.' + m).split('.')) + '.olean'
 
+    lock = threading.RLock()
+
     def say(s):
-        print(s, flush=True)
-        lines.append(s)
-        if log:
-            open(log, 'w', encoding='utf-8').write('\n'.join(lines) + '\n')
+        with lock:
+            print(s, flush=True)
+            lines.append(s)
+            if log:
+                open(log, 'w', encoding='utf-8').write('\n'.join(lines) + '\n')
     def fail(i, mod, cpu, errs, src, out, log_text=''):
         """Report a failed module, unless it fails only the transparency check (q128): then its
         option copy stands in. Returns the CPU seconds of that extra compile."""
@@ -222,7 +229,8 @@ def build(ws, folder, root, force=False, log=None):
         print('\n'.join(errs[:10]), flush=True)
         failed.append(mod)
         return ocpu
-    for i, m in enumerate(order):
+    def one(i, m):
+        nonlocal total
         mod = pre + '.' + m
         out = os.path.join(out_root, *mod.split('.'))
         os.makedirs(os.path.dirname(out), exist_ok=True)
@@ -231,12 +239,12 @@ def build(ws, folder, root, force=False, log=None):
         if bad:
             skipped.add(m)
             say('- [%d/%d] Skipped %s (imports %s, which did not build)' % (i + 1, len(order), mod, pre + '.' + bad[0]))
-            continue
+            return
         # a stand-in .olean from the option copy (q128) never replays: the module is compiled again
         if not force and not os.path.exists(out + STAND_IN) and \
                 not stale(m, src, out + '.olean', module_imports(d, pre, m), rebuilt, olean_of):
             say('✔ [%d/%d] Replayed %s' % (i + 1, len(order), mod))
-            continue
+            return
         if os.path.exists(out + STAND_IN):
             drop_outputs(out)          # the real compile's outcome alone decides what is left
         res = leaninfo.build_module(src, mod, out + '.olean', out + '.ilean', ws=ws)
@@ -247,10 +255,10 @@ def build(ws, folder, root, force=False, log=None):
                 total += fail(i, mod, cpu, errs, src, out)
                 if mod in with_option:
                     rebuilt.add(m)
-                continue
+                return
             rebuilt.add(m)
             say('✔ [%d/%d] Built %s (%.1fs)' % (i + 1, len(order), mod, cpu))
-            continue
+            return
         ru0 = resource.getrusage(resource.RUSAGE_CHILDREN)
         r = subprocess.run(['lake', 'env', 'lean', '-j1', '-DautoImplicit=false', '-R', ws,
                             '-o', out + '.olean', '-i', out + '.ilean', src], cwd=ws,
@@ -266,9 +274,36 @@ def build(ws, folder, root, force=False, log=None):
             total += fail(i, mod, cpu, errs or [o[-2000:]], src, out, o)
             if mod in with_option:
                 rebuilt.add(m)
-            continue
+            return
         rebuilt.add(m)
         say('✔ [%d/%d] Built %s (%.1fs)' % (i + 1, len(order), mod, cpu))
+    if jobs <= 1:
+        for i, m in enumerate(order):
+            one(i, m)
+    else:
+        # a module starts once all its imports are settled (built, replayed, failed or skipped)
+        index = {m: i for i, m in enumerate(order)}
+        waiting = {m: set(module_imports(d, pre, m)) for m in order}
+        users = {}
+        for m, deps in waiting.items():
+            for x in deps:
+                users.setdefault(x, []).append(m)
+        ready = [m for m in order if not waiting[m]]
+        with concurrent.futures.ThreadPoolExecutor(jobs) as pool:
+            running = {}
+            while ready or running:
+                while ready and len(running) < jobs:
+                    m = ready.pop(0)
+                    running[pool.submit(one, index[m], m)] = m
+                finished, _ = concurrent.futures.wait(running, return_when=concurrent.futures.FIRST_COMPLETED)
+                for f in finished:
+                    m = running.pop(f)
+                    f.result()
+                    for u in users.get(m, []):
+                        waiting[u].discard(m)
+                        if not waiting[u]:
+                            ready.append(u)
+                ready.sort(key=index.get)
     print('total CPU %.1f s over %d modules' % (total, len(order)))
     if failed:
         print('%d modules failed: %s; %d skipped because they import one' % (
@@ -289,7 +324,7 @@ def main(argv):
         src, out = argv[i + 1:i + 3]
         open(out, 'w', encoding='utf-8').write(elab_lines(open(src, encoding='utf-8').read(), oh))
         return
-    valued = ('--log', '--elab-log', '--overhead', '--ws')
+    valued = ('--log', '--elab-log', '--overhead', '--ws', '--jobs')
     skip = {argv.index(o) + 1 for o in valued if o in argv}
     pos = [a for i, a in enumerate(argv) if not a.startswith('--') and i not in skip]
     if len(pos) != 2:
@@ -300,7 +335,7 @@ def main(argv):
     runlock.hold(runlock.build_key(ws, pos[0]), 'oai_build_modules.py ' + ' '.join(argv))
     prev = previous_times(opt(argv, '--log'), opt(argv, '--elab-log'), oh)
     ok, lines = build(ws, pos[0], pos[1], '--force' in argv,
-                      opt(argv, '--log'))
+                      opt(argv, '--log'), int(opt(argv, '--jobs', 1)))
     if '--elab-log' in argv:          # a failed round too: the next one replays what this one built
         open(opt(argv, '--elab-log'), 'w', encoding='utf-8').write(
             merged_elab_lines(lines, prev, oh, cached_build_secs(ws, pos[0])))

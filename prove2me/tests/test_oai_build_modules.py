@@ -384,3 +384,34 @@ def test_the_lean_fallback_tries_the_option_too(monkeypatch, tmp_path):
     monkeypatch.setattr(B.subprocess, 'run', run)
     ok, lines = B.build(ws, 'F', 'Main')
     assert not ok and len(calls) == 4 and any('Built Solutions.F.Main' in l for l in lines)
+
+
+def test_build_jobs_compiles_independent_modules_together_and_imports_first(monkeypatch, tmp_path):
+    # q876 (2026-12-22): 3,589 modules one at a time was ~11 h
+    import threading
+    from p2mlib import leaninfo
+    ws = tmp_path / 'ws'
+    d = ws / 'Solutions' / 'F'
+    d.mkdir(parents=True)
+    (d / 'A.lean').write_text('a\n')
+    (d / 'B.lean').write_text('b\n')
+    (d / 'C.lean').write_text('import Solutions.F.A\n')
+    (d / 'Main.lean').write_text('import Solutions.F.B\nimport Solutions.F.C\n')
+    together = threading.Barrier(2, timeout=5)     # A and B must be compiling at once
+    done = []
+
+    def fake(path, module, olean, ilean, ws=None, **k):
+        m = module.rsplit('.', 1)[-1]
+        if m in ('A', 'B'):
+            together.wait()
+        if m == 'C':
+            assert 'A' in done
+        if m == 'Main':
+            assert {'B', 'C'} <= set(done)
+        done.append(m)
+        open(olean, 'w').close()
+        return True, 1.0, []
+    monkeypatch.setattr(leaninfo, 'build_module', fake)
+    ok, lines = B.build(str(ws), 'F', 'Main', jobs=2)
+    assert ok and sorted(done) == ['A', 'B', 'C', 'Main']
+    assert len([l for l in lines if l.startswith('✔')]) == 4
