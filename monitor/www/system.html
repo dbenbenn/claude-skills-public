@@ -13,7 +13,7 @@
 <h1 id="h1">monitor: system</h1>
 <p class="sub" id="upd">Loading…</p>
 <div class="alarm" id="alarm" role="alert" hidden></div>
-<nav class="nav" aria-label="Views"><a href="/">← Back to the monitor</a><a href="#t-sys">System</a><a href="#c-gpu">GPU</a><a href="#t-disk">Disk</a><a href="#t-ha">Home Assistant box</a><a href="/page/done.html">Finished</a><a href="/page/publishing.html">Publishing</a></nav>
+<nav class="nav" aria-label="Views"><a href="/">← Back to the monitor</a><a href="#t-sys">System</a><a href="#c-gpu">GPU</a><a href="#t-disk">Disk</a><a href="#t-ha" data-needs="energy">Home Assistant box</a><a href="/page/done.html">Finished</a><a href="/page/publishing.html" data-needs="publishing">Publishing</a></nav>
 <section class="card" aria-labelledby="t-sys">
 <h2 id="t-sys">System resources</h2>
 <p class="chart-sub">The whole machine, split by what uses it; sampled every 30 s · times in Berlin time (CET/CEST). Memory: each category's own process memory (file cache excluded): Lean (Lean, lake, the Lean slots), queue workers (the queue supervisor, headless agents and detached carve drivers), Claude sessions (interactive ones and their tools); the rest is everything else in use.</p>
@@ -48,7 +48,7 @@
 <div class="dtab" id="disk-table"></div>
 <p class="hint">Categories are measured hourly with <code>du</code> at idle I/O priority; the total and free space come from the filesystem every 30 s. Lean build output: every <code>.lake</code> under ~/claude except its <code>packages</code> (the workspace build, mission repos). Lean libraries and toolchains: <code>.lake/packages</code> (Mathlib and friends), ~/.elan, ~/.cache/mathlib. Agent job scratch: ~/.claude/jobs (carve dirs). Repos and sources: ~/claude outside <code>.lake</code>. Caches, /tmp, transcripts: the rest of ~/.cache, /tmp, and ~/.claude outside jobs. The grey rest is whatever the filesystem counts beyond these: the Nix store, the 32 GiB swap file, other home directories. The banner warns below 20 GiB free; the OAI queue stops launching below 40.</p>
 </section>
-<section class="card" aria-labelledby="t-ha">
+<section class="card" aria-labelledby="t-ha" data-needs="energy">
 <h2 id="t-ha">Home Assistant box</h2>
 <p class="chart-sub" id="ha-sub">Loading…</p>
 <p class="chart-sub" id="ha-out"></p>

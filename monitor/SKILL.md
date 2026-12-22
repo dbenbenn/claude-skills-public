@@ -17,6 +17,12 @@ operator there). On nixos until then it was a system unit running as dbenbenn, d
 `~/nixos-config` (`systemd.services.monitor`). It samples every 30 s, keeps 48 h, and serves the page
 itself. No Claude involvement.
 
+**One page per machine, same code** (2026-12-22). A second machine can run it too: https://beelink.taila1b358.ts.net/ shows
+beelink's resources and jobs. The page hides the parts a machine has no data for (`monitor.features`: energy needs a Home
+Assistant token, quota needs Claude credentials, agents, missions, hand-offs and publishing need their files; HTML elements say
+`data-needs="..."`). Work running on beelink gets its card there: `ssh beelink 'python3 ~/.claude/skills/monitor/section.py run ...'`.
+After changing this skill, rerun `~/claude/claude-private/tools/beelink/deploy.sh`, which copies it over and restarts it.
+
 ## Publishing your work's section
 
 **When:** any background work that dbenbenn might want to watch: it runs unattended, or for more than

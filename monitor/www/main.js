@@ -243,11 +243,15 @@ window.addEventListener('resize', () => { clearTimeout(window._rz); window._rz =
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change', redrawAll);
 
 // ---- page ----
+// a part whose data this machine does not have (monitor.py features) is hidden, not shown empty
+const has = f => !last || !last.features || last.features[f] !== false;
+const showFeatures = () => document.querySelectorAll('[data-needs]').forEach(e => { e.style.display = has(e.dataset.needs) ? '' : 'none'; });
 async function load(){
   let s; try { s = await (await fetch('/status.json?'+Date.now())).json(); } catch(e) { return; }
   if (!s.updated) return;
   last = s;
   keepScroll(() => {
+    showFeatures();
     $id('h1').textContent = (s.host||'machine') + (VIEW === 'done' ? ' monitor: finished work' : VIEW === 'section' ? (GROUP ? ' monitor: one agent' : ' monitor: one section') : VIEW === 'system' ? ' monitor: system' : ' monitor');
     if (VIEW !== 'section') $id('upd').textContent = 'Updated ' + fmtAt(s.updated) + ' · refreshes every 30 s';
     const al = $id('alarm');

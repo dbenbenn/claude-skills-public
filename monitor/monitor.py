@@ -750,8 +750,19 @@ def build_status(now, sections, problems, system, flags, lean, trouble=None):
         ha = EN.ha_health(State.home, now)
     except Exception as e:                     # noqa: BLE001
         ha = {'error': repr(e)[:200]}
-    return {'updated': now, 'host': socket.gethostname(), 'alerts': alerts, 'ha': ha, 'cleared': cleared, 'problems': problems,
+    return {'updated': now, 'host': socket.gethostname(), 'features': features(State.home), 'alerts': alerts, 'ha': ha, 'cleared': cleared, 'problems': problems,
             'system': dict(system, lean=lean), 'sections': sections}
+
+
+def features(home):
+    """Which of the page's parts this machine has data for (2026-12-22: beelink runs the same page as bosgame, without
+    agents, missions or home power). The page hides elements whose `data-needs` names a feature that is False. Each
+    follows from what is on disk, so there is nothing to configure: a part appears once its source does. Energy
+    needs a Home Assistant token (its loops start only at startup, so restart after adding one)."""
+    here = lambda *p: os.path.exists(os.path.join(*p))
+    return {'energy': here(EN.HA_TOKEN), 'quota': here(AG.CREDENTIALS), 'agents': here(AG.AGENTS_DIR),
+            'missions': here(home, 'missions.json'), 'handoffs': here(home, 'handoffs.json'),
+            'publishing': here(home, 'publish-jobs.json')}
 
 
 # ---- the loop and the server -----------------------------------------------------------------
@@ -1224,9 +1235,12 @@ def main():
     State.gpu_dev = gpu_dev()
     if State.gpu_dev:
         threading.Thread(target=gpu_loop, args=(State.gpu_dev,), daemon=True).start()
-    threading.Thread(target=usage_loop, args=(home,), daemon=True).start()
-    threading.Thread(target=EN.price_loop, args=(home,), daemon=True).start()
-    threading.Thread(target=EN.usage_loop, args=(home,), daemon=True).start()
+    has = features(home)
+    if has['quota']:
+        threading.Thread(target=usage_loop, args=(home,), daemon=True).start()
+    if has['energy']:
+        threading.Thread(target=EN.price_loop, args=(home,), daemon=True).start()
+        threading.Thread(target=EN.usage_loop, args=(home,), daemon=True).start()
     while True:
         try:
             step(home)

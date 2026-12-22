@@ -362,3 +362,24 @@ def test_gpu_take_averages_readings_and_sums_memory(tmp_path):
     assert M.gpu_take(dev)['busy'] == 7.0          # nothing accumulated: one direct reading
     assert M.gpu_take(None) is None
     assert M.gpu_dev(str(tmp_path / 'none')) is None
+
+
+def test_features_follow_from_what_is_on_disk(tmp_path, monkeypatch):
+    home = tmp_path / 'monitor'
+    home.mkdir()
+    monkeypatch.setattr(M.EN, 'HA_TOKEN', str(tmp_path / 'token'))
+    monkeypatch.setattr(M.AG, 'CREDENTIALS', str(tmp_path / 'cred'))
+    monkeypatch.setattr(M.AG, 'AGENTS_DIR', str(tmp_path / 'agents'))
+    assert not any(M.features(str(home)).values())          # a bare machine (beelink): resources and sections only
+    for p in ('token', 'cred', 'monitor/missions.json', 'monitor/handoffs.json', 'monitor/publish-jobs.json'):
+        (tmp_path / p).write_text('{}')
+    (tmp_path / 'agents').mkdir()
+    assert all(M.features(str(home)).values())
+
+
+def test_every_data_needs_in_the_pages_is_a_known_feature(tmp_path):
+    import re
+    www = os.path.join(os.path.dirname(os.path.abspath(M.__file__)), 'www')
+    used = {n for f in os.listdir(www) if f.endswith('.html')
+            for n in re.findall(r'data-needs="([^"]*)"', open(os.path.join(www, f)).read())}
+    assert used and used <= set(M.features(str(tmp_path)))

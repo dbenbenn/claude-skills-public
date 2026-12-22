@@ -98,15 +98,15 @@ function drawGlance(){
   const recent = M.filter(x => x.t >= now - GLANCE_SPAN - 60), cores = sy.cores_total || 1;
   const P = sy.psi || [], lp = P.length ? P[P.length-1] : null, pr = P.filter(x => x[0] >= now - GLANCE_SPAN - 60);
   const hasSwap = !!sy.swap_total_gib;
-  const key = [hasSwap, !!lp, document.documentElement.clientWidth, matchMedia('(prefers-color-scheme: dark)').matches].join('|');
+  const key = [hasSwap, has('quota'), !!lp, document.documentElement.clientWidth, matchMedia('(prefers-color-scheme: dark)').matches].join('|');
   if (key !== gKey) {
     for (const u of Object.values(gCharts)) u.destroy();
     gCharts = {}; gKey = key;
     // one row of three (2026-12-08, dbenbenn: load, disk and stalls dropped for space, swap as a dashed line on
     // memory): memory, CPU and the 7-day quota; the electricity row below (energy.js) matches it
-    el.innerHTML = chartTile('mem', 'Memory', 'third') + chartTile('cpu', 'CPU', 'third') +
+    el.innerHTML = chartTile('mem', 'Memory', 'third') + chartTile('cpu', 'CPU', 'third') + (!has('quota') ? '' :
       '<div class="gt gc gq third" id="gt-quota"><div class="gh"><span class="gl">Quota, 7 days</span>' +
-      '<span class="gv" id="gv-quota"></span><span class="gs" id="gs-quota"></span></div><div class="gkey" id="gk-quota"></div><div class="gplot" id="gc-quota"></div></div>';
+      '<span class="gv" id="gv-quota"></span><span class="gs" id="gs-quota"></span></div><div class="gkey" id="gk-quota"></div><div class="gplot" id="gc-quota"></div></div>');
   }
   // memory: trouble is memory and swap nearly gone together (the banner's rule), not a full page cache
   const memUsed = gSum(r.mem), avail = sy.free_gib, swapFree = sy.swap_free_gib || 0;
@@ -121,6 +121,7 @@ function drawGlance(){
   setTile('cpu', {value: cpu == null ? '—' : `${cpu.toFixed(1)}<small> / ${cores} cores</small>`, sub: `load ${r.load1.toFixed(2)}`});
   // scaled to what is visible, so a core or two of use is not lost against all of them
   gStacked('cpu', 128, recent, x => x.cpu, 'cores', (u, mn, mx) => [0, Math.min(cores, Math.max(1, Math.ceil((mx || 0) * 1.15)))]);
+  if (!has('quota')) return;
   const q = last.quota ? last.quota.series : [], qn = [...q].reverse().find(x => x[3] != null);
   setTile('quota', {value: qn ? `${qn[3].toFixed(0)}<small> %</small>` : '—', sub: qn && qn[4] ? `resets ${fmtAt(qn[4])}` : '',
     level: qn && qn[3] >= 90 ? 'alarm' : qn && qn[3] >= 75 ? 'warn' : ''});
