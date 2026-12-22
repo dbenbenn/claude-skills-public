@@ -231,3 +231,10 @@ def test_large_bodies_are_gzipped_when_the_client_accepts_it(server, monkeypatch
     monkeypatch.setattr(M.State, 'status', b'{"ok": true}')   # small: not worth it
     r = urllib.request.urlopen(urllib.request.Request(base + '/status.json', headers={'Accept-Encoding': 'gzip'}))
     assert r.headers.get('Content-Encoding') is None and r.read() == b'{"ok": true}'
+
+
+def test_the_page_title_starts_with_the_hostname():
+    t = lambda title: M.host_title(b'<title>' + title + b'</title><h1>monitor</h1>', 'box').decode()
+    assert t(b'monitor') == '<title>box</title><h1>monitor</h1>'
+    assert t(b'monitor: finished').startswith('<title>box · finished</title>')
+    assert t(b'Home battery').startswith('<title>box · Home battery</title>')

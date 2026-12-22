@@ -9,6 +9,7 @@ monitor.service."""
 import datetime
 import glob
 import gzip
+import html
 import json
 import os
 import re
@@ -896,6 +897,16 @@ def step(home, now=None):
     State.status = json.dumps(status, ensure_ascii=False).encode()
 
 
+def host_title(page, host):
+    """The page with the hostname first in its <title>, to tell two machines' tabs apart: 'monitor' ->
+    'bosgame', 'monitor: finished' -> 'bosgame · finished'. Scripts that set a title of their own keep
+    the part before the first ' · '."""
+    def title(m):
+        rest = re.sub(r'^monitor(: )?', '', m[1].decode())
+        return ('<title>%s</title>' % html.escape(host + (' · ' + rest if rest else ''))).encode()
+    return re.sub(rb'<title>(.*?)</title>', title, page, count=1)
+
+
 def www_file(path):
     """(bytes, content type) for a request path under www/ (an allowlisted extension, plain path
     segments, nothing resolving outside www/), or None. /page/<name>.html is www/<name>.html."""
@@ -909,7 +920,8 @@ def www_file(path):
     p = os.path.realpath(os.path.join(www, *segs))
     if not p.startswith(www + os.sep) or not os.path.isfile(p):
         return None
-    return open(p, 'rb').read(), STATIC[ext]
+    body = open(p, 'rb').read()
+    return host_title(body, socket.gethostname()) if ext == '.html' else body, STATIC[ext]
 
 
 def agent_file(path, query):

@@ -58,7 +58,7 @@ let filter = 'all', query = '', events = [], pos = 0, startPos = 0, nextId = 0, 
 const logEl = document.getElementById('log');
 
 document.getElementById('h1').textContent = NAME || '(no agent named)';
-document.title = NAME + ' · agent log';
+document.title = document.title.split(' · ')[0] + ' · ' + NAME + ' · agent log';
 document.getElementById('lbrief').href = base + 'brief.md';
 document.getElementById('lraw').href = base + 'transcript.jsonl?from=-500000';
 const fbox = document.getElementById('filters');

@@ -37,7 +37,7 @@ const md = s => esc(s).replace(/`([^`]+)`/g, '<code>$1</code>').replace(/\*\*([^
 const key = new URLSearchParams(location.search).get('key') || '';
 
 function draw(D){
-  document.title = 'Open decisions · ' + D.title;
+  document.title = document.title.split(' · ')[0] + ' · Open decisions · ' + D.title;
   document.getElementById('title').textContent = D.title;
   const items = [];
   for (const r of D.rows) {

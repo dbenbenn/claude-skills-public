@@ -419,8 +419,9 @@ function drawSections(all){
     } else setSlot(slot('running'), R.length ? '<h3 style="margin-top:10px">Running now</h3>' + procTable(R, false) : '');
     sectionChart(s, slot('chartbox'));
   });
-  if (SEC_ID) document.title = carveView(secs[0]).title + ' · monitor';
-  if (GROUP) document.title = GROUP + ' · monitor';
+  // the served title starts with the hostname (monitor.py host_title)
+  const own = SEC_ID ? carveView(secs[0]).title : GROUP;
+  if (own) document.title = document.title.split(' · ')[0] + ' · ' + own;
 }
 
 // A carve's section is written by its driver, named after the batch whose job dir holds the carve. A retry
