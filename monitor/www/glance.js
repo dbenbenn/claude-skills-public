@@ -157,18 +157,18 @@ function drawNeeds(){
   for (const s of last.sections || []) {
     for (const a of s.alerts || []) {
       const t = (s.alert_since || {})[a];
-      rows.push({text: `<a href="${hrefFor(secOnMain(s), 'h-' + s.id)}">${esc(carveView(s).title)}</a>${s.state === 'running' ? '' : ' (' + esc(s.state) + ')'}: <span class="atext">${esc(a)}</span>` +
+      rows.push({text: `<a href="${secLink(s)}">${esc(carveView(s).title)}</a>${s.state === 'running' ? '' : ' (' + esc(s.state) + ')'}: <span class="atext">${esc(a)}</span>` +
         (t ? ` <span class="nage" title="${s.state === 'failed' ? 'stopped' : 'first seen'} ${esc(fmtAt(t))}">· ${esc(ago(Math.max(0, Math.round(Date.now() / 1000 - t))))}</span>` : '') +
         (s.step_log ? ` · <a href="${esc(s.step_log.url)}" target="_blank" rel="noopener">${esc(s.step_log.step)} log</a>` : ''), tag: 'alert'});
     }
     if (s.silent) rows.push({text: `Agent <a href="${groupHref(s.parent.name)}">${esc(s.parent.name)}</a> may be stuck: nothing in its log for ${esc(fmtDur(Date.now() / 1000 - s.silent))}`, tag: 'silent'});
     // a stale report of a running agent: the agent's own row above speaks for it
-    if (s.stale && !(s.kind === 'report' && s.parent && s.parent.state === 'running')) rows.push({text: `<a href="${hrefFor(secOnMain(s), 'h-' + s.id)}">${esc(carveView(s).title)}</a> is stale: no update for ${Math.round(s.age_secs / 60)} min`, tag: 'stale'});
+    if (s.stale && !(s.kind === 'report' && s.parent && s.parent.state === 'running')) rows.push({text: `<a href="${secLink(s)}">${esc(carveView(s).title)}</a> is stale: no update for ${Math.round(s.age_secs / 60)} min`, tag: 'stale'});
   }
   for (const p of last.problems || []) rows.push({text: 'Unreadable section file: ' + esc(p), tag: 'section'});
   // the Disk tile left the main page (2026-12-08); its amber level lives on here
   const dn = last.system && last.system.disk && last.system.disk.now;
-  if (dn && dn.free < 40) rows.push({text: `<a href="/page/system.html#t-disk">Disk</a>: ${dn.free.toFixed(0)} GiB free; the OAI queue stops launching new work below 40 GiB (the banner warns below 20)`, tag: 'disk'});
+  if (dn && dn.free < 40) rows.push({text: `<a href="/page/system.html#t-disk">Disk</a>: ${dn.free.toFixed(0)} GiB free; the proof queue stops launching new work below 40 GiB (the banner warns below 20)`, tag: 'disk'});
   // Home Assistant's own failure alerts cannot fire while it is down; the monitor polls it every minute (2026-12-12)
   const ha = last.ha;
   if (ha && ha.down_since) rows.push({text: `<a href="/page/system.html#t-ha">Home Assistant</a> not answering since ${esc(fmtAt(ha.down_since))}` +
@@ -179,7 +179,7 @@ function drawNeeds(){
     ` <span class="atext">${esc(ha.lights.names.join(', '))}${ha.lights.unavailable > ha.lights.names.length ? ', …' : ''}</span>`, tag: 'home assistant'});
   const Q = agentsData && agentsData.queue;
   if (Q && (Q.needs_person || []).length)
-    rows.push({text: `OAI queue: ${Q.needs_person.length} group${Q.needs_person.length > 1 ? 's' : ''} the queue will not retry by itself`, tag: 'queue',
+    rows.push({text: `Proof queue: ${Q.needs_person.length} group${Q.needs_person.length > 1 ? 's' : ''} the queue will not retry by itself`, tag: 'queue',
                more: `<ul class="nlist">${Q.needs_person.map(queueLi).join('')}</ul>`, k: 'queue'});
   const age = n => n == null ? '' : n < 3600 ? Math.round(n/60) + ' min' : n < 172800 ? Math.round(n/3600) + ' h' : Math.round(n/86400) + ' days';
   (last.inboxes || []).forEach((e, i) => {

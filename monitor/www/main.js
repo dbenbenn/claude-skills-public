@@ -338,13 +338,16 @@ function sectionOwner(s, A){
 const agentsOf = which => typeof agentsData !== 'undefined' && agentsData ? (which === 'group'
   ? [...agentsData.running, ...agentsData.recent].filter(a => a.name === GROUP) : agentsData[which]) : null;
 // whether a section is drawn on the main page: live, or belonging to a running agent (its failed carve, say)
+// The proof queue has a line under the agents' tiles instead of a card (agents.js queueLine); its card is on its own page.
+const linedUp = s => s.id === 'oai-queue' && isLive(s) && typeof agentsData !== 'undefined' && !!(agentsData && agentsData.queue && agentsData.queue.counts);
+const secLink = s => linedUp(s) ? secHref(s.id) : hrefFor(secOnMain(s), 'h-' + s.id);
 const secOnMain = s => isLive(s) || !!sectionOwner(s, agentsOf('running'));
 
 function drawSections(all){
   const box = $id('sections');
   if (!box) return;
   const secs = SEC_ID ? all.filter(s => s.id === SEC_ID) : GROUP ? all.filter(s => sectionOwner(s, agentsOf('group')))
-    : all.filter(s => secOnMain(s) === (VIEW === 'main'));
+    : all.filter(s => secOnMain(s) === (VIEW === 'main') && !linedUp(s));
   const keep = new Set(secs.map(s => 'sec-' + s.id));
   for (const c of [...document.querySelectorAll('section.card[id^="sec-"]')]) if (!keep.has(c.id)) {
     const k = c.id.slice(4); if (secCharts[k]) { secCharts[k].destroy(); delete secCharts[k]; delete secZoom[k]; }

@@ -376,6 +376,10 @@ activity. A running agent with nothing in its transcript for 2.5 h is SILENT and
 pipeline.json targets, if its state changed while that agent ran. A failed carve whose agent is still running shows as
 waiting on that agent, without its alert.
 
+**Proof queue** (2026-12-22, dbenbenn): the `oai-queue` section has no card on the main page, only the line under the
+Headless agents tiles (`agents.js queueLine`: running, why nothing more starts, goals proved); the line and any Needs
+you row link to its card at `/page/section.html?id=oai-queue`.
+
 **Section ids** (2026-12-22, dbenbenn: ^F for an id named in a hand-off found nothing): every section card's meta line
 starts with its id, on every page.
 

@@ -141,7 +141,21 @@ const queueLi = r => `<li><b>${esc(r.label)}</b> <small>${esc(r.module)}</small>
     (r.goals && r.goals.length ? ` · ${r.goals.length} goal${r.goals.length > 1 ? 's' : ''} open` : '') +
     (r.resume ? `<br><small>notes: ${esc(r.resume)}</small>` : '') + '</li>';
 
-// the OAI queue's overview.json: what waits to be picked up and what the queue will not retry by itself
+// "Proof queue: 1 running; nothing left to start · 2,102 of 3,022 goals proved" (2026-12-22, dbenbenn: the queue's own
+// card mostly repeated the tiles, with the reason nothing starts buried in its note)
+function queueLine(Q){
+  const c = Q.counts, open = [...(Q.waiting || []), ...(Q.retry_waiting || [])], free = open.filter(r => !r.held_by);
+  const next = Q.stop ? '<b>STOP is set</b>, so it starts nothing new'
+    : !open.length ? 'nothing left to start'
+    : !free.length ? `${open.length === 1 ? 'the one waiting group is' : `all ${open.length} waiting groups are`} on hold`
+    : Q.backoff_until ? `paused after failures until ${esc(fmtAt(Q.backoff_until))}`
+    : (Q.gate || []).length ? `not starting more: ${esc(Q.gate.join('; '))}` : 'ready to start the next';
+  const quota = (Q.quota_waiting || []).length ? `; ${Q.quota_waiting.length} waiting for quota` : '';
+  const g = Q.goals ? ` · ${Q.goals[0].toLocaleString()} of ${Q.goals[1].toLocaleString()} goals proved` : '';
+  return `<a href="${secHref('oai-queue')}" title="The service that starts a headless agent on each group of Open prove2.me statements">Proof queue</a>: ${c.running} running${quota}; ${next}${g}`;
+}
+
+// the proof queue's overview.json: what waits to be picked up and what the queue will not retry by itself
 function drawQueue(Q){
   const el = document.getElementById('queue-ov');
   if (!el) return;
@@ -160,7 +174,7 @@ function drawQueue(Q){
     tile(c.proved, 'groups proved', 'Target groups whose goals are all Proved') +
     (c.parked ? tile(c.parked, 'parked after first pass', 'Attempted, still Open, under park_failed: a cheap first-pass campaign whose failures wait for you to pick which get a retry (queue.py retry M --more 1)') : '') +
     list(Q.retry_waiting, 'Retries waiting') + list(Q.waiting, 'New groups waiting') + list(Q.parked, 'Parked after first pass') +
-    `<p class="hint" style="grid-column:1/-1;margin:0">OAI queue ${Q.stop ? '<b>STOP set</b> · ' : ''}as of ${esc(fmtAt(Q.updated))}</p>`;
+    `<p class="hint" style="grid-column:1/-1;margin:0">${queueLine(Q)} · as of ${esc(fmtAt(Q.updated))}</p>`;
 }
 
 async function loadAgents(){
