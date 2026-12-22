@@ -59,3 +59,6 @@ body[data-view="section"] main{max-width:900px}
    still wrapped (2026-12-21). --vw: a chart with longer values sets its own (sectionChart) */
 .u-legend .u-value{display:inline-block;min-width:calc(var(--vw,10ch) + 8px)}
 .u-legend .u-series:first-child .u-value{min-width:calc(21ch + 8px)}
+.jobfacts{font-size:13px;margin:2px 0 4px}.jobcmd{font-size:12px;margin:0 0 8px;overflow-wrap:anywhere;color:var(--text-secondary)}
+.slot-tail h3{margin-top:12px}.jobpath{font-weight:400;font-size:12px;color:var(--text-muted);margin-left:8px;overflow-wrap:anywhere}
+.jobtail{font-size:12px;line-height:1.45;margin:4px 0 0;padding:8px;border:1px solid var(--grid);border-radius:6px;white-space:pre-wrap;overflow-wrap:anywhere}

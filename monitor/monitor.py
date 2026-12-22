@@ -22,6 +22,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import agents as AG
 import energy as EN
+import jobs as JOBS
 import section as S
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -585,7 +586,7 @@ def load_sections(d, now, worker_alive=None, superseded=None, agent_of=None):
         if sec['state'] in ('done', 'failed') and age > sec.get('expires_secs', 86400):
             continue
         sec = dict(sec, id=sid, age_secs=int(age),
-                   stale=sec['state'] in ('running', 'waiting') and age > 3 * sec.get('heartbeat_secs', 300))
+                   stale=not sec.get('job') and sec['state'] in ('running', 'waiting') and age > 3 * sec.get('heartbeat_secs', 300))
         w = worker_on_it(sec, worker_alive)
         if w:
             sec.update(state='waiting', stale=False, alerts=[], handled_by=w,
@@ -636,6 +637,21 @@ def track(hist, sections, now):
                 p['rate_per_min'] = round(rate * 60, 2)
                 if p['total'] > p['done']:
                     p['eta'] = int(now + (p['total'] - p['done']) / rate)
+
+
+UNSEEN = 1200
+
+
+def unseen(secs, since, now):
+    """`no_process` (since when) on a running section whose declared processes have all been absent for 20 min:
+    it may have died without saying so. Shorter gaps are normal between the steps of a batch."""
+    gone = {s['id'] for s in secs if s['state'] == 'running' and s.get('processes') and not s.get('running')}
+    for sid in list(since):
+        if sid not in gone:
+            del since[sid]
+    for s in secs:
+        if s['id'] in gone and now - since.setdefault(s['id'], now) >= UNSEEN:
+            s['no_process'] = since[s['id']]
 
 
 def build_status(now, sections, problems, system, flags, lean, trouble=None):
@@ -713,6 +729,7 @@ def step(home, now=None):
         st = AG.checked_state(AG.AGENTS_DIR, name, st, args) if isinstance(st, dict) else {}
         return {'name': name, 'state': st.get('state'), 'ended': AG.parse_time(st.get('ended'))}
     secs, problems = load_sections(sd, now, worker_alive, (ov or {}).get('superseded') or {}, agent_of)
+    JOBS.refresh(secs, res.setdefault('jobs', {}), hist, now, home)
     # when each alert was first seen (Needs you shows its age; 2026-12-02, dbenbenn could not tell how long one
     # had been there): first seen here, or the section's last update if earlier (that write held the alert).
     seen, keep = load_json(os.path.join(st, 'alerts_seen.json'), {}), {}
@@ -754,6 +771,7 @@ def step(home, now=None):
         pats = [(p['label'], p['match']) for p in s.get('processes', [])]
         s['running'] = [proc_view(p, prev, now, next((l for l, m in pats if re.search(m, p['args'])), '?'))
                         for p in procs if p['group'] == s['id']]
+    unseen(secs, res.setdefault('unseen', {}), now)
     system = {'machine': res['machine'], 'psi': res.get('psi', []), 'labels': res['labels'],
               'free_gib': round(mi['MemAvailable'] / G, 1), 'cores_total': os.cpu_count(),
               'swap_free_gib': round(mi.get('SwapFree', 0) / G, 1), 'swap_total_gib': round(mi.get('SwapTotal', 0) / G, 1)}

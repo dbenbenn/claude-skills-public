@@ -19,8 +19,15 @@ From a shell (merges into the existing file; phases are matched by name):
         --phase 'Bundles=235/311:running:7 in flight' --process 'publisher=split_run\\.py'
     python3 ~/.claude/skills/monitor/section.py set erdos3-v2 --state done
     python3 ~/.claude/skills/monitor/section.py remove erdos3-v2
+
+A plain long-running process gets a job card instead (jobs.py): its own systemd unit, no heartbeats:
+
+    python3 ~/.claude/skills/monitor/section.py run my-search --title 'My search' --log search.log \\
+        --counter 'Nodes=nodes (\\d+)' --total 'Nodes=~2000000' -- ./search 13 0.45
 """
 import argparse
+import contextlib
+import fcntl
 import json
 import os
 import re
@@ -37,6 +44,16 @@ def home_dir(home=None):
 
 def path_of(sid, home=None):
     return os.path.join(home_dir(home), 'sections', sid + '.json')
+
+
+@contextlib.contextmanager
+def locked(home=None):
+    """Held around a read-modify-write of a section, so a job's end and a `set` don't undo each other."""
+    d = os.path.join(home_dir(home), 'sections')
+    os.makedirs(d, exist_ok=True)
+    with open(os.path.join(d, '.lock'), 'w') as f:
+        fcntl.flock(f, fcntl.LOCK_EX)
+        yield
 
 
 def validate(sec):
@@ -71,6 +88,11 @@ def validate(sec):
             assert isinstance(pr['label'], str)
         except (re.error, KeyError, TypeError, AssertionError):
             p.append('processes[%d]: {"label": str, "match": a Python regex}' % i)
+    if 'job' in sec:
+        j = sec['job']
+        if not (isinstance(j, dict) and all(isinstance(j.get(k), str) for k in ('unit', 'command', 'cwd', 'log', 'out'))
+                and isinstance(j.get('started'), int) and isinstance(j.get('counters', []), list)):
+            p.append('job: written by section.py run only')
     for i, ln in enumerate(sec.get('links', [])):
         if not (isinstance(ln, dict) and isinstance(ln.get('label'), str) and isinstance(ln.get('url'), str)):
             p.append('links[%d]: {"label": str, "url": str}' % i)
@@ -154,11 +176,58 @@ def main(argv=None):
     s.add_argument('--link', action='append', type=pair('link', 'label', 'url'), default=[], help='LABEL=URL')
     s.add_argument('--heartbeat', type=int, metavar='SECS')
     s.add_argument('--expires', type=int, metavar='SECS')
+    j = sub.add_parser('run', help='run a command as its own systemd unit with a job card',
+                       description='Run a command as the systemd user unit job-ID, which outlives the caller, with a '
+                       'card whose state comes from systemd. The command line and the log are shown on the page.')
+    j.add_argument('id')
+    j.add_argument('--title', required=True)
+    j.add_argument('--log', help='stderr, and stdout unless --out (appended; default MONITOR_HOME/logs/ID.log)')
+    j.add_argument('--out', help='a separate file for stdout')
+    j.add_argument('--counter', action='append', type=pair('counter', 'k', 'v'), default=[], metavar='NAME=REGEX',
+                   help='chart a number from the log: the last match of group 1')
+    j.add_argument('--total', action='append', type=pair('total', 'k', 'v'), default=[], metavar='NAME=N',
+                   help="the counter's end value, for a percentage and ETA; ~N for an estimate")
+    j.add_argument('--cwd', help='default: here')
+    j.add_argument('--env', action='append', default=[], metavar='K=V', help='PATH is passed anyway, nothing else is')
+    j.add_argument('--nice', type=int, default=10)
+    j.add_argument('--note', default='')
+    j.add_argument('--owner', default='')
+    j.add_argument('--link', action='append', type=pair('link', 'label', 'url'), default=[], help='LABEL=URL')
+    j.add_argument('--expires', type=int, default=86400, metavar='SECS')
+    j.add_argument('--push', action='store_true', help='ping the phone if it fails')
+    j.add_argument('command', nargs='+', metavar='-- COMMAND')
+    k = sub.add_parser('stop', help='stop a job started with run')
+    k.add_argument('id')
+    e = sub.add_parser('job-ended', help="(the job unit's ExecStopPost)")
+    e.add_argument('id')
     r = sub.add_parser('remove', help='take a section off the page')
     r.add_argument('id')
     sub.add_parser('list', help='list sections')
     a = ap.parse_args(argv)
+    if a.cmd in ('run', 'stop', 'job-ended'):
+        import jobs
+        try:
+            if a.cmd == 'run':
+                sec = jobs.launch(a.id, a.title, a.command, cwd=a.cwd, log=a.log, out=a.out, env=a.env, nice=a.nice,
+                                  counters=jobs.counters_of([(c['k'], c['v']) for c in a.counter],
+                                                            [(t['k'], t['v']) for t in a.total]),
+                                  note=a.note, owner=a.owner, links=a.link, expires_secs=a.expires, push=a.push,
+                                  home=a.home)
+                print('started %s, log %s' % (sec['job']['unit'], sec['job']['log']))
+            elif a.cmd == 'stop':
+                jobs.stop(a.id, a.home)
+            else:
+                jobs.ended(a.id, home=a.home)
+        except (ValueError, re.error) as e:
+            ap.error(str(e))
+        return
     if a.cmd == 'remove':
+        try:
+            job = json.load(open(path_of(a.id, a.home))).get('job')
+        except (OSError, ValueError):
+            job = None
+        if job and not job.get('ended'):
+            ap.error('%s is a running job: section.py stop it first' % a.id)
         remove(a.id, a.home)
         return
     if a.cmd == 'list':
@@ -171,6 +240,11 @@ def main(argv=None):
                 except ValueError:
                     print('%-24s MALFORMED' % f[:-5])
         return
+    with locked(a.home):
+        _set(ap, a)
+
+
+def _set(ap, a):
     try:
         sec = json.load(open(path_of(a.id, a.home)))
     except FileNotFoundError:
@@ -180,6 +254,8 @@ def main(argv=None):
     for k in ('title', 'state', 'note', 'owner'):
         if getattr(a, k) is not None:
             sec[k] = getattr(a, k)
+    if sec.get('job') and (a.state or a.phase):
+        ap.error('%s is a job: its state and counters come from systemd and its log' % a.id)
     sec.setdefault('state', 'running')
     if a.push is not None:
         sec['push'] = a.push
@@ -202,7 +278,8 @@ def main(argv=None):
     links = {x['label']: x for x in sec.get('links', [])}
     links.update({x['label']: x for x in a.link})
     sec['links'] = list(links.values())
-    sec['updated'] = int(time.time())
+    if not sec.get('job'):                      # a job's is when it started or ended
+        sec['updated'] = int(time.time())
     try:
         print(write(a.id, sec, a.home))
     except ValueError as e:

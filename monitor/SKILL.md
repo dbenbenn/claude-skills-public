@@ -64,6 +64,29 @@ section.publish('erdos3-v2', title='Erdős 3 v2: publishing to prove2.me', state
 | `heartbeat_secs` | how often you update (default 300). A running or waiting section with no update for 3 heartbeats gets a STALE badge, so set it honestly: a Claude session that updates once per turn wants 900 or more |
 | `expires_secs` | how long a done or failed section stays (default 86400) |
 
+**A plain long-running process gets a job card** (2026-12-22, `jobs.py`): use this instead of `nohup … &`, a wrapper
+script with a heartbeat loop, or a section with a `0/1` phase.
+
+```
+python3 $S run disk13-0p45 --title '13 points: closest pair in [0.45,0.47]' --log ../logs/r.err --out ../logs/r.log \
+    --counter 'LP calls=lp (\d+)' --total 'LP calls=~950000' --env OMP_NUM_THREADS=8 -- ./lpt3_v1 13 0.45
+python3 $S stop disk13-0p45
+```
+
+- It runs as the systemd user unit `job-<id>`, so it **outlives the headless agent or session that started it** (an
+  agent's unit kills all its children when it ends: two 13-point runs died that way on 2026-12-22 and their cards
+  went on saying "running"). Only PATH and `--env` reach it; it runs in `--cwd` (default: here) at `--nice` 10.
+- **Its state is systemd's**, checked every 30 s; no heartbeat, no STALE. The unit's ExecStopPost records the end: done
+  (exit 0), STOPPED (`section.py stop`), or failed with the exit code or signal plus an alert. A unit gone without
+  that record (power cut) shows as failed, "left no exit record". UNCONFIRMED = systemd could not be asked.
+- The card shows start and running time, cores, memory, the command, who launched it, and the end of the log, so
+  **no secrets in the command line or the log**. `--counter` charts a number from the log (last match of group 1); a
+  percentage and ETA appear only with `--total`, and `~N` marks the total as an estimate. No counter, no chart.
+- Logs are appended; an earlier run's output is not counted. `set` still changes the title, note, links and alerts.
+- Job cards started by an agent are in that agent's group while it is shown, and on the main page while they run.
+
+A running section whose declared `processes` have all been absent for 20 min gets a NO PROCESS badge.
+
 **Keeping it current when you are not there.** A Claude session's updates stop when its turn ends.
 For work that outlives the turn, write a small producer that reads the work's own state files and
 calls `section.publish` every 30–60 s. Run it as a systemd user unit next to the work. The Erdős 3

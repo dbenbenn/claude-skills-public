@@ -290,7 +290,7 @@ if (SEC_ID) { const ph = store.get('monitor.secPhase.' + SEC_ID, null); if (ph) 
 // A card is built once and then updated in place, slot by slot: a slot's HTML is replaced only when it differs,
 // an empty slot is hidden, and the chart gets new data instead of being rebuilt. So a refresh changes only the
 // pixels whose content changed (dbenbenn 2026-11-17: watching one carve's card, any other change draws the eye).
-const SLOTS = ['head', 'meta', 'note', 'alerts', 'warns', 'phases', 'running', 'chartbox'];
+const SLOTS = ['head', 'meta', 'note', 'alerts', 'warns', 'job', 'phases', 'running', 'chartbox', 'tail'];
 function setSlot(el, html){ if (el._html === html) return; el._html = html; el.innerHTML = html; el.hidden = !html; }
 function sectionCard(s){
   let card = $id('sec-' + s.id);
@@ -316,7 +316,8 @@ function sectionOwner(s, A){
   for (const a of A) {
     const carve = s.id.startsWith('carve-') && ((a.phases && a.phases.dirs.some(d => d.section === s.id)) || (s.agent && s.agent.name === a.name));
     const own = s.id === a.name || s.id === 'headless-' + a.name || (s.owner || '').startsWith('queue worker ' + a.name + ',') || s.owner === 'queue worker ' + a.name;
-    if (carve || own) return {name: a.name, carve};
+    const job = !!(s.job && s.job.by && s.job.by.agent === a.name);   // a job it launched, which may outlive it
+    if (carve || own || job) return {name: a.name, carve, job};
   }
   return null;
 }
@@ -342,7 +343,7 @@ function drawSections(all){
   for (const s of secs) {
     const o = sectionOwner(s, A), g = o && $id('grp-' + o.name);
     if (g) grouped.add(s.id);
-    const open = o && ((o.carve && isLive(s)) || (s.alerts || []).length || s.stale);
+    const open = o && (((o.carve || o.job) && isLive(s)) || (s.alerts || []).length || s.stale);
     const target = !g ? box : g.querySelector(open ? '.agsecs' : '.agfoldbox');
     if (g && !open) { if (!folded.has(g)) folded.set(g, []); folded.get(g).push(s); }
     if (!place.has(target)) place.set(target, []);
@@ -352,7 +353,7 @@ function drawSections(all){
     const f = folded.get(g) || [], d = g.querySelector('.agfold');
     d.hidden = !f.length;
     const sum = f.length ? `${f.length === 1 ? 'Its other section' : `Its ${f.length} other sections`}: ` + f.map(s => {
-      const p = (s.phases || [])[0]; return `${carveView(s).title}${p ? ` (${p.name} ${p.done.toLocaleString()} / ${p.total.toLocaleString()})` : ''}`; }).join(' · ') : '';
+      const p = (s.phases || [])[0]; return `${carveView(s).title}${p ? ` (${p.name} ${countOf(p)})` : ''}`; }).join(' · ') : '';
     if (d.firstChild.textContent !== sum) d.firstChild.textContent = sum;
   }
   const loose = place.get(box) || [];
@@ -379,13 +380,15 @@ function drawSections(all){
     const goals = G.length ? `goal${G.length > 1 ? 's' : ''} ` + G.map(g => `<a href="${esc(g.url)}" title="${esc(g.name)} on prove2.me"><code>${esc(g.name)}</code></a>`).join(', ') : '';
     // the section's id, as hand-offs, logs and section.py name it, so ^F finds the card (dbenbenn 2026-12-22)
     const sid = `<code title="The section's id">${esc(s.id)}</code>`;
-    const meta = [sid, goals, cv.worker, cv.owner ?? (s.owner?esc(s.owner):''), SOLO ? '' : 'updated '+ago(s.age_secs), s.step_log ? `<a href="${esc(s.step_log.url)}" target="_blank" rel="noopener" title="The log of the step the carve stopped at">${esc(s.step_log.step)} log</a>` : '', ...(s.links||[]).map(l=>`<a href="${esc(l.url)}">${esc(cv.relabel(l))}</a>`)].filter(Boolean).join(' · ');
-    setSlot(slot('head'), `<h2 id="h-${esc(s.id)}">${esc(cv.title)}<span class="st ${s.state}">${s.state.toUpperCase()}</span>${s.stale?`<span class="st stale" title="No update for ${Math.round(s.age_secs/60)} min: has its producer stopped?">STALE</span>`:''}${SOLO || grouped.has(s.id) ? '' : `<a class="solo" href="${secHref(s.id)}" title="This section on a page of its own, where only its progress moves">on its own ↗</a>`}</h2>`);
+    const meta = [sid, goals, cv.worker, cv.owner ?? (s.owner?esc(s.owner):''), jobBy(s), SOLO || s.job ? '' : 'updated '+ago(s.age_secs), s.step_log ? `<a href="${esc(s.step_log.url)}" target="_blank" rel="noopener" title="The log of the step the carve stopped at">${esc(s.step_log.step)} log</a>` : '', ...(s.links||[]).map(l=>`<a href="${esc(l.url)}">${esc(cv.relabel(l))}</a>`)].filter(Boolean).join(' · ');
+    setSlot(slot('head'), `<h2 id="h-${esc(s.id)}">${esc(cv.title)}${stateBadge(s)}${s.no_process ? `<span class="st stale" title="None of the processes this section declares has been running since ${esc(fmtAt(s.no_process))}: it may have died without saying so">NO PROCESS</span>` : ''}${s.stale?`<span class="st stale" title="No update for ${Math.round(s.age_secs/60)} min: has its producer stopped?">STALE</span>`:''}${SOLO || grouped.has(s.id) ? '' : `<a class="solo" href="${secHref(s.id)}" title="This section on a page of its own, where only its progress moves">on its own ↗</a>`}</h2>`);
     setSlot(slot('meta'), meta ? `<p class="meta">${meta}</p>` : '');
     setSlot(slot('note'), s.note ? `<p class="chart-sub">${esc(s.note)}</p>` : '');
     setSlot(slot('alerts'), (s.alerts||[]).length ? `<ul class="salerts">${s.alerts.map(a=>`<li>${esc(a)}</li>`).join('')}</ul>` : '');
     setSlot(slot('warns'), s.superseded ? `<div class="swarns"><p>Superseded: ${esc(s.superseded.why)}${s.superseded.agent ? ` · <a href="/page/agent.html?name=${encodeURIComponent(s.superseded.agent)}">its log</a>` : ''}${s.superseded.by?` · <a href="${SEC_ID ? secHref(s.superseded.by) : '#sec-'+esc(s.superseded.by)}">its section</a> · <a href="/page/agent.html?name=${encodeURIComponent(s.superseded.by)}">its log</a>`:''}</p>${(s.warnings||[]).length?`<ul>${s.warnings.map(a=>`<li>${esc(a)}</li>`).join('')}</ul>`:''}</div>` : '');
-    setSlot(slot('phases'), `<div class="phases">${ph.map(p => phaseRow(s, p)).join('')}</div>`);
+    setSlot(slot('job'), s.job ? jobFacts(s) : '');
+    setSlot(slot('tail'), s.job ? jobTail(s.job) : '');
+    setSlot(slot('phases'), !ph.length ? '' : `<div class="phases">${ph.map(p => phaseRow(s, p)).join('')}</div>`);
     const R = s.running || [];
     if (VIEW === 'section') {
       const r = slot('running'), d = r.firstChild; r.hidden = !R.length;
@@ -422,13 +425,42 @@ function carveView(s){
   };
 }
 
+// Job cards (jobs.py): a process in its own systemd unit, whose state the monitor reads from systemd.
+const fmtDur = s => s < 90 ? `${Math.round(s)} s` : s < 5400 ? `${Math.round(s/60)} min` : s < 172800 ? `${(s/3600).toFixed(1)} h` : `${(s/86400).toFixed(1)} days`;
+function stateBadge(s){
+  const j = s.job;
+  if (j && j.result === 'stopped') return '<span class="st paused">STOPPED</span>';
+  if (j && !j.ended && j.now && !j.now.known) return '<span class="st waiting" title="The monitor could not confirm with systemd that the job runs">UNCONFIRMED</span>';
+  return `<span class="st ${s.state}">${s.state.toUpperCase()}</span>`;
+}
+function jobBy(s){
+  const by = (s.job || {}).by || {};
+  return by.agent ? `started by <a href="/page/agent.html?name=${encodeURIComponent(by.agent)}">${esc(by.agent)}</a>` : by.session ? `started by Claude session ${esc(by.session)}` : '';
+}
+function jobFacts(s){
+  const j = s.job, n = j.now || {}, end = j.ended || (last && last.updated) || Date.now()/1000;
+  const facts = j.ended
+    ? [`${esc(fmtSpan(j.started, j.ended))}, ${fmtDur(j.ended - j.started)}`, esc(j.words), j.cpu_secs != null ? `${fmtDur(j.cpu_secs)} of CPU time` : '']
+    : [`since ${esc(fmtAt(j.started))}, ${fmtDur(end - j.started)}`, n.pid ? `pid ${n.pid}` : '', n.cores != null ? `${n.cores.toFixed(1)} cores` : '', n.gib != null ? `${n.gib.toFixed(2)} GiB` : ''];
+  return `<p class="jobfacts">${facts.filter(Boolean).join(' · ')}</p><p class="jobcmd" title="in ${esc(j.cwd)}"><code>${esc(j.command)}</code></p>`;
+}
+function jobTail(j){
+  const part = (path, lines) => `<h3>${esc(path.split('/').pop())}<span class="jobpath">${esc(path)}</span></h3>` +
+    (lines.length ? `<pre class="jobtail">${lines.map(esc).join('\n')}</pre>` : '<p class="chart-sub">Nothing written yet.</p>');
+  return (j.out !== j.log && (j.out_tail || []).length ? part(j.out, j.out_tail) : '') + part(j.log, j.tail || []);
+}
+
+// "12 / 30", "12" for a job's counter without a total, "12 / ~30" with an estimated one
+const countOf = p => p.done.toLocaleString() + (p.total || p.estimated == null ? ` / ${p.estimated ? '~' : ''}${p.total.toLocaleString()}` : '');
+
 function phaseRow(s, p){
+  const open = !p.total && p.estimated != null, over = p.estimated && p.done >= p.total;
   const pct = p.total ? Math.min(100, 100*p.done/p.total) : 0;
-  const extra = p.state==='running' && p.rate_per_min ? ` · ${p.rate_per_min}/min${p.eta?' · ETA '+fmtAt(p.eta):''}` : '';
+  const extra = p.state==='running' && p.rate_per_min ? ` · ${s.job && p.rate_per_min >= 10 ? Math.round(p.rate_per_min).toLocaleString() : p.rate_per_min}/min${p.eta?(p.estimated ? ' · ETA about ' : ' · ETA ')+fmtAt(p.eta):''}` : '';
   return `<div class="ph${chosenPhase(s)===p.name?' sel':''}" data-name="${esc(p.name)}" title="Click to chart this phase">
-    <span class="n">${esc(p.name)}<span class="st ${p.state}">${p.state.toUpperCase()}</span></span>
-    <span class="v">${p.done.toLocaleString()} / ${p.total.toLocaleString()} (${pct.toFixed(0)}%)${extra}</span>
-    <div class="bar" role="progressbar" aria-label="${esc(p.name)}" aria-valuenow="${pct.toFixed(0)}" aria-valuemin="0" aria-valuemax="100"><i style="width:${pct}%"></i></div>
+    <span class="n">${esc(p.name)}${s.job ? '' : `<span class="st ${p.state}">${p.state.toUpperCase()}</span>`}</span>
+    <span class="v">${countOf(p)}${open ? '' : over ? ' (past the estimate)' : ` (${pct.toFixed(0)}%${p.estimated ? ' of an estimate' : ''})`}${extra}</span>
+    ${open ? '' : `<div class="bar" role="progressbar" aria-label="${esc(p.name)}" aria-valuenow="${pct.toFixed(0)}" aria-valuemin="0" aria-valuemax="100"><i style="width:${pct}%"></i></div>`}
     ${p.note?`<span class="note">${esc(p.note)}</span>`:''}</div>`;
 }
 
@@ -436,7 +468,7 @@ function chosenPhase(s){
   const H = s.history||{}, ph = (s.phases||[]).filter(p => (H[p.name]||[]).length > 1);
   if (selected[s.id] && ph.some(p=>p.name===selected[s.id])) return selected[s.id];
   // the last running phase is the most detailed (a carve: Build (modules) rather than Steps; dbenbenn 2026-12-02)
-  const p = ph.filter(p=>p.state==='running').pop() || ph[ph.length-1];
+  const p = s.job ? ph[0] : ph.filter(p=>p.state==='running').pop() || ph[ph.length-1];
   return p ? p.name : null;
 }
 
@@ -450,7 +482,7 @@ function sectionChart(s, box){
   const u = secCharts[s.id];
   if (u && box._key === key && box.contains(u.root)) {
     const xs = u.data[0], zoomed = xs.length && (u.scales.x.min > xs[0] + 1 || u.scales.x.max < xs[xs.length-1] - 1);
-    const sub = `${p.done.toLocaleString()} of ${p.total.toLocaleString()} · drag to zoom, double-click to reset`, el = box.querySelector('.chart-sub');
+    const sub = `${countOf(p)} · drag to zoom, double-click to reset`, el = box.querySelector('.chart-sub');
     if (el.textContent !== sub) el.textContent = sub;
     if (xs.length !== data[0].length || xs[xs.length-1] !== data[0][data[0].length-1] || u.data[1][xs.length-1] !== data[1][data[1].length-1])
       u.setData(data, !zoomed);
@@ -463,22 +495,22 @@ function sectionChart(s, box){
     u.destroy(); delete secCharts[s.id];
   }
   box._html = null; box.hidden = false;
-  box.innerHTML = `<h3 style="margin-top:12px">${esc(name)}: progress over time</h3><p class="chart-sub">${p.done.toLocaleString()} of ${p.total.toLocaleString()} · drag to zoom, double-click to reset</p><div class="secchart"></div>`;
+  box.innerHTML = `<h3 style="margin-top:12px">${esc(name)}: progress over time</h3><p class="chart-sub">${countOf(p)} · drag to zoom, double-click to reset</p><div class="secchart"></div>`;
   box._key = [name, p.total, box.clientWidth, css('--series-1'), css('--text-muted')].join('|');
   const el = box.querySelector('div');
   // the key's value never gets wider than "total of total"
-  el.style.setProperty('--vw', 2 * p.total.toLocaleString().length + 4 + 'ch');
+  el.style.setProperty('--vw', 2 * Math.max(p.total, p.done).toLocaleString().length + 5 + 'ch');
   const opts = {
     width: Math.max(260, el.clientWidth), height: 220,
     tzDate: ts => uPlot.tzDate(new Date(ts*1e3), TZ),
     cursor: {y: false, drag: {x: true, y: false}, points: {size: 6}},
     legend: {live: true},
-    scales: {x: {time: true}, y: {range: [0, p.total || 1]}},
+    scales: {x: {time: true}, y: {range: p.estimated == null ? [0, p.total || 1] : (u, lo, hi) => [0, Math.max(p.total, hi || 0, 1) * (p.total >= (hi || 0) ? 1 : 1.05)]}},
     axes: [{stroke: css('--text-muted'), grid: {stroke: css('--grid'), width: 1}, ticks: {stroke: css('--grid')}, font: '11px system-ui', values: xTicks, space: 60},
            {stroke: css('--text-muted'), grid: {stroke: css('--grid'), width: 1}, ticks: {show: false}, font: '11px system-ui', size: 50}],
     series: [{value: (u, v, si, idx) => idx == null ? 'latest' : fmtAt(v)},
              {label: name, stroke: css('--series-1'), width: 2,
-              value: (u, v, si, idx) => { const r = idx == null ? u.data[1][lastIdx(u)] : v; return r == null ? '—' : r.toLocaleString() + ' of ' + p.total.toLocaleString(); }}],
+              value: (u, v, si, idx) => { const r = idx == null ? u.data[1][lastIdx(u)] : v; return r == null ? '—' : countOf({...p, done: r}); }}],
   };
   // a step line: the count holds until the next change
   opts.series[1].paths = uPlot.paths.stepped({align: 1});
