@@ -69,7 +69,8 @@ script with a heartbeat loop, or a section with a `0/1` phase.
 
 ```
 python3 $S run disk13-0p45 --title '13 points: closest pair in [0.45,0.47]' --log ../logs/r.err --out ../logs/r.log \
-    --counter 'LP calls=lp (\d+)' --total 'LP calls=~950000' --env OMP_NUM_THREADS=8 -- ./lpt3_v1 13 0.45
+    --counter 'LP calls=lp (\d+) pruned' --total 'LP calls=~950000' --env OMP_NUM_THREADS=8 --env DELTA1=0.47 \
+    --env KLP=5 --env DMAX=0.12 --env GDEC=500 --env AUDIT=0.01 -- ./lpt3_v1 13 0.45
 python3 $S stop disk13-0p45
 ```
 
@@ -80,7 +81,8 @@ python3 $S stop disk13-0p45
   (exit 0), STOPPED (`section.py stop`), or failed with the exit code or signal plus an alert. A unit gone without
   that record (power cut) shows as failed, "left no exit record". UNCONFIRMED = systemd could not be asked.
 - The card shows start and running time, cores, memory, the command, who launched it, and the end of the log, so
-  **no secrets in the command line or the log**. `--counter` charts a number from the log (last match of group 1); a
+  **no secrets in the command line or the log**. `--counter` charts a number from the log (last match of group 1, so anchor it:
+  a bare `lp (\d+)` also matches `avg lp 823`); a
   percentage and ETA appear only with `--total`, and `~N` marks the total as an estimate. No counter, no chart.
 - Logs are appended; an earlier run's output is not counted. `set` still changes the title, note, links and alerts.
 - Job cards started by an agent are in that agent's group while it is shown, and on the main page while they run.
