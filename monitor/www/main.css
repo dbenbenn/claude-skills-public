@@ -66,3 +66,4 @@ body[data-view="section"] main{max-width:900px}
 .kind{color:var(--text-muted)}h2 .kind{float:right;margin-left:10px;line-height:1}.cost .kind{margin-left:10px}
 .kinds span{display:inline-block;margin:0 14px 4px 0}.kinds svg{margin-right:5px}
 .slot-meta code,.ag .goals a{overflow-wrap:anywhere}.ag .goals a{min-width:0}
+.slot-head h2{overflow-wrap:anywhere}.slot-head .solo{white-space:normal}
