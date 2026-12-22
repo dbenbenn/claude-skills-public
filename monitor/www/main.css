@@ -62,3 +62,7 @@ body[data-view="section"] main{max-width:900px}
 .jobfacts{font-size:13px;margin:2px 0 4px}.jobcmd{font-size:12px;margin:0 0 8px;overflow-wrap:anywhere;color:var(--text-secondary)}
 .slot-tail h3{margin-top:12px}.jobpath{font-weight:400;font-size:12px;color:var(--text-muted);margin-left:8px;overflow-wrap:anywhere}
 .jobtail{font-size:12px;line-height:1.45;margin:4px 0 0;padding:8px;border:1px solid var(--grid);border-radius:6px;white-space:pre-wrap;overflow-wrap:anywhere}
+.kind svg,.kinds svg{fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;vertical-align:-4px}
+.kind{color:var(--text-muted)}h2 .kind{float:right;margin-left:10px;line-height:1}.cost .kind{margin-left:10px}
+.kinds span{display:inline-block;margin:0 14px 4px 0}.kinds svg{margin-right:5px}
+.slot-meta code,.ag .goals a{overflow-wrap:anywhere}.ag .goals a{min-width:0}

@@ -66,7 +66,7 @@ function agentCard(a){
       <span class="badge">${esc(shortModel(a.model) || '?')}</span>
       <span class="badge ${a.auth === 'key' ? 'key' : 'sub'}" title="${a.auth === 'key' ? 'API key: pays per token' : 'Claude subscription'}">${a.auth === 'key' ? 'API KEY' : 'SUBSCRIPTION'}</span>
       <span class="when">${esc(when)}</span>${typeof GROUP !== 'undefined' && !GROUP ? `<a class="solo" href="${groupHref(a.name)}" title="This agent and its sections on a page of their own, where only their progress moves">on its own ↗</a>` : ''}</div>
-    <div class="cost">${fmtUsd(a.cost)}<small>${a.cost_exact === false ? 'estimate' : a.budget ? 'of $' + a.budget : ''}</small></div>
+    <div class="cost">${fmtUsd(a.cost)}${typeof kindIcon === 'function' ? kindIcon('agent') : ''}<small>${a.cost_exact === false ? 'estimate' : a.budget ? 'of $' + a.budget : ''}</small></div>
     ${a.last_text ? `<div class="last" title="${esc(a.last_text)}">${esc(a.last_text)}</div>` : ''}
     ${goals ? `<div class="goals"><span>goal${a.goals.length > 1 ? 's' : ''}:</span>${goals}</div>` : ''}
     ${ph}

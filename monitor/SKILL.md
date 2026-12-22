@@ -85,7 +85,7 @@ python3 $S stop disk13-0p45
 - Logs are appended; an earlier run's output is not counted. `set` still changes the title, note, links and alerts.
 - Job cards started by an agent are in that agent's group while it is shown, and on the main page while they run.
 
-A running section whose declared `processes` have all been absent for 20 min gets a NO PROCESS badge.
+A running section whose declared `processes` have all been absent for 20 min (at once if it is also STALE) gets a NO PROCESS badge.
 
 **Keeping it current when you are not there.** A Claude session's updates stop when its turn ends.
 For work that outlives the turn, write a small producer that reads the work's own state files and
@@ -346,6 +346,12 @@ The one-agent page also embeds the agent's log as the group's last card (2026-12
 an eye on a group): `/page/agent.html?name=<agent>&embed=1` in an iframe (embed mode hides the page's own header;
 the filter bar and the follow-the-bottom scroll stay inside the frame), height draggable and remembered
 (`monitor.logHeight`), with a "full page ↗" link. Not on the main page (every agent's log polling every 3 s).
+
+**Card types** (2026-12-22, dbenbenn: easier skimming): the icon in a card's upper-right corner, by who writes the
+state, so how far to trust "running"; a legend is at the foot of the main and Finished pages. `section.kind_of`
+decides: **agent** (`headless-*` and the agents' own cards), **carve** (`carve-*`), **job** (`section.py run`),
+**script** (`section.publish`, or `set --kind script` from a shell script), **report** (`section.py set` by hand). A
+new type needs an entry in `KINDS` in both section.py and main.js.
 
 **Section ids** (2026-12-22, dbenbenn: ^F for an id named in a hand-off found nothing): every section card's meta line
 starts with its id, on every page.

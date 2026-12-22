@@ -165,3 +165,21 @@ def test_no_process_badge_after_twenty_minutes():
         secs = s(run)
         M.unseen(secs, since, t)
         assert ('no_process' in secs[0]) == want
+
+
+def test_no_process_badge_at_once_on_a_stale_section():
+    secs = [{'id': 'a', 'state': 'running', 'stale': True, 'processes': [{}], 'running': []}]
+    M.unseen(secs, {}, 5)
+    assert secs[0]['no_process'] == 5
+
+
+def test_card_types(tmp_path):
+    k = S.kind_of
+    assert k('x', {'job': {'unit': 'u'}}) == 'job'
+    assert k('headless-a', {'kind': 'script'}) == 'agent' and k('carve-1', {'kind': 'script'}) == 'carve'
+    assert k('q', {'owner': 'systemd user unit oai-queue.service'}) == 'script' and k('q', {'owner': 'Claude'}) == 'report'
+    h = ['--home', str(tmp_path)]
+    S.main(h + ['set', 'r', '--title', 'R'])
+    S.publish('s', 'S', home=str(tmp_path))
+    S.main(h + ['set', 's', '--note', 'by hand'])
+    assert read(tmp_path, 'r')['kind'] == 'report' and read(tmp_path, 's')['kind'] == 'script'

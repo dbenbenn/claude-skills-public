@@ -34,6 +34,10 @@ import re
 import sys
 import time
 
+# Card types, by who writes the state (kind_of): a headless agent's launcher, a carve driver, systemd (jobs.py),
+# a script, or a Claude by hand.
+KINDS = ('agent', 'carve', 'job', 'script', 'report')
+SCRIPT_OWNER = re.compile(r'\.(service|timer)\b|\bsystemd user unit\b')
 STATES = ('running', 'waiting', 'paused', 'done', 'failed')
 ID = re.compile(r'^[a-z0-9][a-z0-9-]{0,63}$')
 
@@ -44,6 +48,18 @@ def home_dir(home=None):
 
 def path_of(sid, home=None):
     return os.path.join(home_dir(home), 'sections', sid + '.json')
+
+
+def kind_of(sid, sec):
+    """The card type. A section says 'script' or 'report' itself (publish writes script, `set` report); one
+    written before 2026-12-22 is a script's if its owner is a unit."""
+    if sec.get('job'):
+        return 'job'
+    if sid.startswith('headless-'):
+        return 'agent'
+    if sid.startswith('carve-'):
+        return 'carve'
+    return sec.get('kind') or ('script' if SCRIPT_OWNER.search(sec.get('owner') or '') else 'report')
 
 
 @contextlib.contextmanager
@@ -77,6 +93,8 @@ def validate(sec):
                 p.append('phases[%d].%s: a number >= 0' % (i, k))
         if ph.get('state', 'running') not in STATES:
             p.append('phases[%d].state: one of %s' % (i, ', '.join(STATES)))
+    if sec.get('kind', 'script') not in ('script', 'report'):
+        p.append('kind: script or report (the other types are recognized)')
     if not isinstance(sec.get('push', False), bool):
         p.append('push: true or false')
     for k in ('alerts',):
@@ -115,14 +133,14 @@ def write(sid, sec, home=None):
 
 
 def publish(sid, title, state='running', phases=(), alerts=(), processes=(), links=(), note='', owner='',
-            heartbeat_secs=300, expires_secs=86400, home=None, now=None, push=False):
+            heartbeat_secs=300, expires_secs=86400, home=None, now=None, push=False, kind='script'):
     """Write the whole section. A phase is {'name', 'done', 'total'} plus optional 'state' and 'note'.
     heartbeat_secs: how often this producer updates; three missed updates mark the section stale.
     expires_secs: a done or failed section leaves the page this long after its last update.
     push: each new alert of this section also pings dbenbenn's phone (energy.alert_push)."""
     sec = {'title': title, 'updated': int(now if now is not None else time.time()), 'state': state,
            'note': note, 'owner': owner, 'heartbeat_secs': heartbeat_secs, 'expires_secs': expires_secs,
-           'alerts': list(alerts), 'processes': list(processes), 'links': list(links),
+           'kind': kind, 'alerts': list(alerts), 'processes': list(processes), 'links': list(links),
            'phases': [dict({'state': 'running', 'note': ''}, **p) for p in phases]}
     if push:
         sec['push'] = True
@@ -164,6 +182,8 @@ def main(argv=None):
     s.add_argument('--title')
     s.add_argument('--state', choices=STATES)
     s.add_argument('--note')
+    s.add_argument('--kind', choices=('script', 'report'),
+                   help='card type: script when a script calls this on its own (default: report, written by hand)')
     s.add_argument('--owner', help='who runs it, e.g. "Claude session 777b33f5"')
     s.add_argument('--phase', action='append', type=parse_phase, default=[], help='NAME=DONE/TOTAL[:STATE[:NOTE]]')
     s.add_argument('--drop-phase', action='append', default=[], metavar='NAME')
@@ -250,8 +270,8 @@ def _set(ap, a):
     except FileNotFoundError:
         if not a.title:
             ap.error('a new section needs --title')
-        sec = {'heartbeat_secs': 300, 'expires_secs': 86400, 'note': '', 'owner': ''}
-    for k in ('title', 'state', 'note', 'owner'):
+        sec = {'heartbeat_secs': 300, 'expires_secs': 86400, 'note': '', 'owner': '', 'kind': 'report'}
+    for k in ('title', 'state', 'note', 'owner', 'kind'):
         if getattr(a, k) is not None:
             sec[k] = getattr(a, k)
     if sec.get('job') and (a.state or a.phase):

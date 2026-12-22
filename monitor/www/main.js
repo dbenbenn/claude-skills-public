@@ -278,6 +278,19 @@ function procTable(rows, withCwd){
 }
 
 const secCharts = {}, secZoom = {};   // a progress chart keeps its zoom across refreshes
+// Card types (section.py kind_of): who writes the card's state, so how far to trust "running". The icon sits in the
+// card's upper-right corner; drawKinds writes the legend.
+const KINDS = {
+  agent: ['Agent', 'a headless Claude; state from its launcher', '<rect x="3" y="6" width="12" height="9" rx="2"/><path d="M9 6V3M6.5 10v1.5M11.5 10v1.5"/>'],
+  carve: ['Carve', 'a carve pipeline; state from its driver', '<path d="M6.3 11.2 14 3M11.7 11.2 4 3"/><circle cx="5" cy="13" r="2.2"/><circle cx="13" cy="13" r="2.2"/>'],
+  job: ['Job', 'a plain process; state from systemd', '<rect x="2" y="3" width="14" height="12" rx="2"/><path d="m5 7 2.5 2L5 11M9.5 11.5H13"/>'],
+  script: ['Script', 'a service, timer or tool; state from its last update', '<circle cx="9" cy="9" r="6.5"/><path d="M9 5v4l2.8 1.8"/>'],
+  report: ['Report', 'written by a Claude; as true as its last update', '<path d="M3 15l.8-3.4L12 3.4l2.6 2.6-8.2 8.2zM10.3 5.1l2.6 2.6"/>'],
+};
+const kindSvg = k => `<svg viewBox="0 0 18 18" width="18" height="18" aria-hidden="true">${KINDS[k][2]}</svg>`;
+const kindIcon = k => KINDS[k] ? `<span class="kind" role="img" aria-label="${KINDS[k][0]} card" title="${KINDS[k][0]}: ${KINDS[k][1]}">${kindSvg(k)}</span>` : '';
+{ const el = $id('kinds'); if (el) el.innerHTML = 'Card types: ' + Object.keys(KINDS).map(k => `<span>${kindSvg(k)}<b>${KINDS[k][0]}</b> ${KINDS[k][1]}</span>`).join(''); }
+
 // The single-section page (/page/section.html?id=<section id>, data-view="section") shows one card on its own.
 const SEC_ID = VIEW === 'section' ? new URLSearchParams(location.search).get('id') : null;
 // /page/section.html?agent=<name>: one agent's group on its own, the same quiet way (2026-12-02, dbenbenn: "on its
@@ -381,7 +394,7 @@ function drawSections(all){
     // the section's id, as hand-offs, logs and section.py name it, so ^F finds the card (dbenbenn 2026-12-22)
     const sid = `<code title="The section's id">${esc(s.id)}</code>`;
     const meta = [sid, goals, cv.worker, cv.owner ?? (s.owner?esc(s.owner):''), jobBy(s), SOLO || s.job ? '' : 'updated '+ago(s.age_secs), s.step_log ? `<a href="${esc(s.step_log.url)}" target="_blank" rel="noopener" title="The log of the step the carve stopped at">${esc(s.step_log.step)} log</a>` : '', ...(s.links||[]).map(l=>`<a href="${esc(l.url)}">${esc(cv.relabel(l))}</a>`)].filter(Boolean).join(' · ');
-    setSlot(slot('head'), `<h2 id="h-${esc(s.id)}">${esc(cv.title)}${stateBadge(s)}${s.no_process ? `<span class="st stale" title="None of the processes this section declares has been running since ${esc(fmtAt(s.no_process))}: it may have died without saying so">NO PROCESS</span>` : ''}${s.stale?`<span class="st stale" title="No update for ${Math.round(s.age_secs/60)} min: has its producer stopped?">STALE</span>`:''}${SOLO || grouped.has(s.id) ? '' : `<a class="solo" href="${secHref(s.id)}" title="This section on a page of its own, where only its progress moves">on its own ↗</a>`}</h2>`);
+    setSlot(slot('head'), `<h2 id="h-${esc(s.id)}">${kindIcon(s.kind)}${esc(cv.title)}${stateBadge(s)}${s.no_process ? `<span class="st stale" title="None of the processes this section declares is running (noticed ${esc(fmtAt(s.no_process))}): it may have died without saying so">NO PROCESS</span>` : ''}${s.stale?`<span class="st stale" title="No update for ${Math.round(s.age_secs/60)} min: has its producer stopped?">STALE</span>`:''}${SOLO || grouped.has(s.id) ? '' : `<a class="solo" href="${secHref(s.id)}" title="This section on a page of its own, where only its progress moves">on its own ↗</a>`}</h2>`);
     setSlot(slot('meta'), meta ? `<p class="meta">${meta}</p>` : '');
     setSlot(slot('note'), s.note ? `<p class="chart-sub">${esc(s.note)}</p>` : '');
     setSlot(slot('alerts'), (s.alerts||[]).length ? `<ul class="salerts">${s.alerts.map(a=>`<li>${esc(a)}</li>`).join('')}</ul>` : '');

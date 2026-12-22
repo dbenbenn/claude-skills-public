@@ -585,7 +585,7 @@ def load_sections(d, now, worker_alive=None, superseded=None, agent_of=None):
         age = now - sec['updated']
         if sec['state'] in ('done', 'failed') and age > sec.get('expires_secs', 86400):
             continue
-        sec = dict(sec, id=sid, age_secs=int(age),
+        sec = dict(sec, id=sid, kind=S.kind_of(sid, sec), age_secs=int(age),
                    stale=not sec.get('job') and sec['state'] in ('running', 'waiting') and age > 3 * sec.get('heartbeat_secs', 300))
         w = worker_on_it(sec, worker_alive)
         if w:
@@ -643,14 +643,14 @@ UNSEEN = 1200
 
 
 def unseen(secs, since, now):
-    """`no_process` (since when) on a running section whose declared processes have all been absent for 20 min:
-    it may have died without saying so. Shorter gaps are normal between the steps of a batch."""
+    """`no_process` (since when) on a running section whose declared processes have all been absent for 20 min,
+    or at once when it is stale as well: it may have died without saying so. Shorter gaps are normal between the steps of a batch."""
     gone = {s['id'] for s in secs if s['state'] == 'running' and s.get('processes') and not s.get('running')}
     for sid in list(since):
         if sid not in gone:
             del since[sid]
     for s in secs:
-        if s['id'] in gone and now - since.setdefault(s['id'], now) >= UNSEEN:
+        if s['id'] in gone and (now - since.setdefault(s['id'], now) >= UNSEEN or s.get('stale')):
             s['no_process'] = since[s['id']]
 
 
