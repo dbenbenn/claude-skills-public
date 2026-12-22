@@ -62,6 +62,26 @@ def kind_of(sid, sec):
     return sec.get('kind') or ('script' if SCRIPT_OWNER.search(sec.get('owner') or '') else 'report')
 
 
+def writer(home=None, cgroup=None):
+    """Who is writing: {'agent': name} for a headless agent (its unit, or the name its launcher exports) or a job
+    one started, else {'session': id} in a Claude session, else {}."""
+    try:
+        cgroup = open('/proc/self/cgroup').read() if cgroup is None else cgroup
+    except OSError:
+        cgroup = ''
+    m = re.search(r'/headless-([\w.-]+)\.service', cgroup)
+    if m or os.environ.get('HEADLESS_AGENT_NAME'):
+        return {'agent': m.group(1) if m else os.environ['HEADLESS_AGENT_NAME']}
+    m = re.search(r'/job-([a-z0-9-]+)\.service', cgroup)
+    if m:
+        try:
+            return dict(json.load(open(path_of(m.group(1), home)))['job']['by'])
+        except (OSError, ValueError, KeyError, TypeError):
+            return {}
+    s = os.environ.get('CLAUDE_CODE_SESSION_ID')
+    return {'session': s[:8]} if s else {}
+
+
 @contextlib.contextmanager
 def locked(home=None):
     """Held around a read-modify-write of a section, so a job's end and a `set` don't undo each other."""
@@ -142,6 +162,7 @@ def publish(sid, title, state='running', phases=(), alerts=(), processes=(), lin
            'note': note, 'owner': owner, 'heartbeat_secs': heartbeat_secs, 'expires_secs': expires_secs,
            'kind': kind, 'alerts': list(alerts), 'processes': list(processes), 'links': list(links),
            'phases': [dict({'state': 'running', 'note': ''}, **p) for p in phases]}
+    sec['by'] = sec['last_by'] = writer(home)
     if push:
         sec['push'] = True
     return write(sid, sec, home)
@@ -270,7 +291,7 @@ def _set(ap, a):
     except FileNotFoundError:
         if not a.title:
             ap.error('a new section needs --title')
-        sec = {'heartbeat_secs': 300, 'expires_secs': 86400, 'note': '', 'owner': '', 'kind': 'report'}
+        sec = {'heartbeat_secs': 300, 'expires_secs': 86400, 'note': '', 'owner': '', 'kind': 'report', 'by': writer(a.home)}
     for k in ('title', 'state', 'note', 'owner', 'kind'):
         if getattr(a, k) is not None:
             sec[k] = getattr(a, k)
@@ -298,6 +319,7 @@ def _set(ap, a):
     links = {x['label']: x for x in sec.get('links', [])}
     links.update({x['label']: x for x in a.link})
     sec['links'] = list(links.values())
+    sec['last_by'] = writer(a.home)
     if not sec.get('job'):                      # a job's is when it started or ended
         sec['updated'] = int(time.time())
     try:

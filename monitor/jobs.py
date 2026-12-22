@@ -50,19 +50,6 @@ def alive(u):
 
 # ---- the producer's side: launch, ended, stop -----------------------------------------------------
 
-def launcher(cgroup=None):
-    """Who is launching: {'agent': name} inside a headless agent's unit, else {'session': id} or {}."""
-    try:
-        cgroup = open('/proc/self/cgroup').read() if cgroup is None else cgroup
-    except OSError:
-        cgroup = ''
-    m = re.search(r'/headless-([\w.-]+)\.service', cgroup)
-    if m:
-        return {'agent': m.group(1)}
-    s = os.environ.get('CLAUDE_CODE_SESSION_ID')
-    return {'session': s[:8]} if s else {}
-
-
 def resolve(cmd, cwd):
     """The command with its program as an absolute path (systemd looks up neither ./x nor our PATH)."""
     p = os.path.join(cwd, cmd[0]) if '/' in cmd[0] else shutil.which(cmd[0])
@@ -117,7 +104,7 @@ def launch(sid, title, cmd, cwd=None, log=None, out=None, env=(), nice=10, count
         os.makedirs(os.path.dirname(f), exist_ok=True)
         froms[f] = os.path.getsize(f) if os.path.exists(f) else 0    # an earlier run's output is not this run's
     job = {'unit': unit, 'command': shlex.join(cmd), 'cwd': cwd, 'log': log, 'out': out, 'log_from': froms[log],
-           'out_from': froms[out], 'started': int(time.time()), 'by': launcher(), 'counters': list(counters)}
+           'out_from': froms[out], 'started': int(time.time()), 'by': S.writer(home), 'counters': list(counters)}
     sec = {'title': title, 'updated': job['started'], 'state': 'running', 'note': note, 'owner': owner,
            'heartbeat_secs': 300, 'expires_secs': expires_secs, 'alerts': [], 'processes': [], 'links': list(links),
            'phases': [], 'job': job}

@@ -639,6 +639,54 @@ def track(hist, sections, now):
                     p['eta'] = int(now + (p['total'] - p['done']) / rate)
 
 
+def parent_name(sec, exists):
+    """The headless agent a section belongs to: the one that created it; for a section written before that was
+    recorded (2026-12-22), the agent of the same name or one its owner names."""
+    by = (sec.get('job') or sec).get('by')
+    if by:
+        return by.get('agent')
+    return next((n for n in [sec['id']] + re.findall(r'[\w.-]+', sec.get('owner') or '') if exists(n)), None)
+
+
+SESSION_GRACE = 86400
+
+
+def retire(secs, since, now, agent_state, handoffs=(), superseded=None):
+    """A stale report whose writer is gone is a note nobody will change, not status (2026-12-22: q857's card said
+    "waiting" two days after its agent ended, while the work went on in a carve). It is shown as done, with
+    `retired` {why, handoff, section, agent: what took over}, so it moves to the Finished page and leaves after its
+    expires_secs. Its file is untouched: any new write brings it back. Gone means its agent and its last writer have
+    ended; one with no agent (an interactive session's) after a day without an update. A card with an alert or a
+    live process stays. `since` keeps {id: when retired}. Returns the sections still to show."""
+    out, kept = [], {}
+    for s in secs:
+        last_by = (s.get('last_by') or {}).get('agent')
+        parent = (s.get('parent') or {}).get('name')
+        if (s['kind'] != 'report' or not s.get('stale') or s.get('alerts') or s.get('running')
+                or any(a and agent_state(a) == 'running' for a in (parent, last_by))
+                or not parent and not last_by and s['age_secs'] < SESSION_GRACE):
+            out.append(s)
+            continue
+        t = kept[s['id']] = since.get(s['id'], now)
+        if now - t > s.get('expires_secs', 86400):
+            continue
+        who = parent or last_by
+        r = {'was': s['state'], 'since': t, 'why': 'its agent %s has ended' % who if who else 'no update for a day'}
+        h = next((h for h in handoffs if who and h.get('state') != 'done'
+                  and (h.get('from') == who or '/%s/' % who in (h.get('hold') or ''))), None)
+        by = ((superseded or {}).get(who) or {}).get('by')
+        if h:
+            r.update(handoff=h['key'], section=h.get('section'))
+        elif by:
+            r['agent'] = by
+        s.update(state='done', stale=False, retired=r)
+        s.pop('no_process', None)
+        out.append(s)
+    since.clear()
+    since.update(kept)
+    return out
+
+
 UNSEEN = 1200
 
 
@@ -729,6 +777,13 @@ def step(home, now=None):
         st = AG.checked_state(AG.AGENTS_DIR, name, st, args) if isinstance(st, dict) else {}
         return {'name': name, 'state': st.get('state'), 'ended': AG.parse_time(st.get('ended'))}
     secs, problems = load_sections(sd, now, worker_alive, (ov or {}).get('superseded') or {}, agent_of)
+    def agent_view(name):
+        x = load_json(os.path.join(AG.AGENTS_DIR, name, 'state.json'), {})
+        return AG.checked_state(AG.AGENTS_DIR, name, x, args) if isinstance(x, dict) else {}
+    for s in secs:
+        n = parent_name(s, lambda n: os.path.isfile(os.path.join(AG.AGENTS_DIR, n, 'state.json')))
+        if n:
+            s['parent'] = {'name': n, 'state': agent_view(n).get('state')}
     JOBS.refresh(secs, res.setdefault('jobs', {}), hist, now, home)
     # when each alert was first seen (Needs you shows its age; 2026-12-02, dbenbenn could not tell how long one
     # had been there): first seen here, or the section's last update if earlier (that write held the alert).
@@ -772,6 +827,9 @@ def step(home, now=None):
         s['running'] = [proc_view(p, prev, now, next((l for l, m in pats if re.search(m, p['args'])), '?'))
                         for p in procs if p['group'] == s['id']]
     unseen(secs, res.setdefault('unseen', {}), now)
+    secs = retire(secs, res.setdefault('retired', {}), now, lambda n: agent_view(n).get('state'),
+                  (load_json(os.path.join(home, 'handoffs.json'), {}) or {}).get('handoffs') or [],
+                  (ov or {}).get('superseded') or {})
     system = {'machine': res['machine'], 'psi': res.get('psi', []), 'labels': res['labels'],
               'free_gib': round(mi['MemAvailable'] / G, 1), 'cores_total': os.cpu_count(),
               'swap_free_gib': round(mi.get('SwapFree', 0) / G, 1), 'swap_total_gib': round(mi.get('SwapTotal', 0) / G, 1)}

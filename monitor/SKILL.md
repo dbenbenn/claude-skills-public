@@ -355,6 +355,16 @@ decides: **agent** (`headless-*` and the agents' own cards), **carve** (`carve-*
 **script** (`section.publish`, or `set --kind script` from a shell script), **report** (`section.py set` by hand). A
 new type needs an entry in `KINDS` in both section.py and main.js.
 
+**Cards stay with their creator** (2026-12-22, dbenbenn): `section.py` records the headless agent that created a card
+(`by`; also through a job it started) and the last writer (`last_by`), and the card is drawn in that agent's group
+while the agent is shown. No flag needed.
+
+**Reports left behind** (2026-12-22): a stale report card whose agent and last writer have ended (without an agent: no
+update for a day) moves to the Finished page as LEFT BEHIND, linking the hand-off, carve or agent that took over
+(`monitor.retire`); a card with an alert or a live process stays. The file is untouched, so a new write brings it
+back. **Do not leave a report card to record a wait**: set it done and put the wait in a hand-off or the queue, which
+check it.
+
 **Section ids** (2026-12-22, dbenbenn: ^F for an id named in a hand-off found nothing): every section card's meta line
 starts with its id, on every page.
 

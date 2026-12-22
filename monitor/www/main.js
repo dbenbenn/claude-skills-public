@@ -329,8 +329,9 @@ function sectionOwner(s, A){
   for (const a of A) {
     const carve = s.id.startsWith('carve-') && ((a.phases && a.phases.dirs.some(d => d.section === s.id)) || (s.agent && s.agent.name === a.name));
     const own = s.id === a.name || s.id === 'headless-' + a.name || (s.owner || '').startsWith('queue worker ' + a.name + ',') || s.owner === 'queue worker ' + a.name;
-    const job = !!(s.job && s.job.by && s.job.by.agent === a.name);   // a job it launched, which may outlive it
-    if (carve || own || job) return {name: a.name, carve, job};
+    // what it created: a report, or a job, which may outlive it (monitor.py parent_name)
+    const child = !!s.parent && s.parent.name === a.name;
+    if (carve || own || child) return {name: a.name, carve, job: child && !!s.job};
   }
   return null;
 }
@@ -393,12 +394,12 @@ function drawSections(all){
     const goals = G.length ? `goal${G.length > 1 ? 's' : ''} ` + G.map(g => `<a href="${esc(g.url)}" title="${esc(g.name)} on prove2.me"><code>${esc(g.name)}</code></a>`).join(', ') : '';
     // the section's id, as hand-offs, logs and section.py name it, so ^F finds the card (dbenbenn 2026-12-22)
     const sid = `<code title="The section's id">${esc(s.id)}</code>`;
-    const meta = [sid, goals, cv.worker, cv.owner ?? (s.owner?esc(s.owner):''), jobBy(s), SOLO || s.job ? '' : 'updated '+ago(s.age_secs), s.step_log ? `<a href="${esc(s.step_log.url)}" target="_blank" rel="noopener" title="The log of the step the carve stopped at">${esc(s.step_log.step)} log</a>` : '', ...(s.links||[]).map(l=>`<a href="${esc(l.url)}">${esc(cv.relabel(l))}</a>`)].filter(Boolean).join(' · ');
+    const meta = [sid, goals, cv.worker, cv.owner ?? (s.owner?esc(s.owner):''), madeBy(s), SOLO || s.job ? '' : 'updated '+ago(s.age_secs), s.step_log ? `<a href="${esc(s.step_log.url)}" target="_blank" rel="noopener" title="The log of the step the carve stopped at">${esc(s.step_log.step)} log</a>` : '', ...(s.links||[]).map(l=>`<a href="${esc(l.url)}">${esc(cv.relabel(l))}</a>`)].filter(Boolean).join(' · ');
     setSlot(slot('head'), `<h2 id="h-${esc(s.id)}">${kindIcon(s.kind)}${esc(cv.title)}${stateBadge(s)}${s.no_process ? `<span class="st stale" title="None of the processes this section declares is running (noticed ${esc(fmtAt(s.no_process))}): it may have died without saying so">NO PROCESS</span>` : ''}${s.stale?`<span class="st stale" title="No update for ${Math.round(s.age_secs/60)} min: has its producer stopped?">STALE</span>`:''}${SOLO || grouped.has(s.id) ? '' : `<a class="solo" href="${secHref(s.id)}" title="This section on a page of its own, where only its progress moves">on its own ↗</a>`}</h2>`);
     setSlot(slot('meta'), meta ? `<p class="meta">${meta}</p>` : '');
     setSlot(slot('note'), s.note ? `<p class="chart-sub">${esc(s.note)}</p>` : '');
     setSlot(slot('alerts'), (s.alerts||[]).length ? `<ul class="salerts">${s.alerts.map(a=>`<li>${esc(a)}</li>`).join('')}</ul>` : '');
-    setSlot(slot('warns'), s.superseded ? `<div class="swarns"><p>Superseded: ${esc(s.superseded.why)}${s.superseded.agent ? ` · <a href="/page/agent.html?name=${encodeURIComponent(s.superseded.agent)}">its log</a>` : ''}${s.superseded.by?` · <a href="${SEC_ID ? secHref(s.superseded.by) : '#sec-'+esc(s.superseded.by)}">its section</a> · <a href="/page/agent.html?name=${encodeURIComponent(s.superseded.by)}">its log</a>`:''}</p>${(s.warnings||[]).length?`<ul>${s.warnings.map(a=>`<li>${esc(a)}</li>`).join('')}</ul>`:''}</div>` : '');
+    setSlot(slot('warns'), s.retired ? retiredHtml(s.retired) : s.superseded ? `<div class="swarns"><p>Superseded: ${esc(s.superseded.why)}${s.superseded.agent ? ` · <a href="/page/agent.html?name=${encodeURIComponent(s.superseded.agent)}">its log</a>` : ''}${s.superseded.by?` · <a href="${SEC_ID ? secHref(s.superseded.by) : '#sec-'+esc(s.superseded.by)}">its section</a> · <a href="/page/agent.html?name=${encodeURIComponent(s.superseded.by)}">its log</a>`:''}</p>${(s.warnings||[]).length?`<ul>${s.warnings.map(a=>`<li>${esc(a)}</li>`).join('')}</ul>`:''}</div>` : '');
     setSlot(slot('job'), s.job ? jobFacts(s) : '');
     setSlot(slot('tail'), s.job ? jobTail(s.job) : '');
     setSlot(slot('phases'), !ph.length ? '' : `<div class="phases">${ph.map(p => phaseRow(s, p)).join('')}</div>`);
@@ -441,13 +442,20 @@ function carveView(s){
 // Job cards (jobs.py): a process in its own systemd unit, whose state the monitor reads from systemd.
 const fmtDur = s => s < 90 ? `${Math.round(s)} s` : s < 5400 ? `${Math.round(s/60)} min` : s < 172800 ? `${(s/3600).toFixed(1)} h` : `${(s/86400).toFixed(1)} days`;
 function stateBadge(s){
-  const j = s.job;
+  const j = s.job, r = s.retired;
+  if (r) return `<span class="st paused" title="Its last update said ${esc(r.was)}; nobody is left to change it">LEFT BEHIND</span>`;
   if (j && j.result === 'stopped') return '<span class="st paused">STOPPED</span>';
   if (j && !j.ended && j.now && !j.now.known) return '<span class="st waiting" title="The monitor could not confirm with systemd that the job runs">UNCONFIRMED</span>';
   return `<span class="st ${s.state}">${s.state.toUpperCase()}</span>`;
 }
-function jobBy(s){
-  const by = (s.job || {}).by || {};
+function retiredHtml(r){
+  const next = [r.handoff ? `hand-off <a href="/#t-handoffs">${esc(r.handoff)}</a>` : '', r.section ? `<a href="${secHref(r.section)}">${esc(r.section)}</a>` : '',
+    r.agent ? `<a href="${groupHref(r.agent)}">${esc(r.agent)}</a>` : ''].filter(Boolean);
+  return `<div class="swarns"><p>Left behind: ${esc(r.why)}, and this is its last update, from when it was ${esc(r.was)}.${next.length ? ` The work went on in ${next.join(' · ')}` : ''}</p></div>`;
+}
+function madeBy(s){
+  if (!s.job) return s.parent && s.parent.name !== s.id && s.kind !== 'agent' && !(s.owner || '').includes(s.parent.name) ? `by <a href="/page/agent.html?name=${encodeURIComponent(s.parent.name)}">${esc(s.parent.name)}</a>` : '';
+  const by = s.job.by || {};
   return by.agent ? `started by <a href="/page/agent.html?name=${encodeURIComponent(by.agent)}">${esc(by.agent)}</a>` : by.session ? `started by Claude session ${esc(by.session)}` : '';
 }
 function jobFacts(s){

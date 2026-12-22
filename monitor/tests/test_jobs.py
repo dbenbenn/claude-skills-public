@@ -155,7 +155,7 @@ def test_cli_run_keeps_the_commands_own_dashes(tmp_path, monkeypatch):
 
 
 def test_launcher_is_the_headless_agent_whose_unit_it_runs_in():
-    assert J.launcher('0::/user.slice/app.slice/headless-t13-research.service\n') == {'agent': 't13-research'}
+    assert S.writer(cgroup='0::/user.slice/app.slice/headless-t13-research.service\n') == {'agent': 't13-research'}
 
 
 def test_no_process_badge_after_twenty_minutes():
@@ -183,3 +183,53 @@ def test_card_types(tmp_path):
     S.publish('s', 'S', home=str(tmp_path))
     S.main(h + ['set', 's', '--note', 'by hand'])
     assert read(tmp_path, 'r')['kind'] == 'report' and read(tmp_path, 's')['kind'] == 'script'
+
+
+def test_a_jobs_own_cards_belong_to_the_agent_that_started_it(tmp_path, monkeypatch):
+    monkeypatch.setattr(S, 'writer', lambda home=None: {'agent': 'a1'})
+    launch(tmp_path)
+    monkeypatch.undo()
+    assert S.writer(str(tmp_path), '0::/app.slice/job-j.service\n') == {'agent': 'a1'}
+
+
+def test_creator_is_kept_and_the_last_writer_recorded(tmp_path, monkeypatch):
+    h = ['--home', str(tmp_path), 'set', 'r']
+    for who in ('a1', 'a2'):
+        monkeypatch.setenv('HEADLESS_AGENT_NAME', who)
+        S.main(h + ['--title', 'R'])
+    assert read(tmp_path, 'r')['by'] == {'agent': 'a1'} and read(tmp_path, 'r')['last_by'] == {'agent': 'a2'}
+
+
+def test_parent_of_cards_written_before_creators_were_recorded():
+    p = lambda **s: M.parent_name(dict({'id': 'x'}, **s), lambda n: n in ('a1', 'q9'))
+    assert p(by={'agent': 'zz'}, owner='worker a1') == 'zz' and p(by={'session': 's'}, owner='worker a1') is None
+    assert p(owner='Claude worker a1') == 'a1' and p(id='q9') == 'q9' and p(owner='Claude session') is None
+
+
+def report(**k):
+    return dict({'id': 'r', 'kind': 'report', 'state': 'waiting', 'stale': True, 'age_secs': 5000,
+                 'parent': {'name': 'a1'}}, **k)
+
+
+def test_a_stale_report_of_an_ended_agent_is_retired_and_later_leaves():
+    ho = [{'key': 'old', 'state': 'done', 'from': 'a1'},
+          {'key': 'h2', 'state': 'waiting', 'from': 'w9', 'hold': '/m/a1/HOLD', 'section': 'carve-1'}]
+    since, ended = {}, lambda n: 'done'
+    s, = M.retire([report()], since, 100, ended, ho)
+    assert s['state'] == 'done' and s['retired']['was'] == 'waiting' and s['retired']['handoff'] == 'h2'
+    assert s['retired']['section'] == 'carve-1' and since == {'r': 100}
+    assert M.retire([report()], since, 100 + 86401, ended) == [] and since == {'r': 100}
+    assert M.retire([report(stale=False)], since, 200, ended)[0]['state'] == 'waiting' and since == {}
+
+
+@pytest.mark.parametrize('k,state', [
+    ({}, 'running'), ({'alerts': ['x']}, 'done'), ({'running': [1]}, 'done'), ({'kind': 'script'}, 'done'),
+    ({'parent': None}, 'done')])
+def test_reports_that_stay(k, state):
+    assert M.retire([report(**k)], {}, 100, lambda n: state)[0]['state'] == 'waiting'
+
+
+def test_a_running_last_writer_keeps_the_card_and_a_sessions_card_goes_after_a_day():
+    s = report(last_by={'agent': 'w1'})
+    assert M.retire([s], {}, 1, {'a1': 'done', 'w1': 'running'}.get)[0]['state'] == 'waiting'
+    assert M.retire([report(parent=None, age_secs=90000)], {}, 1, lambda n: None)[0]['state'] == 'done'
