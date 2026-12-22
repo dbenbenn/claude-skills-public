@@ -324,6 +324,9 @@ an eye on a group): `/page/agent.html?name=<agent>&embed=1` in an iframe (embed 
 the filter bar and the follow-the-bottom scroll stay inside the frame), height draggable and remembered
 (`monitor.logHeight`), with a "full page ↗" link. Not on the main page (every agent's log polling every 3 s).
 
+**Section ids** (2026-12-22, dbenbenn: ^F for an id named in a hand-off found nothing): every section card's meta line
+starts with its id, on every page.
+
 **One section on its own** (2026-11-17; dbenbenn keeps one carve's card open on a second monitor, and any change
 elsewhere drew the eye): `/page/section.html?id=<section id>`, linked as "on its own ↗" in every section heading.
 Same `main.js` (`data-view="section"`): only that card, no ticking "Updated" line and no "updated N ago" (a
