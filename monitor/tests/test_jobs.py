@@ -233,3 +233,29 @@ def test_a_running_last_writer_keeps_the_card_and_a_sessions_card_goes_after_a_d
     s = report(last_by={'agent': 'w1'})
     assert M.retire([s], {}, 1, {'a1': 'done', 'w1': 'running'}.get)[0]['state'] == 'waiting'
     assert M.retire([report(parent=None, age_secs=90000)], {}, 1, lambda n: None)[0]['state'] == 'done'
+
+
+def test_an_old_note_of_an_active_agent_is_not_stale_but_a_silent_agent_is_flagged():
+    def judged(quiet, **k):
+        s = report(**k)
+        s['parent'] = {'name': 'a1', 'state': 'running', 'active': 100000 - quiet}
+        M.judge_agents([s], 100000)
+        return s
+    s = judged(500)
+    assert not s['stale'] and s['note_old']
+    assert judged(10000)['stale'] and 'silent' not in judged(10000)
+    assert judged(10000, kind='agent', stale=False)['silent'] == 90000
+    assert 'silent' not in judged(7300, kind='agent', stale=False)
+
+
+def test_count_counts_this_runs_lines_across_samples(tmp_path):
+    log = tmp_path / 'l.log'
+    log.write_text('ok [9/9] Built z\n')
+    launch(tmp_path, log=str(log), counters=J.counters_of([], [('Built', '3')], [('Built', r'\] Built ')]))
+    mem = {}
+
+    def add(x):
+        with open(log, 'a') as f:
+            f.write(x)
+        return shown(tmp_path, mem, {}, is_(UP))['phases'][0]['done']
+    assert [add(''), add('ok [2/3] Built b\nok [1/3] Bu'), add('ilt a\nbad [3/3] FAIL c\n'), add('')] == [0, 1, 2, 2]

@@ -58,13 +58,16 @@ def resolve(cmd, cwd):
     return [os.path.normpath(p)] + list(cmd[1:])
 
 
-def counters_of(specs, totals):
-    """--counter NAME=REGEX and --total NAME=N or NAME=~N (an estimate) -> the job's counters."""
+def counters_of(specs, totals, counts=()):
+    """--counter NAME=REGEX, --count NAME=REGEX (how many lines match) and --total NAME=N or NAME=~N (an estimate) -> the job's counters."""
     out = []
     for name, rx in specs:
         if re.compile(rx).groups < 1:
             raise ValueError('counter %r: the regex needs a group around the number' % name)
         out.append({'name': name, 'match': rx, 'total': 0, 'estimated': False})
+    for name, rx in counts:
+        re.compile(rx)
+        out.append({'name': name, 'match': rx, 'total': 0, 'estimated': False, 'lines': True})
     for name, t in totals:
         c = next((c for c in out if c['name'] == name), None)
         if c is None:
@@ -232,6 +235,24 @@ def last_count(texts, rx):
     return None
 
 
+def count_lines(path, start, rx, st):
+    """How many whole lines from byte `start` on match; `st` {pos, n} remembers how far it has read."""
+    try:
+        with open(path, 'rb') as f:
+            size = f.seek(0, 2)
+            if st.get('pos', start) > size:
+                st.clear()                      # truncated since
+                start = 0
+            f.seek(st.get('pos', start))
+            data = f.read()
+    except OSError:
+        return st.get('n')
+    data = data[:data.rfind(b'\n') + 1]
+    st['pos'] = st.get('pos', start) + len(data)
+    st['n'] = st.get('n', 0) + sum(1 for l in data.decode(errors='replace').split('\n') if re.search(rx, l))
+    return st['n']
+
+
 def anon_gib(cgroup, base='/sys/fs/cgroup'):
     try:
         for l in open(base + cgroup + '/memory.stat'):
@@ -268,7 +289,14 @@ def refresh(secs, mem, hist, now, home=None, ask=query):
         job['tail'], job['out_tail'] = last_lines(log), last_lines(out)
         s['phases'] = []
         for c in job.get('counters', []):
-            v = last_count([log, out], c['match'])
+            if c.get('lines'):
+                sc = m.setdefault('scan', {}).setdefault(c['name'], {'log': {}, 'out': {}})
+                ns = [count_lines(job['log'], job.get('log_from', 0), c['match'], sc['log'])]
+                if job['out'] != job['log']:
+                    ns.append(count_lines(job['out'], job.get('out_from', 0), c['match'], sc['out']))
+                v = sum(n or 0 for n in ns)
+            else:
+                v = last_count([log, out], c['match'])
             if v is not None:
                 m['counts'][c['name']] = v
             v = m['counts'].get(c['name'])

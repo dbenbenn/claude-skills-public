@@ -587,14 +587,16 @@ def load_sections(d, now, worker_alive=None, superseded=None, agent_of=None):
             continue
         sec = dict(sec, id=sid, kind=S.kind_of(sid, sec), age_secs=int(age),
                    stale=not sec.get('job') and sec['state'] in ('running', 'waiting') and age > 3 * sec.get('heartbeat_secs', 300))
-        w = worker_on_it(sec, worker_alive)
+        ag = agent_of(sec) if agent_of else None
+        # a carve its running agent set aside or is repairing: that agent's business, not a person's (q876, 2026-12-22)
+        w = worker_on_it(sec, worker_alive) or (
+            ag['name'] if ag and ag.get('state') == 'running' and sec['state'] == 'failed' else None)
         if w:
             sec.update(state='waiting', stale=False, alerts=[], handled_by=w,
                        note='worker %s is repairing it; %s' % (w, sec.get('note') or 'stopped'))
         b = queue_batch(sec, superseded or {}) if not w and (sec.get('alerts') or sec['state'] == 'failed') else None
         if b:
             sec.update(warnings=sec.get('alerts') or [], alerts=[], superseded=dict(superseded[b], batch=b))
-        ag = agent_of(sec) if agent_of else None
         if ag:
             sec['agent'] = ag
             if (not w and not b and ag.get('state') == 'done' and (ag.get('ended') or 0) > sec['updated']
@@ -645,7 +647,27 @@ def parent_name(sec, exists):
     by = (sec.get('job') or sec).get('by')
     if by:
         return by.get('agent')
-    return next((n for n in [sec['id']] + re.findall(r'[\w.-]+', sec.get('owner') or '') if exists(n)), None)
+    return next((n for n in [sec['id'].removeprefix('headless-')] + re.findall(r'[\w.-]+', sec.get('owner') or '') if exists(n)), None)
+
+
+# A healthy agent's log is silent for at most 2.0 h, the harness's limit on a background command (14 days, 241
+# agents, 2026-12-22: 79 silences of 1 to 2.5 h, three longer).
+AGENT_SILENT = 9000
+
+
+def judge_agents(secs, now):
+    """While its agent runs and that agent's log moves, an old report card is an old note, not trouble: `note_old`
+    instead of `stale` (2026-12-22, dbenbenn: q876 was "stale" in Needs you while compiling). An agent whose log
+    stopped for AGENT_SILENT gets `silent` (since when) on its own card, which does go to Needs you."""
+    for s in secs:
+        p = s.get('parent') or {}
+        if p.get('state') != 'running' or not p.get('active'):
+            continue
+        quiet = now - p['active'] >= AGENT_SILENT
+        if s['kind'] == 'agent' and quiet:
+            s['silent'] = p['active']
+        if s['kind'] == 'report' and s.get('stale') and not quiet:
+            s.update(stale=False, note_old=True)
 
 
 SESSION_GRACE = 86400
@@ -769,8 +791,9 @@ def step(home, now=None):
         st = load_json(os.path.join(AG.AGENTS_DIR, name, 'state.json'), {})
         return isinstance(st, dict) and AG.checked_state(AG.AGENTS_DIR, name, st, args).get('state') == 'running'
     ov = load_json(os.path.join(AG.AGENTS_DIR, 'queue', 'overview.json'), {})
+    reg = load_json(os.path.join(AG.AGENTS_DIR, 'queue', 'registry.json'), None)
     def agent_of(sec):
-        name = AG.carve_agent(AG.carve_dir(sec))
+        name = AG.carve_agent(AG.carve_dir(sec), registry=reg)
         if not name:
             return None
         st = load_json(os.path.join(AG.AGENTS_DIR, name, 'state.json'), {})
@@ -780,10 +803,15 @@ def step(home, now=None):
     def agent_view(name):
         x = load_json(os.path.join(AG.AGENTS_DIR, name, 'state.json'), {})
         return AG.checked_state(AG.AGENTS_DIR, name, x, args) if isinstance(x, dict) else {}
+    def log_time(name):
+        try:
+            return int(os.path.getmtime(os.path.join(AG.AGENTS_DIR, name, 'transcript.jsonl')))
+        except OSError:
+            return None
     for s in secs:
         n = parent_name(s, lambda n: os.path.isfile(os.path.join(AG.AGENTS_DIR, n, 'state.json')))
         if n:
-            s['parent'] = {'name': n, 'state': agent_view(n).get('state')}
+            s['parent'] = {'name': n, 'state': agent_view(n).get('state'), 'active': log_time(n)}
     JOBS.refresh(secs, res.setdefault('jobs', {}), hist, now, home)
     # when each alert was first seen (Needs you shows its age; 2026-12-02, dbenbenn could not tell how long one
     # had been there): first seen here, or the section's last update if earlier (that write held the alert).
@@ -814,7 +842,6 @@ def step(home, now=None):
     qapi = load_json(os.path.join(st, 'quota_api.json'), {})
     quota = AG.update_quota(load_json(os.path.join(st, 'quota.json'), {}), AG.AGENTS_DIR, now, api=qapi)
     State.costs = costs
-    reg = load_json(os.path.join(AG.AGENTS_DIR, 'queue', 'registry.json'), None)
     for s in secs:
         s['history'] = hist.get(s['id'], {})
         g = AG.carve_goals(s, reg)
@@ -827,6 +854,7 @@ def step(home, now=None):
         s['running'] = [proc_view(p, prev, now, next((l for l, m in pats if re.search(m, p['args'])), '?'))
                         for p in procs if p['group'] == s['id']]
     unseen(secs, res.setdefault('unseen', {}), now)
+    judge_agents(secs, now)
     secs = retire(secs, res.setdefault('retired', {}), now, lambda n: agent_view(n).get('state'),
                   (load_json(os.path.join(home, 'handoffs.json'), {}) or {}).get('handoffs') or [],
                   (ov or {}).get('superseded') or {})

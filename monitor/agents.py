@@ -136,6 +136,62 @@ def carve_dirs(name, jobs=None, ports=None, missions=None):
     return sorted(set(found))
 
 
+_targets = {}   # pipeline.json path -> (mtime, targets)
+
+
+def carve_targets(d):
+    p = os.path.join(d, 'pipeline.json')
+    try:
+        mt = os.stat(p).st_mtime
+        if _targets.get(p, (None,))[0] != mt:
+            t = json.load(open(p)).get('targets') or []
+            _targets[p] = (mt, frozenset(x for x in t if isinstance(x, str)))
+        return _targets[p][1]
+    except (OSError, ValueError, AttributeError):
+        return frozenset()
+
+
+def goal_agent(d, registry, agents=None):
+    """The queue agent working on carve dir `d` by its goals, for a dir not named after it (2026-12-22: q876 carved
+    in ports/TateDivisors and its card said "setting up" for ten hours): the latest batch whose goals include all the
+    carve's targets and which was running when the carve's state last changed."""
+    agents = agents or AGENTS_DIR
+    targets = carve_targets(d)
+    if not targets:
+        return None
+    try:
+        mt = os.path.getmtime(os.path.join(d, 'pipeline_state.json'))
+    except OSError:
+        return None
+    groups = (registry or {}).get('groups') or {}
+    for b in sorted(((registry or {}).get('batches') or {}).values(), key=lambda b: -(b.get('launched') or 0)):
+        n = b.get('name') or ''
+        if not NAME.match(n) or not targets <= {g for m in b.get('modules', []) for g in (groups.get(m) or {}).get('goals', [])}:
+            continue
+        st = load(os.path.join(agents, n, 'state.json'), {})
+        start, end = parse_time(st.get('started')), parse_time(st.get('ended'))
+        if start and start <= mt and (end is None or mt <= end):
+            return n
+    return None
+
+
+def goal_carves(name, registry, ports=None, missions=None, agents=None):
+    """The carve dirs that are `name`'s by their goals (goal_agent), not by their path."""
+    ports, missions = ports or PORTS_DIR, missions or MISSIONS_DIR
+    mine = {g['name'] for g in goals_for(name, registry)}
+    if not mine:
+        return []
+    out = []
+    for base in (ports, missions):
+        for depth in ('*', os.path.join('*', '*')):
+            for p in glob.glob(os.path.join(base, depth, 'pipeline.json')):
+                d = os.path.dirname(p)
+                t = carve_targets(d)
+                if t and t <= mine and not carve_agent(d, agents, (base,)) and goal_agent(d, registry, agents) == name:
+                    out.append(d)
+    return sorted(out)
+
+
 def earlier_batches(name, registry):
     """Names of the queue batches launched before batch `name` on any of its modules, newest first: a
     retry resumes their carves (q141-boltzmann-retry worked in ports/oaiq-080/bz)."""
@@ -166,12 +222,13 @@ def dir_view(d, label, earlier=None):
                 mtime=int(os.path.getmtime(os.path.join(d, 'pipeline_state.json'))))
 
 
-def phases_for(name, jobs=None, ports=None, registry=None, missions=None):
+def phases_for(name, jobs=None, ports=None, registry=None, missions=None, agents=None):
     """None when the agent has no carve state yet, else {'dirs': [{name, stages, current, live, total,
     earlier}]}: its own carve dirs, then those of the earlier queue batches on its modules, labelled
     '<earlier batch>/<dir>' (earlier = that batch's name)."""
     jobs, ports, missions = jobs or JOBS_DIR, ports or PORTS_DIR, missions or MISSIONS_DIR
-    out = [dir_view(d, os.path.basename(d)) for d in carve_dirs(name, jobs, ports, missions)]
+    out = [dir_view(d, os.path.basename(d)) for d in
+           carve_dirs(name, jobs, ports, missions) + goal_carves(name, registry, ports, missions, agents)]
     for e in earlier_batches(name, registry):
         for d in carve_dirs(e, jobs, ports, missions):
             base = next((b for b in (os.path.join(r, e) for r in (jobs, ports, missions))
@@ -243,9 +300,9 @@ def carve_dir(sec):
     return os.path.realpath(os.path.expanduser(m.group(1)))
 
 
-def carve_agent(d, agents=None, bases=None):
+def carve_agent(d, agents=None, bases=None, registry=None):
     """The headless agent whose carve dir `d` is: <base>/<agent>/... for the jobs, ports and missions bases,
-    when headless-agents/<agent>/state.json exists; else None."""
+    when headless-agents/<agent>/state.json exists; else, with a registry, the one whose goals it carves."""
     agents = agents or AGENTS_DIR
     for b in bases or (JOBS_DIR, PORTS_DIR, MISSIONS_DIR):
         b = os.path.realpath(b)
@@ -253,7 +310,7 @@ def carve_agent(d, agents=None, bases=None):
             name = os.path.relpath(d, b).split(os.sep)[0]
             if NAME.match(name) and os.path.isfile(os.path.join(agents, name, 'state.json')):
                 return name
-    return None
+    return goal_agent(d, registry, agents) if d and registry else None
 
 
 STOPPED_AT = re.compile(r'^stopped at ([a-z][a-z0-9_]{0,40})\b')
@@ -343,7 +400,7 @@ def agents_json(root, now, registry=None, cost_hist=None, jobs=None, ports=None,
     recent = [r for r in rows if r['state'] != 'running'
               and now - (r['ended'] or r['active'] or r['started'] or 0) <= FINISHED_WINDOW]
     for r in running + recent:                     # only the shown ones: see summarize
-        r['goals'], r['phases'] = goals_for(r['name'], registry), phases_for(r['name'], jobs, ports, registry)
+        r['goals'], r['phases'] = goals_for(r['name'], registry), phases_for(r['name'], jobs, ports, registry, agents=root)
     key = lambda r: -(r['ended'] or r['active'] or r['started'] or 0)
     return {'updated': int(now), 'running': sorted(running, key=lambda r: -(r['started'] or 0)),
             'recent': sorted(recent, key=key), 'hidden': len(rows) - len(running) - len(recent), 'queue': queue}

@@ -226,6 +226,8 @@ def main(argv=None):
     j.add_argument('--out', help='a separate file for stdout')
     j.add_argument('--counter', action='append', type=pair('counter', 'k', 'v'), default=[], metavar='NAME=REGEX',
                    help='chart a number from the log: the last match of group 1')
+    j.add_argument('--count', action='append', type=pair('count', 'k', 'v'), default=[], metavar='NAME=REGEX',
+                   help='chart how many lines of the log match so far')
     j.add_argument('--total', action='append', type=pair('total', 'k', 'v'), default=[], metavar='NAME=N',
                    help="the counter's end value, for a percentage and ETA; ~N for an estimate")
     j.add_argument('--cwd', help='default: here')
@@ -251,7 +253,8 @@ def main(argv=None):
             if a.cmd == 'run':
                 sec = jobs.launch(a.id, a.title, a.command, cwd=a.cwd, log=a.log, out=a.out, env=a.env, nice=a.nice,
                                   counters=jobs.counters_of([(c['k'], c['v']) for c in a.counter],
-                                                            [(t['k'], t['v']) for t in a.total]),
+                                                            [(t['k'], t['v']) for t in a.total],
+                                                            [(c['k'], c['v']) for c in a.count]),
                                   note=a.note, owner=a.owner, links=a.link, expires_secs=a.expires, push=a.push,
                                   home=a.home)
                 print('started %s, log %s' % (sec['job']['unit'], sec['job']['log']))

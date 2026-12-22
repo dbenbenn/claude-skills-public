@@ -161,7 +161,9 @@ function drawNeeds(){
         (t ? ` <span class="nage" title="${s.state === 'failed' ? 'stopped' : 'first seen'} ${esc(fmtAt(t))}">· ${esc(ago(Math.max(0, Math.round(Date.now() / 1000 - t))))}</span>` : '') +
         (s.step_log ? ` · <a href="${esc(s.step_log.url)}" target="_blank" rel="noopener">${esc(s.step_log.step)} log</a>` : ''), tag: 'alert'});
     }
-    if (s.stale) rows.push({text: `<a href="${hrefFor(secOnMain(s), 'h-' + s.id)}">${esc(carveView(s).title)}</a> is stale: no update for ${Math.round(s.age_secs / 60)} min`, tag: 'stale'});
+    if (s.silent) rows.push({text: `Agent <a href="${groupHref(s.parent.name)}">${esc(s.parent.name)}</a> may be stuck: nothing in its log for ${esc(fmtDur(Date.now() / 1000 - s.silent))}`, tag: 'silent'});
+    // a stale report of a running agent: the agent's own row above speaks for it
+    if (s.stale && !(s.kind === 'report' && s.parent && s.parent.state === 'running')) rows.push({text: `<a href="${hrefFor(secOnMain(s), 'h-' + s.id)}">${esc(carveView(s).title)}</a> is stale: no update for ${Math.round(s.age_secs / 60)} min`, tag: 'stale'});
   }
   for (const p of last.problems || []) rows.push({text: 'Unreadable section file: ' + esc(p), tag: 'section'});
   // the Disk tile left the main page (2026-12-08); its amber level lives on here

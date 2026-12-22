@@ -358,3 +358,25 @@ def test_a_retry_resumes_an_earlier_mission_carve(tmp_path):
                        '2': {'name': 'q676-retry', 'modules': ['M'], 'launched': 2}}, 'groups': {}}
     ph = A.phases_for('q676-retry', str(jobs), str(ports), reg, str(missions))
     assert [(d['name'], d['earlier']) for d in ph['dirs']] == [('q610/carve128', 'q610')]
+
+
+def test_a_carve_is_its_agents_by_goals_when_not_by_name(tmp_path):
+    agents, ports = tmp_path / 'agents', tmp_path / 'ports'
+    for n, a, b in (('q1', '2026-12-01T00:00:00+0100', '2026-12-02T00:00:00+0100'), ('q2', '2026-12-03T00:00:00+0100', None)):
+        (agents / n).mkdir(parents=True)
+        (agents / n / 'state.json').write_text(json.dumps({'state': 'running', 'started': a, 'ended': b}))
+    d = ports / 'Thing'
+    d.mkdir(parents=True)
+    (d / 'pipeline.json').write_text('{"targets": ["G.a"]}')
+    (d / 'pipeline_state.json').write_text('{"steps": {}}')
+    reg = {'batches': {'1': {'name': 'q1', 'modules': ['m'], 'launched': 1}, '2': {'name': 'q2', 'modules': ['m'], 'launched': 2}},
+           'groups': {'m': {'goals': ['G.a', 'G.b']}}}
+    at = lambda s: os.utime(d / 'pipeline_state.json', (A.parse_time(s),) * 2)
+    who = lambda: A.carve_agent(str(d), str(agents), [str(ports)], reg)
+    mine = lambda: A.goal_carves('q2', reg, str(ports), str(tmp_path / 'm'), str(agents))
+    at('2026-12-04T00:00:00+0100')
+    assert who() == 'q2' and mine() == [str(d)]
+    at('2026-12-01T12:00:00+0100')
+    assert who() == 'q1' and mine() == []
+    at('2026-12-02T12:00:00+0100')
+    assert who() is None

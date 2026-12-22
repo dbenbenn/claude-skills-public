@@ -84,6 +84,8 @@ python3 $S stop disk13-0p45
   **no secrets in the command line or the log**. `--counter` charts a number from the log (last match of group 1, so anchor it:
   a bare `lp (\d+)` also matches `avg lp 823`); a
   percentage and ETA appear only with `--total`, and `~N` marks the total as an estimate. No counter, no chart.
+- `--count NAME=REGEX` charts how many log lines match instead. For `oai_build_modules.py`:
+  `--count 'Modules=\] (Built|Replayed|OPTION) '`; its `[n/N]` is the module's position, not a count.
 - Logs are appended; an earlier run's output is not counted. `set` still changes the title, note, links and alerts.
 - Job cards started by an agent are in that agent's group while it is shown, and on the main page while they run.
 
@@ -364,6 +366,15 @@ update for a day) moves to the Finished page as LEFT BEHIND, linking the hand-of
 (`monitor.retire`); a card with an alert or a live process stays. The file is untouched, so a new write brings it
 back. **Do not leave a report card to record a wait**: set it done and put the wait in a hand-off or the queue, which
 check it.
+
+**Old notes, silent agents** (2026-12-22, `monitor.judge_agents`): a report card past its heartbeat whose agent is
+running and whose log moves is not STALE and not in Needs you; its meta line gives the note's age and the agent's last
+activity. A running agent with nothing in its transcript for 2.5 h is SILENT and in Needs you (healthy waits end at
+2.0 h, the limit on a background command).
+
+**Carves by goal** (2026-12-22, `agents.goal_agent`): a carve dir not named after its queue agent is matched by its
+pipeline.json targets, if its state changed while that agent ran. A failed carve whose agent is still running shows as
+waiting on that agent, without its alert.
 
 **Section ids** (2026-12-22, dbenbenn: ^F for an id named in a hand-off found nothing): every section card's meta line
 starts with its id, on every page.
