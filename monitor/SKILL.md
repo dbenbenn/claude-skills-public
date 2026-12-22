@@ -380,6 +380,10 @@ waiting on that agent, without its alert.
 Headless agents tiles (`agents.js queueLine`: running, why nothing more starts, goals proved); the line and any Needs
 you row link to its card at `/page/section.html?id=oai-queue`.
 
+**What started an agent** (2026-12-22, dbenbenn): a tag on its card, BY QUEUE, HAND-OFF, MISSION (the tracker), AGENT,
+SESSION, SCRIPT (another unit) or SHELL, from `by` in its meta.json, which `headless-agent/run.sh` writes. No tag: an
+agent older than that whose starter the records do not show.
+
 **Section ids** (2026-12-22, dbenbenn: ^F for an id named in a hand-off found nothing): every section card's meta line
 starts with its id, on every page.
 

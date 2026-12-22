@@ -45,6 +45,16 @@ function stagesHtml(d){
     `</div>${items}</div>`;
 }
 
+// what started an agent (agents.py started_by)
+const STARTERS = {queue: ['QUEUE', 'the proof queue'], handoff: ['HAND-OFF', 'the hand-off service, to wrap up after a wait'],
+  tracker: ['MISSION', 'the mission tracker'], agent: ['AGENT', 'the headless agent '], session: ['SESSION', 'the Claude session '],
+  script: ['SCRIPT', 'the unit '], shell: ['SHELL', 'a command in a terminal']};
+function starterTag(by){
+  const k = by && STARTERS[by.kind];
+  if (!k) return '';
+  return `<span class="badge" title="Started by ${esc(k[1] + (k[1].endsWith(' ') ? by.name : ''))}">BY ${k[0]}</span>`;
+}
+
 function agentCard(a){
   const goals = (a.goals || []).map(g => g.url ? `<a href="${esc(g.url)}" target="_blank" rel="noopener">${esc(g.name)}</a>` : `<span>${esc(g.name)}</span>`).join('');
   const when = a.state === 'running' ? `started ${fmtAt(a.started)}` : `${a.started ? fmtAt(a.started) : ''}${a.ended ? ' → ' + fmtAt(a.ended) : ''}`;
@@ -65,6 +75,7 @@ function agentCard(a){
       <span class="badge ${stCls}">${esc(String(a.state).toUpperCase())}</span>
       <span class="badge">${esc(shortModel(a.model) || '?')}</span>
       <span class="badge ${a.auth === 'key' ? 'key' : 'sub'}" title="${a.auth === 'key' ? 'API key: pays per token' : 'Claude subscription'}">${a.auth === 'key' ? 'API KEY' : 'SUBSCRIPTION'}</span>
+      ${starterTag(a.by)}
       <span class="when">${esc(when)}</span>${typeof GROUP !== 'undefined' && !GROUP ? `<a class="solo" href="${groupHref(a.name)}" title="This agent and its sections on a page of their own, where only their progress moves">on its own ↗</a>` : ''}</div>
     <div class="cost">${fmtUsd(a.cost)}${typeof kindIcon === 'function' ? kindIcon('agent') : ''}<small>${a.cost_exact === false ? 'estimate' : a.budget ? 'of $' + a.budget : ''}</small></div>
     ${a.last_text ? `<div class="last" title="${esc(a.last_text)}">${esc(a.last_text)}</div>` : ''}

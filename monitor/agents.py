@@ -362,6 +362,20 @@ def state_view(root, name, body):
     return body if got is st else json.dumps(got, indent=1).encode()
 
 
+def started_by(name, meta, registry=None):
+    """{kind, name} of what started the agent: its meta.json `by` (headless-agent/started_by.py); for one launched
+    before that was recorded (2026-12-22), the queue's registry or the name the hand-off service or tracker gives."""
+    if meta.get('by'):
+        return meta['by']
+    if any(b.get('name') == name for b in ((registry or {}).get('batches') or {}).values()):
+        return {'kind': 'queue', 'name': 'oai-queue'}
+    if name.startswith('w-'):
+        return {'kind': 'handoff', 'name': 'handoff'}
+    if re.match(r'm-.+-(submitted|approved)(-\d+)?$', name):
+        return {'kind': 'tracker', 'name': 'mission-tracker'}
+    return None
+
+
 def summarize(name, root, now, registry=None, cost_hist=None, jobs=None, ports=None, args=None, full=True):
     """full=False skips goals and phases (the carve-dir globbing, ~4 ms an agent): agents_json fills them in only for
     the agents it shows (2026-12-20: 1,100 hidden finished agents made agents.json take 5-16 s)."""
@@ -383,7 +397,7 @@ def summarize(name, root, now, registry=None, cost_hist=None, jobs=None, ports=N
             'auth': 'subscription' if key in (None, 'none') else 'key', 'state': st.get('state', 'unknown'),
             'note': st.get('note', ''), 'started': started, 'ended': ended,
             'cost': us.get('estimated_cost_usd'), 'cost_exact': us.get('cost_is_exact'),
-            'budget': meta.get('budget_usd'), 'cost_series': (cost_hist or {}).get(name, []),
+            'by': started_by(name, meta, registry), 'budget': meta.get('budget_usd'), 'cost_series': (cost_hist or {}).get(name, []),
             'last_text': last, 'active': int(tmtime) if tmtime else None,
             **({'goals': goals_for(name, registry), 'phases': phases_for(name, jobs, ports, registry)} if full else {})}
 

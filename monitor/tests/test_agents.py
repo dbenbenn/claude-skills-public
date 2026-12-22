@@ -380,3 +380,10 @@ def test_a_carve_is_its_agents_by_goals_when_not_by_name(tmp_path):
     assert who() == 'q1' and mine() == []
     at('2026-12-02T12:00:00+0100')
     assert who() is None
+
+
+def test_what_started_an_agent():
+    reg = {'batches': {'1': {'name': 'q1'}}}
+    k = lambda n, m={}: (A.started_by(n, m, reg) or {}).get('kind')
+    assert k('q1') == 'queue' and k('w-x-2') == 'handoff' and k('m-gm-approved') == k('m-gm-submitted-2') == 'tracker'
+    assert k('mine') is None and k('q1', {'by': {'kind': 'session', 'name': 'ab'}}) == 'session'
