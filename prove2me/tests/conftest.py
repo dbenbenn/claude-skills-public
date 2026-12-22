@@ -25,6 +25,9 @@ if not (os.environ.get('P2M_LEAN') or os.environ.get('P2M_LIVE')):
     os.environ['P2M_WORKSPACE'] = _ws
 
 
+os.environ['P2M_REMOTE_LEAN'] = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'no-remote-lean.json')   # no second machine
+
+
 def fake_olean(path, payload=64):
     """Write `path` as a minimal .olean that p2mlib.leaninfo.olean_ok accepts: the `olean` header, a base
     address, and a root pointer to an object 56 bytes before the end (as Lean writes one); `payload` bytes

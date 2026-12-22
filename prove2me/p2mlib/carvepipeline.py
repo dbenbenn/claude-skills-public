@@ -18,7 +18,7 @@ import sys
 import time
 import uuid
 
-from . import leantext, nativecarve, oaiport, runlock, snapshot, verifierlimits as VL, workspace as wslib
+from . import leantext, nativecarve, oaiport, remotelean, runlock, snapshot, verifierlimits as VL, workspace as wslib
 
 STEPS = ['fetch', 'inputs', 'filter_patches', 'port', 'build', 'wsbuild', 'config', 'graph', 'extdefs', 'plan', 'gen', 'names',
          'order', 'measure', 'calibrate', 'publish_prep', 'prose', 'check_text', 'dryrun', 'publish_early',
@@ -1964,7 +1964,7 @@ class Pipeline:
         if '--keep-going' not in flags:
             flags.append('--keep-going')
         if '--jobs' not in flags:
-            flags += ['--jobs', str(self.p.get('measure_jobs', MEASURE_JOBS))]
+            flags += ['--jobs', str(self.p.get('measure_jobs', MEASURE_JOBS) + remotelean.jobs())]
         return flags
 
     def step_measure(self):

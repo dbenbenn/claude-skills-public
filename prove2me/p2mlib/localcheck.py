@@ -35,6 +35,8 @@ import shutil
 import subprocess
 import tempfile
 
+from . import remotelean
+
 IMPORT = re.compile(r'^import (\S+)\s*$', re.M)
 
 # The `lean` options of every local compile of a file the verifier will compile (a bundle, statement or
@@ -114,7 +116,12 @@ def run_lean(args, cwd, env=None):
     """(returncode, output, CPU seconds, peak RSS in MiB) of one process, from its own rusage (os.wait4).
     RUSAGE_CHILDREN's ru_maxrss is the largest child of this process so far, so it cannot give one run's
     peak. The lean-cap wrapper execs the real Lean (through `systemd-run --scope`, which execs too), so the
-    process waited for is Lean itself."""
+    process waited for is Lean itself.
+    With a second machine configured (remotelean), a plain `lean` call may be answered from there: only a clean,
+    clearly fast compile, its seconds scaled to this machine's."""
+    r = remotelean.try_run(args, cwd, env)
+    if r is not None:
+        return r
     with tempfile.TemporaryFile() as out, tempfile.TemporaryFile() as err:
         p = subprocess.Popen(args, cwd=cwd, env=env, stdout=out, stderr=err)
         _, status, ru = os.wait4(p.pid, 0)

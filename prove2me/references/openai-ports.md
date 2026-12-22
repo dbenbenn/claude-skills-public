@@ -925,6 +925,10 @@ carve primitives by hand with a hand-written config; that is what native mode wr
   once. On a retry, check whether a carve re-planned more than once was over on the same pieces every
   round. The automatic split of a slow piece promotes private lemmas itself (config `promote_private`,
   graph node names).
+- **Compiles on a second machine** (2026-12-22): with `~/.config/p2m/remote-lean.json`, `carve_measure` sends compiles to
+  another box over ssh (`p2mlib/remotelean.py`) and measures that many more pieces at once. Only a clean compile under
+  `accept_under` seconds, scaled to this machine's, counts; a failure or a slow item is compiled again here, so errors, repairs
+  and every time near a limit are this machine's own. `python3 p2mlib/remotelean.py status` says what it did.
 - **One wild reading is the machine, not the piece** (q138: 1,595 s for a piece that compiles alone in
   2.2 s, measured while Lean held all its swap). `calibrate_pieces` measures an over-limit piece once
   more before splitting it (f5d1875); by hand, re-time a lone outlier with `lean -j1` and the carve's
