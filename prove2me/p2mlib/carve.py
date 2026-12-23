@@ -3670,12 +3670,14 @@ def instance_leaks(g, plan):
 
     def check(item, keep, visible):
         out = []
-        cand = [i for i in visible & inst]
+        cand = collections.defaultdict(list)           # by module: `saw` holds for every other module's
+        for i in sorted(visible & inst):
+            cand[g.nodes[i].module].append(i)
         for k in sorted(keep):
             if k not in g.nodes:
                 continue
             asked = g.inst_problems(k)
-            for i in sorted(cand):
+            for i in cand.get(g.nodes[k].module, ()):
                 if i == k or saw(k, i):
                     continue
                 ci = g.instance_class(i)
