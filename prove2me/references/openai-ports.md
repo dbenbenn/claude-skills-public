@@ -223,6 +223,13 @@ and how to repair it.
   clashes). An `import all` of OpenAI's own module needs nothing in a carve started since 2026-12-23
   (pipeline.json `module_privacy: on`: the port makes the names public, and prints `PATCH NEEDED` for one
   it cannot). An older carve keeps its port: drop `private` by port patch there.
+- **`X._proof_N` of the port's own X** may not exist in a merged bundle (Lean reuses an earlier identical
+  proof). A carve started since 2026-12-23 proves it where it is used (pipeline.json `aux_proofs: on`);
+  the port lists the few it leaves: patch those before the first build, as a theorem of its own
+  (`openai-ports/q855-schanuel/tools-q857wrap/alias_aux.py`).
+- **A new port rule that changes a built port's text is a pipeline.json parameter**, set when a carve
+  starts (as `module_privacy`): an unconditional one re-ports a running carve at its next `--upgrade`
+  (2026-12-23: a patch no longer matched, 3,589 modules rebuilt).
 
 ### Foreign packages
 
