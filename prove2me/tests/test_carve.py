@@ -4950,3 +4950,37 @@ def test_long_attribute_commands_are_broken_between_names():
     assert all(l.startswith('  _root_') for l in cmd.rstrip('\n').split('\n')[1:])
     assert cmd.split()[2:] == names
     assert C._attribute_command('-simp', ['a', 'b']) == 'attribute [-simp] a b\n'
+
+
+def test_shared_hiding_nests_what_neighbors_hide_alike():
+    """q888 (2026-12-23): three quarters of a 1.24 MB bundle were `attribute [-instance]` lists repeated section after section."""
+    x, y, z = ['_root_.P.%s%d' % (c, i) for i in range(20) for c in 'x'], ['_root_.P.y'], ['_root_.P.z']
+    heads = ['section\n-- module %s\n' % m for m in 'ABCD']
+    parts = [(heads[0], [], [], 'a\nend\n'), (heads[1], x + y, ['_root_.P.s'], 'b\nend\n'),
+             (heads[2], x, ['_root_.P.s'] + z, 'c\nend\n'), (heads[3], y, [], 'd\nend\n')]
+    flat = C.join_sections(parts, share=False)
+    assert flat == ''.join(h + (C._attribute_command('-instance', i) if i else '') + (C._attribute_command('-simp', s) if s else '') + r
+                           for h, i, s, r in parts)
+    shared = C.join_sections(parts, share=True)
+    assert len(shared) < len(flat) and shared.count('P.x7') == 1 and shared.count('P.s') == 1
+
+    def hidden(text):                   # per module: what is hidden where its body stands
+        stack, out = [], {}
+        for ln in text.split('\n'):
+            if ln == 'section':
+                stack.append(set())
+            elif ln == 'end':
+                stack.pop()
+            elif ln.startswith('attribute [-') or ln.startswith('  _root_.'):
+                kind = ln[10:].split(']')[0] if ln.startswith('attribute') else kind
+                stack[-1] |= {(kind, n) for n in ln.split(']')[-1].split()}
+            elif ln in ('a', 'b', 'c', 'd'):
+                out[ln] = set().union(*stack)
+        assert not stack
+        return out
+    assert hidden(shared) == hidden(flat)
+
+
+def test_small_files_keep_their_hiding_lists_per_section():
+    parts = [('section\n-- module %s\n' % m, ['_root_.P.%s' % ('x' * 50)], [], 'b\nend\n') for m in 'AB']
+    assert C.join_sections(parts) == C.join_sections(parts, share=False) != C.join_sections(parts, share=True)

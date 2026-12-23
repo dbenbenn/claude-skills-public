@@ -3638,6 +3638,58 @@ def _attribute_command(attr, names, width=1000):
     return '\n'.join(lines) + '\n'
 
 
+SHARE_HIDING_OVER = 600_000   # characters: a carved file under this keeps one hiding list per module section
+
+
+def join_sections(parts, share=None):
+    """The module sections of a carved file as one text. `parts` = [(head, instances, simps, rest)]: `head` opens the
+    section, `instances` and `simps` are what it hides (`attribute [-instance]`, `[-simp]`), `rest` runs to its `end`.
+
+    With `share` (default: only when the text is over SHARE_HIDING_OVER, so other files stay as they were), what neighboring
+    sections all hide is hidden once, in a `section … end` around them, instead of in each: hiding lasts until the `end`,
+    so every declaration elaborates with exactly the same names hidden. Greedy: the two neighbors sharing the most
+    characters are joined first. (q888 2026-12-23: three quarters of a 1.24 MB bundle were such lists, and planning smaller files
+    made them worse, since smaller files import more and hide more.)"""
+    def text(head, inst, simp, rest):
+        return head + (_attribute_command('-instance', inst) if inst else '') + \
+            (_attribute_command('-simp', simp) if simp else '') + rest
+    flat = ''.join(text(*p) for p in parts)
+    if share is None:
+        share = len(flat) > SHARE_HIDING_OVER
+    if not share or len(parts) < 2:
+        return flat
+    weight = lambda names: sum(len(n) + 1 for _, n in names)  # noqa: E731
+    # a tree: (names hidden throughout, children) or (names, part index)
+    nodes = [(frozenset([('i', n) for n in i] + [('s', n) for n in s]), at) for at, (_, i, s, _) in enumerate(parts)]
+    gains = [weight(a[0] & b[0]) for a, b in zip(nodes, nodes[1:])]
+    while gains:
+        at = max(range(len(gains)), key=lambda j: (gains[j], -j))
+        if gains[at] < 60:            # `section`, `end` and the attribute commands cost about this much
+            break
+        nodes[at:at + 2] = [(nodes[at][0] & nodes[at + 1][0], (nodes[at], nodes[at + 1]))]
+        del gains[at]
+        for j in (at - 1, at):
+            if 0 <= j < len(gains):
+                gains[j] = weight(nodes[j][0] & nodes[j + 1][0])
+    out, todo = [], [(n, frozenset()) for n in reversed(nodes)]
+    while todo:
+        nd, hidden = todo.pop()
+        if isinstance(nd, str):              # the `end` of a shared section
+            out.append(nd)
+            continue
+        names, sub = nd
+        if isinstance(sub, int):
+            head, inst, simp, rest = parts[sub]
+            out.append(text(head, [n for n in inst if ('i', n) not in hidden], [n for n in simp if ('s', n) not in hidden], rest))
+            continue
+        new = names - hidden
+        if new:
+            out.append(text('section\n', sorted(n for k, n in new if k == 'i'), sorted(n for k, n in new if k == 's'), ''))
+            todo.append(('end\n', None))
+        todo += [(sub[1], hidden | names), (sub[0], hidden | names)]
+    return ''.join(out)
+
+
 def instance_leaks(g, plan):
     """[(item, declaration, instance)]: a file of the plan (`bundle:B`, `statement:N`, `piece:N`)
     makes a global instance visible to a declaration it carves that the declaration's own module
@@ -4047,15 +4099,14 @@ class Carver:
             hide = [h for h in self._unseen_instances(m, have, earlier, rename) if h and h.strip()]
             simps = [h for h in self._unseen_simps(m, have, earlier, rename) if h and h.strip()]
             libs = self._seen_library_simps(m, have)
+            head = 'section\n-- module %s\n' % m
             if hide or simps or libs:
-                head = 'section\n-- module %s\n' % m
-                sec = head + (_attribute_command('-instance', hide) if hide else '') + \
-                    (_attribute_command('-simp', simps) if simps else '') + \
-                    ''.join(libs) + sec[len(head):]
-            out.append(sec)
+                out.append((head, hide, simps, ''.join(libs) + sec[len(head):]))
+            else:
+                out.append((sec, [], [], ''))
             earlier |= {k for k in keep if g.nodes[k].module == m}
         # reducibility of an external declaration, once at the top: the port's attribute is global
-        return ''.join(sorted(self.pre)) + ''.join(out)
+        return ''.join(sorted(self.pre)) + join_sections(out)
 
     def _unseen_instances(self, m, have, earlier, rename):
         """The global instances this file shows module m's section that m never saw (declared in a
