@@ -133,3 +133,23 @@ def test_check_compiles_as_a_module_writing_the_olean(monkeypatch, tmp_path):
     assert '-o' in a and a[a.index('-o') + 1].endswith('.olean') and '-R' in a
     assert seen['copy'] == SRC
     assert not os.path.exists(seen['root'])        # the throwaway module directory is removed
+
+
+def test_check_builds_the_statements_and_bundles_the_file_imports_first(monkeypatch, tmp_path, capsys):
+    # q732, q744, q808: a stub edited since its .olean was built made --check judge the old statement
+    from p2mlib import localcheck
+    text = 'import Mathlib.Data.Nat.Basic\nimport Theorems.Thm_A\nimport Definitions.Def_B\n' + SRC.split('\n', 1)[1]
+    calls = []
+    f = tmp_path / 'Sol.lean'
+    f.write_text(text)
+    monkeypatch.setattr(P, 'prune_by_lean', lambda path: text)
+    monkeypatch.setattr(localcheck, 'run_lean', lambda args, cwd, env=None: (calls.append(list(args)), (1, 'bad', 1.0, 1))[1])
+    monkeypatch.setenv('P2M_WORKSPACE', str(tmp_path))
+    monkeypatch.setattr(sys, 'argv', ['prune_solution.py', str(f), '--check'])
+    try:
+        P.main()
+        raise AssertionError('a failed import build must stop the check')
+    except SystemExit as e:
+        assert e.code == 1
+    assert calls == [['lake', 'build', 'Theorems.Thm_A', 'Definitions.Def_B']]
+    assert 'IMPORT BUILD FAILED' in capsys.readouterr().out and f.read_text() == text

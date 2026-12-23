@@ -303,6 +303,14 @@ def main():
         from p2mlib import localcheck
         from p2mlib.carvepipeline import PIECE_CAP, PIECE_RSS_LIMIT
         from p2mlib import verifierlimits as VL
+        # a statement or bundle edited since its .olean was built gives a wrong verdict (q732, q744, q808)
+        deps = re.findall(r'(?m)^import ((?:Theorems|Definitions)\.\S+)', out)
+        if deps:
+            rc, output, _, _ = localcheck.run_lean(['lake', 'build', *deps], ws)
+            if rc != 0:
+                print('IMPORT BUILD FAILED (exit %d), nothing checked; %s left unchanged:' % (rc, dest))
+                print('\n'.join('    ' + l[:200] for l in output.strip().split('\n')[-10:]))
+                sys.exit(1)
         with localcheck.as_module(cand) as mod_args:
             rc, output, cpu, rss = localcheck.run_lean(['lake', 'env', 'lean', *localcheck.VERIFIER_FLAGS,
                                                         *mod_args], ws)

@@ -233,7 +233,8 @@ def reveal(mdir, name):
 
 
 def rephase2(mdir, name):
-    """Phase 2 again after the formalization changed and was read back anew.
+    """Phase 2 for a fresh agent: of a first audit staged with a complete claims.md, or again after the
+    formalization changed and was read back anew.
 
     The claims were written from the source alone, so phase 1 stands; only the comparison is
     stale. Moore 2026-09-30: the partial-action bundle was strengthened after seven audits had
@@ -244,6 +245,17 @@ def rephase2(mdir, name):
     mdir = os.path.abspath(mdir)
     rdir = os.path.join(mdir, 'readbacks')
     claims = os.path.join(rdir, name + '.claims.md')
+    d = os.path.join(ROOT, slug(mdir, name))
+    staged = os.path.join(d, 'claims.md')
+    if os.path.exists(staged) and 'END OF CLAIMS' in open(staged, encoding='utf-8').read():
+        # a first audit whose phase-1 agent has ended (a headless run cannot continue it): the staged
+        # directory already is what phase 2 needs (q517-q523, q543, q544, q816, q820, q821)
+        if os.path.exists(os.path.join(d, 'coverage.md')):
+            sys.exit('REFUSING: phase 2 of %s has already written coverage.md -- collect it first' % name)
+        with contextlib.redirect_stdout(io.StringIO()):
+            reveal(mdir, name)
+        print_phase2(d, name)
+        return
     if not (os.path.exists(claims) and 'END OF CLAIMS' in open(claims, encoding='utf-8').read()):
         sys.exit('REFUSING: %s is missing or incomplete -- run phase 1 (stage) instead' % claims)
     cov = os.path.join(rdir, name + '.coverage.md')
@@ -257,10 +269,14 @@ def rephase2(mdir, name):
         shutil.move(cov, dst)
     with contextlib.redirect_stdout(io.StringIO()):
         stage(mdir, name)
-    d = os.path.join(ROOT, slug(mdir, name))
-    shutil.copy(claims, os.path.join(d, 'claims.md'))
+    shutil.copy(claims, staged)
     with contextlib.redirect_stdout(io.StringIO()):
         reveal(mdir, name)
+    print_phase2(d, name)
+
+
+def print_phase2(d, name):
+    """The prompt for a phase-2 agent that did not write the claims."""
     extra = ', context.md and note.md' if name.startswith('Def_') else ''
     print('Work only inside %s. Everything below is relative to it.\n\n'
           'Read brief.md. PHASE 1 is already done: claims.md in this directory is the complete claims\n'

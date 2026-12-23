@@ -75,6 +75,23 @@ def test_rephase2_keeps_claims_and_supersedes_coverage(mdir, capsys):
     assert 'PHASE 1 is already done' in capsys.readouterr().out
 
 
+def test_rephase2_serves_a_first_audit_from_its_staged_claims(mdir, capsys):
+    # q517-q523, q816-q821: a headless run gives phase 2 to a fresh agent; rephase2 wanted collected claims
+    SRC.stage(str(mdir), 't1')
+    d = os.path.join(SRC.ROOT, SRC.slug(str(mdir), 't1'))
+    cp = os.path.join(d, 'claims.md')
+    open(cp, 'w').write('- C1. One holds.\n')
+    with pytest.raises(SystemExit):
+        SRC.rephase2(str(mdir), 't1')                                          # phase 1 still writing
+    open(cp, 'a').write('END OF CLAIMS\n')
+    capsys.readouterr()
+    SRC.rephase2(str(mdir), 't1')
+    assert os.path.exists(os.path.join(d, 'readback.md')) and 'PHASE 1 is already done' in capsys.readouterr().out
+    open(os.path.join(d, 'coverage.md'), 'w').write('VERDICT: faithful\n')
+    with pytest.raises(SystemExit, match='collect'):
+        SRC.rephase2(str(mdir), 't1')
+
+
 @pytest.mark.parametrize('cov,ok', [('VERDICT: faithful\nDIRECTNESS: direct\n', True),
                                     ('VERDICT: WEAKER: C1\nDIRECTNESS: direct\n', False)])
 def test_collect_verdict(mdir, cov, ok):
