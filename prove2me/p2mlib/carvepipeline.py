@@ -867,6 +867,9 @@ _COMPAT = ['lean/compat_4_34.lean', 'lean/StdSimplexCompat.lean', 'lean/StdSimpl
 # for other subcommands, so every skill commit made a planned carve's port stale (oaiq-081, 2026-10-29)
 FILTER_PATCHES_CODE = ('cmd_filter_patches', 'port_filter_patches', 'filter_patches', 'cut_identifier', '_IDENT',
                        'COMPAT', 'positional', 'opt')
+# A changed port rule never re-ports a built carve by itself (_rule_matters). An edited patches file does, under the
+# current rules: so a new rule that changes the text of modules that already build is a pipeline.json parameter,
+# set when a carve starts (as `module_privacy`), not unconditional.
 SNAPSHOT_RULES = {
     'filter_patches': ('filter rules', ['scripts/carve_prep.py::' + ','.join(FILTER_PATCHES_CODE),
                                         'p2mlib/oaiport.py', 'p2mlib/portprivacy.py', 'p2mlib/portauxproofs.py'] + _COMPAT),
@@ -1196,6 +1199,15 @@ class Pipeline:
                 print('== note: the skill\'s %s changed since %s ran, but publishing has started, so '
                       'its output is kept (`--redo %s` runs it anyway)' % (SNAPSHOT_RULES[s][0], s, s), flush=True)
             return False
+        if s in self.PORT_STEPS and (self.state['steps'].get('build') or {}).get('status') == 'done':
+            # 2026-12-23: a new rule re-ported q876's built carve at an --upgrade and 3,589 modules rebuilt. A port
+            # that is not built yet (a failed build, drift under repair) still takes the new rules (oaiq-085)
+            if s not in self._kept_rules:
+                self._kept_rules.add(s)
+                print('== note: the skill\'s %s changed since %s ran, but the port is built, so it is kept '
+                      '(`--redo port` re-ports under the new rules; a change to lean/compat_4_34.lean then rebuilds '
+                      'every module)' % (SNAPSHOT_RULES[s][0], s), flush=True)
+            return False
         return True
 
     def publishing_evidence(self):
@@ -1367,20 +1379,6 @@ class Pipeline:
         d = self.folder_dir()
         return sum(1 for _, _, fs in os.walk(d) for f in fs if f.endswith('.lean')) if os.path.isdir(d) else 0
 
-    def compat_changed(self):
-        """Would a re-port under this snapshot rewrite the built port's Compat.lean? Every ported module
-        imports it, so that rebuilds them all (oaiq-088: every full rebuild of four began `Built ...Compat`,
-        the snapshots' compat_4_34.lean all differed; an unchanged port replays, oai_build_modules)."""
-        if (self.state['steps'].get('build') or {}).get('status') != 'done':
-            return False
-        cl = os.path.join(self.folder_dir(), 'Compat.lean')
-        src = os.path.join(self.snap, 'prove2me', 'lean', 'compat_4_34.lean')
-        if not (os.path.exists(cl) and os.path.exists(src)):
-            return False
-        from . import oaiport
-        block = oaiport.compat_block(open(src, encoding='utf-8').read())[0]
-        return not open(cl, encoding='utf-8').read().endswith(block)
-
     def stale_message(self, s, k):
         if k == 'defs' and s != 'extdefs':
             return ('== stale: %s (pipeline.json `defs` changed since it ran); re-running it (later steps run again '
@@ -1389,13 +1387,6 @@ class Pipeline:
             return '== stale: %s (its input "%s" changed); re-running it and every later step' % (s, k)
         msg = ('== stale: %s (the skill\'s %s changed since it ran); re-running it (later steps run again only '
                'if its output changes)' % (s, k))
-        if s in self.PORT_STEPS and self.compat_changed():
-            n = self.ported_modules()
-            msg += ('\n   WARNING: the skill\'s compat shims (lean/compat_4_34.lean) changed since the port: re-porting '
-                    'rewrites Compat.lean, which every ported module imports, so `build` recompiles all %d modules '
-                    '(oaiq-088: 2.5-7 h for 2,385; oaiq-095: 9 h for 3,243). Nothing else in the build depends on the '
-                    'skill snapshot: an unchanged port replays. To keep this port, stop and resume with '
-                    '`--keep-port`' % n)
         if s == 'graph':
             n = self.ported_modules()
             msg += ('\n   WARNING: the LeanInfo cache is keyed by LeanInfo.lean, so none of the %d module%s is '

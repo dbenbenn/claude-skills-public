@@ -177,9 +177,6 @@ and how to repair it.
   `inferInstance` where one is a bare argument and lists the proofs applied to arguments: patch those
   before the first build, as a theorem of its own (`openai-ports/q855-schanuel/tools-q857wrap/alias_aux.py`).
   Never `by infer_instance` in a huge term: 85 open tactic holes timed out a q844 module.
-- **A new port rule that changes a built port's text is a pipeline.json parameter**, set when a carve
-  starts (as `module_privacy`): an unconditional one re-ports a running carve at its next `--upgrade`
-  (2026-12-23: a patch no longer matched, 3,589 modules rebuilt).
 
 ### Foreign packages
 
@@ -614,17 +611,17 @@ These never show in the module build of the port (oaiq-085, -086, -087).
 ### What re-runs after `--upgrade`
 
 Each step records the rules, code and inputs it ran with, and only what changed re-runs. What to choose:
-- **`--upgrade --keep-port` on a carve that is already built.** A plain `--upgrade` re-ports when a port rule
-  changed, and a changed `lean/compat_4_34.lean` rebuilds every module (oaiq-098: two 11-hour rebuilds, the
-  second only to pick up a planner fix). The port then stays until `--redo port` or `--redo filter_patches`.
-- **Once publishing has started** a rule change keeps the port by itself. A changed input from outside (an
+- **A built port is kept**: `--upgrade` takes the new tools and leaves the port alone, however the port rules
+  changed. `--redo port` takes the new rules (a changed `lean/compat_4_34.lean` then rebuilds every module).
+  Before the build is done an `--upgrade` re-ports by itself; `--keep-port` prevents that.
+- **Once publishing has started**, a changed input from outside (an
   edited patches file, a rewritten port folder) stops the run until you `--redo` that step, and a carver fix
   needs a deliberate `--redo gen`. Editing only a patch's `why` re-runs nothing.
 - **A large published carve that needs one tool fix** takes it on a private snapshot, `--snapshot <commit>`,
   when HEAD also changed LeanInfo or the compat sources: `git commit-tree` of HEAD's tree with
   `prove2me/lean/` from the carve's old snapshot (built in a temporary `GIT_INDEX_FILE`), kept under a private
   ref such as `refs/q145/snap` and never pushed.
-- **Hand repairs on a `--keep-port` carve start from a stale port** (q136): the workspace holds the port of the
+- **Hand repairs on a kept port start from a stale one** (q136): the workspace holds the port of the
   old rules, and `mkpatches.py` diffs against it. `--redo port` before repairing by hand.
 
 ### The port folder has an owner
@@ -916,7 +913,7 @@ Profile before forcing or splitting anything.
   2. `carve.py split config.json work/times.json --limit 55 --only X`. When the parts form a chain, the
      top part keeps the name X and no importer changes; otherwise the tool writes the changed importers
      into `pipeline.json` `thaw`. The old plan is kept as `work/plan.pre_split[.N].json`.
-  3. Copy `out/lib` aside, then run `carve_pipeline.py DIR --upgrade --keep-port --publish --detach`.
+  3. Copy `out/lib` aside, then run `carve_pipeline.py DIR --upgrade --publish --detach`.
   4. Diff out/lib against the copy: only X, the new parts and any thawed importers may change. A posted
      importer cannot change, so that case needs a re-plan.
   5. split_run sends X again by itself, since its text changed after it stopped.

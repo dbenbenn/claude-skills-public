@@ -96,7 +96,8 @@ is unchanged leaves the later steps alone. Steps also record the skill rules the
 rules: oai_port_modules.py, oaiport.py and the compat sources, and the port options, for port; for
 filter_patches the same with carve_prep.py's filter-patches code only, not the whole file; LeanInfo.lean
 and DeclGraph.lean for graph): after --upgrade across a change to them, that step alone
-runs again, like --redo, and its consumers follow only if its output changed (graph only while a step
+runs again, like --redo, and its consumers follow only if its output changed (the port's two steps only until
+`build` is done: a built port is kept, and `--redo port` takes the new rules; graph only while a step
 that loads the graph is still to run: it re-warms the LeanInfo cache, which is keyed by LeanInfo.lean, with
 a warning naming the module count). A re-run `config` that changes config.json re-runs from extdefs
 (from graph if a key graph reads changed). Step `config` fails at once if DIR/oai_meta.json is missing or
@@ -186,8 +187,8 @@ carve to the current HEAD; --snapshot REV picks a revision; --allow-dirty snapsh
 skills tree. Exit 3: another driver already runs this carve. Never write a job-dir driver script:
 to change a tool, change the skill (tests first), push, and new runs pick it up.
 
---keep-port keeps the port as it is across changes to the skill's port rules (which otherwise re-port and,
-when the ported text changes, rebuild and re-plan the carve), on this and every later run, until an explicit
+--keep-port keeps the port as it is across changes to the skill's port rules also before `build` is done (a
+built port is kept anyway), on this and every later run, until an explicit
 `--redo port`, `--redo filter_patches` or a --from at or before port (pipeline_state.json `keep_port`).
 
 Publishing began (pipeline_state.json `publishing_started`, set the first time publish or publish_early runs

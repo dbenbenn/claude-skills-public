@@ -1381,7 +1381,7 @@ def _ported(env):
 def test_upgrade_with_changed_port_rules_ports_again_by_itself(env):
     # oaiq-085/092: after a skill fix to an oaiport rewrite, `--upgrade` kept the old ported text and the
     # build failed the same way; it took `--upgrade --redo port`
-    assert run(env, *ARGS).returncode == 0
+    assert run(env, *ARGS, '--stop-after', 'port').returncode == 0
     _commit(env, 'p2mlib/oaiport.py', open(os.path.join(ROOT, 'p2mlib', 'oaiport.py')).read() + '\n# a new rewrite\n')
     env.log.write_text('')
     r = run(env, '--upgrade')
@@ -1391,30 +1391,11 @@ def test_upgrade_with_changed_port_rules_ports_again_by_itself(env):
 
 def test_a_changed_compat_source_ports_again_too(env):
     _commit(env, 'lean/compat_4_34.lean', '-- compat v1\n')
-    assert run(env, *ARGS).returncode == 0
+    assert run(env, *ARGS, '--stop-after', 'port').returncode == 0
     _commit(env, 'lean/compat_4_34.lean', '-- compat v2\n')
     env.log.write_text('')
     r = run(env, '--upgrade', '--stop-after', 'port')
     assert r.returncode == 0 and _ported(env), r.stdout + r.stderr
-
-
-def test_a_compat_change_after_the_build_warns_that_every_module_rebuilds(env):
-    # oaiq-088: four snapshot changes rebuilt all 2,385 modules, each starting `Built ...Compat`: every
-    # snapshot's compat_4_34.lean differed, and every ported module imports Compat. The build depends on
-    # nothing else of the snapshot (an unchanged port replays: test_oai_build_modules); say it up front
-    sys.path.insert(0, ROOT)
-    from p2mlib import oaiport
-    _commit(env, 'lean/compat_4_34.lean', 'theorem v1 : True := trivial\n')
-    assert run(env, *ARGS, '--stop-after', 'build').returncode == 0
-    compat = env.ws / 'Solutions' / 'F' / 'Compat.lean'
-    compat.write_text('import Mathlib\n\n' + oaiport.compat_block('theorem v1 : True := trivial\n')[0])
-    _commit(env, 'scripts/carve.py', (env.repo / 'prove2me' / 'scripts' / 'carve.py').read_text() + '\n# other fix\n')
-    _commit(env, 'p2mlib/oaiport.py', open(os.path.join(ROOT, 'p2mlib', 'oaiport.py')).read() + '\n# a new rewrite\n')
-    r = run(env, '--upgrade', '--stop-after', 'port')
-    assert r.returncode == 0 and 'stale: port' in r.stdout and 'WARNING' not in r.stdout, r.stdout
-    _commit(env, 'lean/compat_4_34.lean', 'theorem v1 : True := trivial\ntheorem v2 : True := trivial\n')
-    r = run(env, '--upgrade', '--stop-after', 'port')
-    assert r.returncode == 0 and 'compat shims' in r.stdout and '--keep-port' in r.stdout, r.stdout
 
 
 def test_upgrade_that_leaves_the_port_rules_alone_does_not_port_again(env):
@@ -1508,7 +1489,7 @@ def _forget_rule_hashes(env):
 def test_a_state_without_rule_hashes_compares_with_the_snapshot_that_ported(env):
     # the live carves of 2026-10-29 have no rule hash recorded; logs/port.log names the snapshot
     # that ported, so an --upgrade over a rule change still re-ports
-    assert run(env, *ARGS).returncode == 0
+    assert run(env, *ARGS, '--stop-after', 'port').returncode == 0
     _forget_rule_hashes(env)
     _commit(env, 'p2mlib/oaiport.py', open(os.path.join(ROOT, 'p2mlib', 'oaiport.py')).read() + '\n# a new rewrite\n')
     env.log.write_text('')
@@ -1648,6 +1629,38 @@ def test_detach_refuses_at_once_naming_the_driver_that_holds_the_carve(env):
         assert 'run' not in (env.dir / 'logs' / 'driver.log').read_text() if (env.dir / 'logs' / 'driver.log').exists() else True
     finally:
         holder.kill()
+
+
+def test_once_built_a_port_rule_change_keeps_the_port_until_redo_port(env):
+    # 2026-12-23: a new port rule re-ported a built carve at its next --upgrade; a patch no longer matched and
+    # 3,589 modules rebuilt (oaiq-098: two 11-hour rebuilds, the second only to pick up a planner fix)
+    def rule(text):
+        _commit(env, 'p2mlib/oaiport.py', open(os.path.join(ROOT, 'p2mlib', 'oaiport.py')).read() + text)
+        env.log.write_text('')
+    (env.tmp / 'patches.json').write_text('[]')
+    assert run(env, *ARGS, '--patches', str(env.tmp / 'patches.json'), '--stop-after', 'build').returncode == 0
+    rule('\n# a new rewrite\n')
+    r = run(env, '--upgrade', '--stop-after', 'build')
+    assert r.returncode == 0 and not _ported(env), r.stdout + r.stderr
+    assert ('carve_prep', 'filter-patches') not in tools_called(env)
+    assert 'the port is built' in r.stdout and '--redo port' in r.stdout, r.stdout
+    # a changed compat file is a port rule too
+    _commit(env, 'lean/compat_4_34.lean', '-- compat v2\n')
+    env.log.write_text('')
+    r = run(env, '--upgrade', '--stop-after', 'build')
+    assert r.returncode == 0 and not _ported(env), r.stdout + r.stderr
+    # deliberately: the new rules
+    r = run(env, '--redo', 'port', '--stop-after', 'build')
+    assert r.returncode == 0 and _ported(env), r.stdout + r.stderr
+
+
+def test_before_the_build_is_done_a_port_rule_change_re_ports(env):
+    # while drift is still being repaired the new rules are wanted
+    assert run(env, *ARGS, '--stop-after', 'port').returncode == 0
+    _commit(env, 'p2mlib/oaiport.py', open(os.path.join(ROOT, 'p2mlib', 'oaiport.py')).read() + '\n# a new rewrite\n')
+    env.log.write_text('')
+    r = run(env, '--upgrade', '--stop-after', 'port')
+    assert r.returncode == 0 and _ported(env), r.stdout + r.stderr
 
 
 def test_once_publishing_started_a_port_rule_change_keeps_the_port_and_says_so(env):
@@ -2417,11 +2430,14 @@ def test_keep_port_survives_later_upgrades_until_an_explicit_redo_port(env):
     assert r.returncode == 0, r.stdout + r.stderr
     assert not _ported(env) and ('carve_prep', 'filter-patches') not in tools_called(env)
     assert 'stale' not in r.stdout and 'keep-port' in r.stdout
-    # --redo port ends it: the port is redone now, and a later rule change re-ports by itself again
-    r = run(env, '--redo', 'port', '--stop-after', 'measure')
+    # --redo port ends it: the port is redone now; before the build a later rule change re-ports by itself again
+    r = run(env, '--redo', 'port', '--stop-after', 'port')
     assert r.returncode == 0 and _ported(env), r.stdout + r.stderr
     assert 'keep_port' not in json.load(open(env.dir / 'pipeline_state.json'))
     _commit(env, 'p2mlib/oaiport.py', open(os.path.join(ROOT, 'p2mlib', 'oaiport.py')).read() + '\n# a third\n')
+    st = json.load(open(env.dir / 'pipeline_state.json'))
+    st['steps'].pop('build', None)                                         # not built yet
+    json.dump(st, open(env.dir / 'pipeline_state.json', 'w'))
     env.log.write_text('')
     r = run(env, '--upgrade', '--stop-after', 'measure')
     assert r.returncode == 0 and _ported(env), r.stdout + r.stderr
@@ -2432,14 +2448,14 @@ def test_filter_patches_is_stale_only_when_its_own_code_changes(env):
     stub = env.repo / 'prove2me' / 'scripts' / 'carve_prep.py'
     _commit(env, 'scripts/carve_prep.py', stub.read_text() + '\ndef filter_patches(p, t):\n    return p\n')
     extra = _patches_setup(env)
-    assert run(env, *ARGS, *extra, '--stop-after', 'measure').returncode == 0
+    assert run(env, *ARGS, *extra, '--stop-after', 'port').returncode == 0
     _commit(env, 'scripts/carve_prep.py', stub.read_text() + '\ndef publish_prep():\n    pass\n')
     env.log.write_text('')
-    r = run(env, '--upgrade', '--stop-after', 'measure')
+    r = run(env, '--upgrade', '--stop-after', 'port')
     assert r.returncode == 0 and ('carve_prep', 'filter-patches') not in tools_called(env), r.stdout + r.stderr
     _commit(env, 'scripts/carve_prep.py', stub.read_text().replace('return p', 'return p[:1]'))
     env.log.write_text('')
-    r = run(env, '--upgrade', '--stop-after', 'measure')
+    r = run(env, '--upgrade', '--stop-after', 'port')
     assert r.returncode == 0 and ('carve_prep', 'filter-patches') in tools_called(env), r.stdout + r.stderr
 
 
