@@ -3939,3 +3939,13 @@ def test_open_private_from_on_a_continuation_line():
            'OAI.B': ('B', 'import OAI.A\n\nnamespace OAI\nopen private x y\n  from OAI.A\ntheorem t : x = 1 := rfl\nend OAI\n')}
     out = O.module_texts(src, 'Solutions.Q')
     assert 'from Solutions.Q.A' in (out.get('B.lean') or out['B'])
+
+
+def test_a_narrow_port_gets_a_narrow_stdsimplex_shim():
+    """q888 (2026-12-23): the shim's `import Mathlib` reached the bottom bundle, and through it 93 generated files."""
+    src = {'OAI.A': ('OAI/A.lean', 'import Mathlib.Logic.Basic\n\ndef f (x : Convexity.StdSimplex ℝ (Fin 2)) := x\n')}
+    whole = O.module_files(src, 'Solutions.G', (), '')['StdSimplexCompat.lean']
+    narrow = O.module_files(src, 'Solutions.G', (), '', compat_imports=O.COMPAT_NARROW_IMPORTS)['StdSimplexCompat.lean']
+    assert whole == O.stdsimplex_shim() and whole.startswith('import Mathlib\n')
+    assert 'import Mathlib\n' not in narrow and 'import Mathlib.Geometry.Convex.ConvexSpace.Defs\n' in narrow
+    assert narrow.split('\n\n', 1)[1] == whole.split('\n\n', 1)[1]

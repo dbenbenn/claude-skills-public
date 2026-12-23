@@ -2619,6 +2619,18 @@ def patch_drop_note(old, pre, post):
         n_pre, who, now)
 
 
+# what the StdSimplex shim uses (its constants' files, and its tactics), for a port with narrow `compat_imports`
+STDSIMPLEX_NARROW_IMPORTS = (
+    'Mathlib.Analysis.Convex.StdSimplex',
+    'Mathlib.Analysis.Normed.Field.Basic',
+    'Mathlib.Geometry.Convex.ConvexSpace.Defs',
+    'Mathlib.Order.CompletePartialOrder',
+    'Mathlib.SetTheory.Cardinal.NatCard',
+    'Mathlib.Tactic.FinCases',
+    'Mathlib.Tactic.FunProp',
+    'Mathlib.Tactic.Linarith',
+    'Mathlib.Tactic.Module',
+)
 # the Mathlib files the compat block's declarations need, for `module_files(compat_imports=…)`
 COMPAT_NARROW_IMPORTS = (
     'Mathlib.Data.Nat.Squarefree',
@@ -2679,7 +2691,10 @@ def module_files(sources, mod, patches=(), compat_text='', compat_ns='OAI', head
     cimp = '\n'.join('import ' + m for m in compat_imports) if compat_imports else 'import Mathlib'
     files['Compat.lean'] = cimp + '\n\n' + compat_block(compat_text, compat_ns)[0]
     if any(('import %s.%s\n' % (mod, STDSIMPLEX_MODULE)) in x for x in files.values()):
-        files[STDSIMPLEX_MODULE + '.lean'] = stdsimplex_shim()
+        shim = stdsimplex_shim()
+        if compat_imports:
+            shim = shim.replace('import Mathlib\n', ''.join('import %s\n' % m for m in STDSIMPLEX_NARROW_IMPORTS), 1)
+        files[STDSIMPLEX_MODULE + '.lean'] = shim
     if any(('import %s.%s\n' % (mod, STDSIMPLEX_TOP_MODULE)) in x for x in files.values()):
         files[STDSIMPLEX_TOP_MODULE + '.lean'] = stdsimplex_top_shim(mod)
     if any(('import %s.%s\n' % (mod, UNIFINT_MODULE)) in x for x in files.values()):
