@@ -459,7 +459,7 @@ def filter_patches(patches, texts, detail=None):
 
 
 def port_filter_patches(patches, sources, compat_text, compat_ns='OAI', header='', stdsimplex='auto', detail=None,
-                        folder='FilterPatches', notes=None, unifint='off', privacy='off'):
+                        folder='FilterPatches', notes=None, unifint='off', privacy='off', aux='off'):
     """filter_patches against the text oai_port_modules.py patches: the modules after its import,
     header, core and compat rewrites (oaiport.module_texts), never OpenAI's raw source
     (ComparatorModel 2026-10-24: the `| zero` case core_rewrites then added counted 0 there and was
@@ -470,7 +470,7 @@ def port_filter_patches(patches, sources, compat_text, compat_ns='OAI', header='
     than it says (oaiq-090: which port rule now rewrites its site, or that the site's text changed)."""
     pre = {}
     texts = O.module_texts(sources, 'Solutions.' + folder, compat_text, compat_ns, header, stdsimplex, pre=pre,
-                           unifint=unifint, privacy=privacy)
+                           unifint=unifint, privacy=privacy, aux=aux)
     det = [] if detail is None else detail
     keep, drop = filter_patches(patches, texts, det)
     if notes is not None:
@@ -482,7 +482,7 @@ def port_filter_patches(patches, sources, compat_text, compat_ns='OAI', header='
 
 def cmd_filter_patches(argv):
     pos = positional(argv, ('--compat-ns', '--compat', '--header', '--stdsimplex', '--compat-imports', '--folder',
-                            '--unif-integrable', '--module-privacy'))
+                            '--unif-integrable', '--module-privacy', '--aux-proofs'))
     if len(pos) < 4:
         sys.exit(__doc__)
     src, lean_root, out, prefixes = pos[0], pos[1], pos[2], pos[3:]
@@ -495,7 +495,8 @@ def cmd_filter_patches(argv):
         keep, drop = port_filter_patches(json.load(open(src)), srcs, compat, ns, header,
                                          opt(argv, '--stdsimplex', 'auto'), detail,
                                          opt(argv, '--folder', 'FilterPatches'), notes,
-                                         opt(argv, '--unif-integrable', 'off'), opt(argv, '--module-privacy', 'off'))
+                                         opt(argv, '--unif-integrable', 'off'), opt(argv, '--module-privacy', 'off'),
+                                         opt(argv, '--aux-proofs', 'off'))
     except O.PortError as e:
         sys.exit(str(e))
     for n, p in drop:

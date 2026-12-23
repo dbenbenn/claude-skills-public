@@ -2467,7 +2467,7 @@ def comm_cstar_line(text, compat_ns='OAI'):
 
 
 def module_texts(sources, mod, compat_text='', compat_ns='OAI', header='', stdsimplex='auto',
-                 matrix_default_instance=False, pre=None, unifint='off', privacy='off', notes=None):
+                 matrix_default_instance=False, pre=None, unifint='off', privacy='off', notes=None, aux='off'):
     """The workspace modules of a module-route port before the patches: {file name: text} under
     Lean prefix `mod` (e.g. Solutions.OAIQW_X), Compat.lean not included. `sources` as
     module_sources returns. Each module's OAI imports are rewritten to the ported copies (an import
@@ -2480,10 +2480,18 @@ def module_texts(sources, mod, compat_text='', compat_ns='OAI', header='', stdsi
     patch of what core_rewrites had inserted counted 0). `pre`, a dict, gets each module's text as it
     went into the core rewrites (for patch_drop_note). `unifint` 'on': each module naming uniform
     integrability imports `<mod>.UnifIntegrableCompat` (unifint_rewrite). `privacy` 'on': what the module system
-    hid or let through is written out first (portprivacy.apply; its report goes into `notes`, a dict)."""
+    hid or let through is written out first (portprivacy.apply; its report goes into `notes`, a dict). `aux` 'on': a
+    reference to the port's own `X._proof_N` is proved in place where it can be (portauxproofs.apply; notes['aux'])."""
     unifint = unifint_mode(unifint)
     if privacy not in ('on', 'off'):
         raise PortError('--module-privacy takes on or off, not %r' % privacy)
+    if aux not in ('on', 'off'):
+        raise PortError('--aux-proofs takes on or off, not %r' % aux)
+    if aux == 'on':
+        from . import portauxproofs
+        sources, found = portauxproofs.apply(sources)
+        if notes is not None:
+            notes['aux'] = found
     if privacy == 'on':
         from . import portprivacy
         sources, found = portprivacy.apply(sources)
@@ -2648,14 +2656,14 @@ COMPAT_NARROW_IMPORTS = (
 
 
 def module_files(sources, mod, patches=(), compat_text='', compat_ns='OAI', header='', stdsimplex='auto',
-                 compat_imports=None, unifint='off', privacy='off', notes=None):
+                 compat_imports=None, unifint='off', privacy='off', notes=None, aux='off'):
     """module_texts, then the patches for the module route (each exactly its count over all files;
     single-file-only ones skipped, see single_file_only), Compat.lean holding
     compat_block(compat_text, compat_ns), and StdSimplexCompat.lean (the shim) when a module
     needs it. `compat_imports`: Mathlib modules for Compat to import instead of all of Mathlib (it
     puts every Mathlib instance in scope of every module; COMPAT_NARROW_IMPORTS)."""
     files = apply_patches(module_texts(sources, mod, compat_text, compat_ns, header, stdsimplex,
-                                       unifint=unifint, privacy=privacy, notes=notes), patches, route='modules')
+                                       unifint=unifint, privacy=privacy, notes=notes, aux=aux), patches, route='modules')
     cimp = '\n'.join('import ' + m for m in compat_imports) if compat_imports else 'import Mathlib'
     files['Compat.lean'] = cimp + '\n\n' + compat_block(compat_text, compat_ns)[0]
     if any(('import %s.%s\n' % (mod, STDSIMPLEX_MODULE)) in x for x in files.values()):

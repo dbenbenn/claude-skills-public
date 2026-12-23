@@ -26,6 +26,7 @@ DIR is the carve directory. The first run needs the parameters, which are stored
   --unif-integrable on|off   (oai_port_modules option; pipeline.json `unif_integrable`)
   --module-privacy on|off   (oai_port_modules option, p2mlib.portprivacy; on for a new port, and an older carve's
                              pipeline.json without `module_privacy` keeps the port it has)
+  --aux-proofs on|off       (the same, p2mlib.portauxproofs: the port's own `X._proof_N` proved where they are used)
   --fetch [--commit SHA]  run oai_fetch first: it copies the root's import closure into DIR/src/lean
                         from the local openai/math clone (~/claude/openai-math), the network only for
                         what the clone lacks. Else DIR/src/lean (or --lean-src) must exist and hold the
@@ -234,6 +235,7 @@ def parse(argv):
     ap.add_argument('--stdsimplex')
     ap.add_argument('--unif-integrable', choices=('off', 'on'))
     ap.add_argument('--module-privacy', choices=('off', 'on'))
+    ap.add_argument('--aux-proofs', choices=('off', 'on'))
     ap.add_argument('--budget', type=float)
     ap.add_argument('--lean-src')
     ap.add_argument('--fetch', action='store_true', default=None)
@@ -532,6 +534,7 @@ def load_params(a):
         given.setdefault('overlap', True)
         if not given.get('native'):
             given.setdefault('module_privacy', 'on')
+            given.setdefault('aux_proofs', 'on')
         os.makedirs(a.dir, exist_ok=True)
         json.dump(given, open(path, 'w'), indent=1)
         return given

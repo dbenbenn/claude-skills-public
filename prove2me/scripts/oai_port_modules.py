@@ -72,7 +72,7 @@ def write_changed(out, files):
 
 def main(argv):
     valued = ('--patches', '--header', '--compat-ns', '--compat', '--ws', '--stdsimplex', '--compat-imports',
-              '--unif-integrable', '--module-privacy')
+              '--unif-integrable', '--module-privacy', '--aux-proofs')
     skip = {argv.index(o) + 1 for o in valued if o in argv}
     pos = [a for i, a in enumerate(argv) if not a.startswith('--') and i not in skip]
     if len(pos) < 3:
@@ -89,13 +89,21 @@ def main(argv):
         files = O.module_files(O.module_sources(lean_root, prefixes), 'Solutions.' + folder, patches,
                                open(opt(argv, '--compat', COMPAT), encoding='utf-8').read(), ns, header,
                                opt(argv, '--stdsimplex', 'auto'), cimp, opt(argv, '--unif-integrable', 'off'),
-                               opt(argv, '--module-privacy', 'off'), notes)
+                               opt(argv, '--module-privacy', 'off'), notes, opt(argv, '--aux-proofs', 'off'))
     except O.PortError as e:
         sys.exit(str(e))
     out = os.path.join(ws, 'Solutions', folder)
     changed = write_changed(out, files)
     print('%d modules -> %s (%d rewritten)' % (len(files), out, len(changed)))
-    if notes:
+    if 'aux' in notes:
+        left = notes['aux']['left']
+        print('auxiliary proofs: %d references to the port\'s own `X._proof_N` proved in place, %d left'
+              % (notes['aux']['rewritten'], len(left)))
+        for m, line, name in left[:40]:
+            print('PATCH before the carve (a merged bundle may not have this name): %s:%d %s' % (m, line, name))
+        if len(left) > 40:
+            print('  ... and %d more' % (len(left) - 40))
+    if 'exposed' in notes:
         print('module privacy: %d private declarations an `import all` names made public, %d module-internal ones '
               'made private' % (len(notes['exposed']), len(notes['hidden'])))
         for n, ms in sorted(notes['unsettled'].items()):
