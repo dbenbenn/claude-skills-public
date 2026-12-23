@@ -535,7 +535,7 @@ These never show in the module build of the port (oaiq-085, -086, -087).
   `abstract nested proofs` passes, q359) from the workspace, with `~/claude/claude-private/tools/lean-cap`
   first on PATH (`which lean` shows the wrapper; `lake env env … lean` runs the toolchain's lean outside the
   cap, oaiq-114). After a failed `measure`, compile the failing files and their dependents this way, in import
-  order, until they are clean, and only then resume: each patch edit re-runs `gen` (up to hours) and `measure`
+  order, until they are clean, and only then resume: each patch edit re-runs `gen` (since 2026-12-23 about 5 min on q840, under an hour on q844) and `measure`
   stops at the first layer of errors (q841, q844, q846, q857; `openai-ports/q844-vojtaeff/tools/cbuild.py`).
 - **"failed to synthesize Norm (Matrix ..)"** where the port has `open scoped Matrix.Norms.Operator`: the
   project declares that namespace too, so the carver dropped the `open`. List it in
