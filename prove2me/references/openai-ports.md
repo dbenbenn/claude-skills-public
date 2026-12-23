@@ -220,7 +220,9 @@ and how to repair it.
 - **`import all`.** OpenAI reaches Mathlib's *private* declarations with `import all`
   (`…IsGaussianProcess` for `Finset.orderEmbOfFinWithBot`), which a non-`module` file cannot use. Copy
   the private declarations into the module (root names; the private ones are mangled, so nothing
-  clashes).
+  clashes). For an `import all` of OpenAI's own module, drop `private` by port patch from the declarations
+  the importer names, before the first build (`openai-ports/q845-vojtaunb/tools/unprivate.py`; 7-17 modules
+  a port, else found one round at a time: q845, q857, q876).
 
 ### Foreign packages
 
@@ -313,8 +315,10 @@ drops it with a `why:` naming the rule: delete it from the patches file.
 
 Before repairing a drift error, `rg -g '*patches*.json' NAME ~/claude/p2m-standalone/openai-ports
 ~/.claude/jobs` (a carve's `pipeline.json` names its patches file): the repairs of every earlier carve are there (q260's 57 for operator theory, q244's and q359's for
-ClassFieldTheory), with the private re-proofs of lemmas missing here. Only patterns that recur go in the
-list below.
+ClassFieldTheory), with the private re-proofs of lemmas missing here. Copy a
+sibling's repaired *file* only when its pristine is byte-identical to yours, else carry over the edits
+(q876: a copy from an older release changed internal statements, compiled, and broke a later importer).
+Only patterns that recur go in the list below.
 
 - **Pi-form vs lambda-form (`to_fun`).** Our `HasDerivAt.mul/neg/sum/pow`, `DifferentiableAt.sum`
   conclude `c * d`, `-f`, `∑ i, f i` as functions, OpenAI's the lambda, so a `convert … using 1` leaves
@@ -407,8 +411,9 @@ list below.
     a local structure for its one model), `Group.IsVirtuallyCyclic` (q236).
   - `norm_num [table defs]` leaves `vecCons` lookups or `Int.toNat 205` unevaluated where `simp [same]`
     evaluates them.
-  - `rw [AddMonoidAlgebra.coeff_zero]` on an `MvPolynomial.coeff` goal is `MvPolynomial.coeff_zero`
-    (and `coeff_add`).
+  - OpenAI's `AddMonoidAlgebra.coeff p d` on an `MvPolynomial` is our `MvPolynomial.coeff d p`, and its
+    `coeff_{zero,add,neg,sub}` the `MvPolynomial` lemmas: convert the whole module at once
+    (`openai-ports/q843-vojtatr/tools/coeffswap.py`), since mixed forms fail to match (q843).
   - `tauto` no longer unfolds an applied set-builder membership.
   - `simpa only [ite_true]` does not fire on an `if True` with a non-standard `Decidable` instance: use
     `↓reduceIte` (oaiq-056).
@@ -516,7 +521,7 @@ its target `<name>_oai`.
   compiles the emulated verifier check (solution, published statement, `theorem _check : type_of% @T :=
   @solution`), which reproduces the locationless WA.
 - **Carved pieces** re-activate local instances (`attribute [local instance] x` when the bundle exports
-  `x`), avoid tokens full Mathlib adds (`Δ_[1]^[n]` → `Δ_[1] ^[n]`), and drop a theorem a published
+  `x`) and drop a theorem a published
   bundle already declares. Config `external_defs`, `statement_suffix` and `patches` support a fresh
   split beside an abandoned one.
 
@@ -557,8 +562,9 @@ its target `<name>_oai`.
   budget/10): on q149 the longest chain fell from 3,433 s to 601 s for 58% more bundles. It does not help
   when the chains are real need (q153: 525 bundles instead of 133 for no gain): keep `schedule` there.
   `plan` prints the heaviest chains and what their members need, and says when the gap is mixing.
-- **`gen` stops "OVER 1 MiB"**: emitted bundles ran to 1.7× the planned `bundle_size` (q146). Lower
-  `config_set.bundle_size` (450,000 worked). A statement or piece over the cap (a fold into a live
+- **`gen` stops "OVER 1 MiB"**: emitted bundles ran to 1.7× the planned `bundle_size` (q146), and to
+  4.6× in a 6,300-module carve (q857). Lower `config_set.bundle_size` (450,000 worked for q146, q857 went
+  down to 180,000), and `piece_size` when pieces are over. A statement or piece over the cap (a fold into a live
   piece) has its comments stripped by `gen` (4d96885).
 - **Universes only under `max`** (oaiq-124): `plan` never makes such a theorem a statement on its own;
   a target or forced statement with one gets a WARNING: fold it, or restate it with every universe bare.
@@ -567,7 +573,8 @@ its target `<name>_oai`.
 
 - **The carver reads what Lean elaborated, not the source text.** `carve.py graph` runs
   `lean/LeanInfo.lean --idents` on each module (`--module M --no-decls`; cached by content under
-  `~/.cache/p2m/leaninfo`), at about the module's own compile time. `oai_build_modules.py` compiles each
+  `~/.cache/p2m/leaninfo`), at about the module's own compile time (11 times it on a de-meta'd 10.7 MB
+  module, which also inflates the planner's costs: correct those in `build_adj.log` before `plan`, q842). `oai_build_modules.py` compiles each
   module through it (`leaninfo.build_module`), so after a pipeline build `graph` reads the cache and
   takes seconds; a module built some other way (by hand with `lean -o`) is elaborated again by `graph`.
   It records what each identifier token resolved to (`resolved`), the non-library instances used
@@ -650,6 +657,12 @@ These never show in the module build of the port (oaiq-085, -086, -087).
   -DElab.async=false <stage file>` (measure's `VERIFIER_FLAGS`; without the last flag a heartbeat
   timeout at `abstract nested proofs` passes, q359) from the workspace, with `~/claude/claude-private/tools/lean-cap` first on PATH (`which
   lean` shows the wrapper; `lake env env … lean` runs the toolchain's lean outside the cap, oaiq-114).
+  After a failed `measure`, compile the failing files and their dependents this way, in import order, until
+  they are clean, and only then resume: each patch edit re-runs `gen` (up to hours) and `measure` stops at the
+  first layer of errors (q841, q844, q846, q857; `openai-ports/q844-vojtaeff/tools/cbuild.py`).
+- **"failed to synthesize Norm (Matrix ..)"** where the port has `open scoped Matrix.Norms.Operator`: the
+  project declares that namespace too, so the carver dropped the `open`. List it in
+  `config_set.library_namespaces` (q848).
 - **Post-carve patches naming `<x>_oai`**: after a re-plan, re-read each; it is right only while `x` is
   still a piece target (oaiq-122). A full `carve.py gen` fails naming a post-carve patch that matches no
   generated file (20365e5).
@@ -1064,7 +1077,9 @@ Profile before forcing or splitting anything.
 - **`(kernel) deterministic timeout` where the elaborator accepted every step** (oaiq-068): typically a
   goal equating `f a i₁` with `f a i₂` for two proofs of a Prop-valued instance argument. State the
   irrelevance as a lemma, `@f … i₁ = @f … i₂ := by cases Subsingleton.elim i₁ i₂; rfl`, and chain with
-  `.trans`. Bisect by `sorry`-ing the tail of the proof (about 40 s a trial; three variants in parallel).
+  `.trans`. Other causes: `_` arguments left for the kernel at a junction of two lemmas (write them out,
+  q855); in a bundle only, a `rw` with a lemma whose sides take different instance paths (state the equation
+  as a `have` with the goal's instance, q852). Bisect by `sorry`-ing the tail of the proof (about 40 s a trial; three variants in parallel).
 - **Certificate ports: `decide +kernel` lemmas** (oaiq-098, q152). `carve.kernel_weights` adds the size
   of what a `decide`/`native_decide` declaration names to its cost (9cc6f1c), and a re-plan (`--from
   plan`) splits such bundles itself: don't force each lemma. `promote_shared` (90a79b7) promotes a theorem
@@ -1139,9 +1154,9 @@ Profile before forcing or splitting anything.
   spaces before a subterm once a line passes 1,500 characters) went live first try, and its local
   compile was unchanged. `gen` now does this itself (`leantext.wrap_long_lines`, lines over 20,000
   characters, after the patches and before the repairs, never in a frozen file), but only at spaces in
-  code directly inside `(`, `⟨` or `[`, where Lean ignores columns. A long line with `by`, `do`,
-  `match`, `calc`, `where` or `|` stays as it is, and `gen` prints `LONG LINE file:n`; break that one by
-  a post-carve patch (the exact line as `literal_old`, the line-broken text as `literal_new`). A carve on
+  code directly inside `(`, `⟨` or `[`, where Lean ignores columns (a `by`, `do`,
+  `match`, `calc`, `have` or `|` blocks only the bracket it stands in). `gen` prints `LONG LINE file:n` for what
+  is still too long; break that one by a post-carve patch (the exact line as `literal_old`, the line-broken text as `literal_new`). A carve on
   an older snapshot gets the line-breaking only on `--upgrade`, and its non-live bundles and pieces with
   long lines are re-generated and re-measured. If you publish a line-broken bundle by hand, write its
   live text into `published/lib/Def_<name>.lean` and `publish/out/lib/Def_<name>.lean` before the publisher

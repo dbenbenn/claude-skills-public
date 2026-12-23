@@ -43,6 +43,9 @@ stack guard, GOT). Reuse a framework before writing one (SKILL.md, "Framework fi
 - **A large kernel: one invariant per label, continuations as hypotheses.** `K<label> c := ∀ s,
   Inv c s → Reach … s c.Q`; each label lemma takes the next labels' `K` as hypotheses, so all are
   proved in parallel without stubs and the glue composes them (q724: a 1,120-instruction kernel).
+  Cut a program-sized function the same way before executing any of it (q786, q789). Check first that each
+  `Inv` states every register and stack cell its code reads before writing: a reduction to unprovable
+  lemmas still compiles (q788).
 
 ## Fetching instructions from a large block
 
@@ -88,13 +91,21 @@ stack guard, GOT). Reuse a framework before writing one (SKILL.md, "Framework fi
 
 ## Constant-time proofs
 
+- **Import the published lockstep library, do not write one**: `Arm64Ct.*`
+  (`~/claude/p2m-standalone/arm64v080ct-lib`: `treach_step`, `treach_call`, `ctCallOut_of_treach`) and, for
+  the ChaCha20-Poly1305 driver, `ChachaPolyCt.Inst.*` (`p2m-standalone/chachapolyct-instance/INSTANCE-NOTES.md`).
+  Both are for semantics v0.80.0.
+- Before executing a callee inside its caller, look for a sibling statement that gives it a contract and
+  compose with that (q793: three runs executed musl's locks inline and did not finish).
 - **Reuse the functional walk.** If every instruction passes a computed public-register check, two
   single-run walks ending at the same `ret` give observational equivalence; a two-run walk is needed
   only where no functional proof exists (q504: three contracts in one session).
 - State permissions, register frames and public-register propagation as decidable checks over the
   instruction list, not per-segment tactic proofs (q497: 215 s to 90 s).
 - In a two-run walk, generalize the state after every step and never relate the runs by `rfl`
-  (q470, q471).
+  (q470, q471). In glue code cut the chain every 4-6 instructions into a lemma over an arbitrary
+  `X : Bool → State` with facts as hypotheses: nested `{ s with … }` literals stop `rw` from matching and
+  send the kernel into deep recursion (q782, q796).
 
 ## Disproofs by kernel evaluation
 

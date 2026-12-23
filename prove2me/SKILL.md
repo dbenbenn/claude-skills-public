@@ -1170,7 +1170,9 @@ the first retry, many at 300–2,000 lines a stub where the record had estimated
   instead of Riesz–Thorin. q208: a truncated Taylor series in log(n/N) instead of a smooth-cutoff Fourier
   step. Record the substitute in the Blueprint docstring.
 - **Write the finite-dimensional problem a cited existence or minimization theorem reduces to**, then ask
-  whether a duality or KKT certificate gives each inequality (q166).
+  whether a duality or KKT certificate gives each inequality (q166). Likewise a paper's computer search: let an
+  untrusted script find a small case tree with linear certificates at the leaves before sizing the proof by
+  the paper's algorithm (q877: 3.75M nodes became 499 LP duals; q860: 432 patterns, 71 nodes).
 - **Isolate the deep step.** Read the cited proof step by step: usually one step needs the missing
   machinery (q338: Bourgain's inequality, one of Hatami's four steps). Publish that step standalone
   (read-back first) in the weakest form the rest uses: the paper's own sentence saying what the technique

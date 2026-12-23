@@ -180,6 +180,8 @@ Model: `poly1305-libsodium-aarch64/lib/Def_Poly1305Debian_Spec.lean`.
   A function that calls a hook owns its own frame plus 4096 below the call's `sp`; for a tail call
   the hook enters at the function's own entry `sp`, so 4096 dominates. Write the arithmetic down
   in RESUME.md per function (libsodium: finish 4128, final 4144, one-shot 4320).
+  When one stack need is shared by a whole API, state each contract a wrapper calls internally with a
+  smaller one: the wrapper has already pushed its own frame (q798, q812).
 - **Registers.** `subroutine_ok` already gives the AAPCS64 callee-saved set. Add a register clause
   only where a caller needs more: GCC's interprocedural register allocation lets a caller rely on
   registers a `static` callee happens not to touch (Debian's `poly1305_blocks` keeps `x0` and `x18`
@@ -195,7 +197,10 @@ Model: `poly1305-libsodium-aarch64/lib/Def_Poly1305Debian_Spec.lean`.
   representation predicate existentially, `∃ Rep, initOk Rep ∧ updateOk Rep ∧ finalOk Rep`, with the
   one-shot stated directly (agreed 2026-11-25). Accumulators are specified by value modulo the
   prime, as the source's comments do, not limb by limb; limb *bounds* are stated, and must be the
-  real ones (next section).
+  real ones (next section). To split the proof of such a goal, take `Rep` to be the inductive predicate of
+  reachable states (start, frame and call clauses, with every entry condition except secrets) and publish
+  one statement per remaining clause; prove locally that any `Rep` in the family gives them all, so the
+  pieces are false only if the goal is (q805).
 - **Name every clause used twice** (prove2me's rule): `MemsetOk`, `GuardUniform`, `StateOk`.
 - **Reuse published bundles** for the layout, invariants and tags when a second binary of the same
   source arrives (the Debian Spec imports the clang-era `Poly1305Libsodium_Spec`).
@@ -278,41 +283,43 @@ automated; do it by hand and say so in the hand-over).
   and every tail call (`b`, `br`) after it is released, add 4096 per hook call, follow indirect calls
   through the method tables by hand, and run each contract with exactly that frame mapped.
 
-- **Entry states no caller makes.** A contract for a call is about *every* state it admits, and a
-  prover picks the worst one. Executing contracts only from the real call sites checks nothing about
-  the states a prover will use. The constant-time ChaCha20-Poly1305 Draft (2026-12-11, q758-q764) had all seven
-  draft proof runs return FALSE. A free return address `x30` let a "call" stop inside its own code. A
-  misaligned `sp` faults. A stack overlapping the GOT or the thread descriptor (`[tp - 200, tp)`) let
-  the callee's own stores redirect it. Queue credits were assumed on a non-empty queue. Ctx pointers could be null, and
-  `sp` ran up to 2^64 while the kernel caps it at 2^48. A byte (`need_locks`) was left unpinned, and
-  callees that consume `exclFails` were said to keep it. For each family ask, field by field (`x30`, `sp`, `tp`, the GOT, `errno`,
-  flags, `x18`, `exclFails`, the process status, every libc static the code reads), "what can an
-  adversarial entry state still do?". Pin the return address to a literal table of return sites
-  computed from the disassembly (direct `bl`, tail-call chains, observed `blr` sites;
-  `chacha20-poly1305-boringssl-ct/tools/return_sites.py`), and `sp % 16 = 0`. Remember that
-  `ldaxr`/`stlr` need natural alignment.
-  Round 2 (2026-12-11, q766-q769) found the same class again one level up. Every region a
-  contract names must be bounded and placed: `argv` wrapped past 2^64; the thread pointer could
-  put the queue's statics on the GOT (state `TpApart`: the descriptor apart from the GOT and the
-  libraries' TLS statics); fresh heap blocks could land on the image (exclude `[image)` in
-  `FreshBlock` and in the live clause); outputs could alias *another* input (state the in-place
-  pairs, as the header allows them). Two composition gaps came from the same root: the
-  start-state postcondition gave no layout environment for the first loop head, and a loop
-  invariant did not carry `PSTATE.DIT` or the table capacity. And a call's post-secrets must
-  include the stack below its entry `sp` whenever callers may hold secrets in callee-saved
-  registers (q768: `malloc` saves them, so `LowEq` failed on the stack; the lowdiff battery
-  tolerated stack differences and never saw it).
-  Round 3 (q770-q776) found the composition side. A relational contract that constrains only the
-  run's *stop* state lets the callee pass through the caller's own stop on the way (sp back at the
-  caller's value, pc at the caller's loop head), so no caller can cut its run at a `bl`: state that
-  every state before the return has `sp` at or below the entry `sp` and is not in the driver's `main`
-  (`StaysNested`, part of every call contract; execute it, `check_below.py`). Every byte a call
-  *reads* that is not an output must be off its stack too, not just its outputs (`mutex_unlock`
-  saves registers before it reads the mutex type). A frame predicate a representation must survive
-  (`ErrFrame`) is local (its own bytes, permissions and metadata), never "every permission in
-  memory unchanged", which no allocator call between two uses gives. And every byte a stop state
-  asks back (`ExitView`'s `need_locks`) must be kept by *every* family's post, or a single `malloc`
-  loses it: walk each view clause through each family's footprint.
+- **Entry states no caller makes.** A call contract covers every state it admits, and a prover picks
+  the worst one; runs from the real call sites see none of them (all seven first draft runs of the
+  constant-time ChaCha20-Poly1305 mission returned FALSE, q758-q764). For each contract family ask, field by
+  field (`x30`, `sp`, `tp`, the GOT, `errno`, flags, `x18`, `exclFails`, the process status, null pointers),
+  "what can an adversarial entry state still do?":
+  - *Registers*: `x30` is one of a literal table of return sites computed from the disassembly
+    (`chacha20-poly1305-boringssl-ct/tools/return_sites.py`), `sp % 16 = 0` and `sp ≤ 2^48`;
+    `ldaxr`/`stlr` need natural alignment.
+  - *Regions*: each is bounded (no wrap past 2^64) and apart from the image, the GOT, the thread
+    descriptor and the stack, fresh heap blocks included; aliasing is stated as the header allows it. Every
+    byte the call reads, not only its outputs, is off the stack it may use (q770).
+  - *Secrets*: a call's post-secrets include the stack below its entry `sp` when callers may hold secrets
+    in callee-saved registers, and a battery's allowed differences are exactly the contract's (q768).
+- **State the environment once, for every call**: one entry predicate and one "kept" predicate shared by
+  all call contracts (`EnvOk`, `EnvKept`, `FrozenStatic` in `Def_ChachaPolyCt_Calls`). Clauses spread over
+  the families left a new gap in each repair round (q762-q778). Take the libc statics from the disassembly:
+  every one the reachable code addresses, syscall wrappers included, is owned by a family, frozen, or fixed
+  by the start state (a list made by hand missed musl's `vmlock`, q787).
+- **Prove the composition in Lean before the Draft.** No run or read-back sees a post that lacks what the
+  next step needs. With the milestones as hypotheses, prove the goal; then, for each caller, every
+  callee's precondition and the caller's own post, with each missing clause as an explicit hypothesis:
+  the hypotheses left are the gaps (q766, q780: hours, against a repair round per gap). Redo it after every
+  bundle repair. The contracts must provide:
+  - every state before the return has `sp` at or below the entry `sp` and is outside the driver's `main`
+    (`StaysNested`; execute it, `check_below.py`), or no caller can cut its run at a `bl` (q771);
+  - a frame clause is local (its own bytes, permissions, metadata), never "every permission in memory
+    unchanged" (q776), and every byte a stop state asks back is kept by every family's post;
+  - a returned witness list has its shape pinned (nonzero sizes, distinct elements; q786).
+- **Audit a representation or loop invariant by hand before publishing it**; the mallocng invariant took
+  four editions, each a port of every proof (q811, q812, q837). Check that:
+  - each `svc` the code reaches has its abnormal outcomes excluded, and every per-byte attribute it reads
+    (`perm`, `anon`, `lazyFree`, …) is pinned, also on memory reserved but not yet used;
+  - bytes the start predicate constrains (auxv, `argv`) lie where no frame may write;
+  - counts and offsets are bounded, tried at size 0, where no read happens and so nothing fails (q804), and
+    every degenerate value the specification accepts (tag length 0, q798) is one the code accepts;
+  - it holds at the intermediate states internal contracts expose (claimed but not committed), and each
+    post says how every state field a caller reads may change, or that it does not.
 
 A disproof found while the proposal is In review stops the review; `prove2me` says what to do.
 
@@ -376,8 +383,8 @@ use at the call: the caller's entry state as it really is (registers left by ear
 just memory), and a conclusion about the return (frame restored, return value, the memory the
 caller reads next). AES-GCM C's milestones were `ct_subroutine_ok`, which needs entry states equal
 outside memory and says nothing about the return, so no caller could import them (q496 FINDING;
-restated as the continuation-passing relational contract `CallCT`). Check this for every
-milestone before Submit: write the caller's proof step against the callee's statement.
+restated as the continuation-passing relational contract `CallCT`). Check it by
+proving the composition ("Prove the composition in Lean", above).
 
 ## Non-vacuity
 
@@ -421,6 +428,9 @@ Submit. A witness proof would have hit that at once.
 - **Families are proved once and generated.** For key widths or enc/dec variants, finish one
   instance by hand, then port it with a generator re-addressed by aligning the two instances'
   walks offset by offset; each sibling took about an hour (q499, q506, q510).
+- **A repaired statement or a new library under a finished development: change definitions, not call
+  sites.** Weaken only the induction's stop definition, as a disjunction, so producers change by `Or.inl`
+  (q851: 40k lines rebuilt first try); keep each private name and prove it by the library's lemma (q853).
 - **Siblings watch each other.** A batch whose target imports a sibling milestone rechecks the
   sibling's status and RESUME at each stage of its own work; a Disproved sibling means "look for the
   same counterexample in my target first".

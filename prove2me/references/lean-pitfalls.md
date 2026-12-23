@@ -410,7 +410,13 @@ entries).
   q358: ~8 s per 512 lookups into 513 entries). Store a table as `List (List α)` blocks, prove
   `L.flatten.getD (k*b+m) d = (L.getD k []).getD m d` once, and check block by block; walk tables
   structurally with `zip`/`drop`/`take` rather than by index.
-- Keep the arithmetic in ℕ (scale reals by 10^30; a ℚ Taylor sum cost ~86 ms each) and replace a
+- Kernel memory is per declaration: cut a long check into several theorems in one file (q862: 13 GB to
+  4.4 GB; q864), but no finer than memory needs, since each recomputes a shared table (q865).
+- Encode a certificate as one `Nat` read with `%` and `/`, not a tree or list literal (q862: a 150 KB literal
+  took 11 GB to elaborate). In a fold match pairs, `| (p, w) :: l => I p * w + …`: `I e.1` is a new cache key
+  for every `w` (q877: 15.3 GB to 5.8 GB).
+- Keep the arithmetic in ℕ (scale reals by 10^30, offset signed values: ℤ comparisons cost ~4×, q864; a ℚ
+  Taylor sum ~86 ms each) and replace a
   whole-table check by a counting argument where one exists (`Finset.card_sdiff_of_subset`; a
   permutation from `Nodup` and length). `exp (-x) ≤ 1 / ∑_{i<20} xⁱ/i!` (`Real.sum_le_exp_of_nonneg`)
   holds for every `x ≥ 0` with no range splitting.
