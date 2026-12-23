@@ -43,6 +43,8 @@ CONFIG.json (paths may use ~):
    "out": "DIR",                              # lib/ and solutions/ (OpenAI code: do not commit)
    "bundle_prefix": "OAIErdos3B",             # bundles OAIErdos3B000, B001, …
    "budget": 60, "piece_size": 700000,        # per piece: estimated seconds, bytes
+   "piece_modules": 55,                       # optional: source modules per piece at most; each
+                                              # adds attribute lists `piece_size` does not count
    "bundle_budget": 90, "bundle_size": 650000, "band_width": 4,
    "build_logs": ["build.log"],               # `lake build` output: per-module times for costs
    "time_scale": 1.5,                         # verifier time / local build time
@@ -574,6 +576,7 @@ def _make_plan_once(cfg, g, cost, frozen, folded, forced, demoted):
                        external_defs=external_map(cfg, g),
                        statement_suffix=cfg.get('statement_suffix', ''),
                        external=cfg.get('external', ()),
+                       piece_modules=cfg.get('piece_modules'),
                        chunker=cfg.get('chunker', 'bands'),
                        pinned=cfg.get('pinned'),
                        bundles_import_statements=cfg.get('bundles_import_statements', True),

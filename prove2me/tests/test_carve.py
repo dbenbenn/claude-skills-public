@@ -4984,3 +4984,20 @@ def test_shared_hiding_nests_what_neighbors_hide_alike():
 def test_small_files_keep_their_hiding_lists_per_section():
     parts = [('section\n-- module %s\n' % m, ['_root_.P.%s' % ('x' * 50)], [], 'b\nend\n') for m in 'AB']
     assert C.join_sections(parts) == C.join_sections(parts, share=False) != C.join_sections(parts, share=True)
+
+
+def test_piece_modules_splits_a_piece_that_spans_too_many_modules(g):
+    # every source module of a piece is a section with its own `attribute [-instance]`/`[-simp]`
+    # lists, which the byte estimate does not count: q876's pieces of 150 modules came out at 2.3 MB
+    # though planned at 190 kB, over the verifier's 1 MiB cap
+    kw = dict(budget=10**6, piece_size=10**6, bundle_budget=10**6, bundle_size=10**7,
+              cost=C.size_costs(g, bytes_per_second=10**9), bundle_prefix='PM')
+
+    def span(P, n):
+        return len({g.nodes[k].module for k in P['pieces'][n]['keep']})
+    before = C.make_plan(g, ['CD.main'], **kw)
+    after = C.make_plan(g, ['CD.main'], piece_modules=1, **kw)
+    assert span(before, 'CD.main') > 1
+    assert len(after['nodes']) > len(before['nodes'])
+    assert span(after, 'CD.main') < span(before, 'CD.main')
+    assert 'CD.main' not in after['over']

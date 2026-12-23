@@ -2392,7 +2392,7 @@ def make_plan(g, targets, forced=(), budget=60.0, piece_size=700_000, bundle_bud
               bundle_size=650_000, band_width=4.0, cost=None, frozen=None, bundle_prefix='Bundle',
               external_defs=None, statement_suffix='', external=(), chunker='bands', pinned=None,
               bundles_import_statements=True, promote_private=(), bundle_theorems=(),
-              promote_shared=False, closure_slack=None, exclude=(), prelude=()):
+              promote_shared=False, closure_slack=None, exclude=(), prelude=(), piece_modules=None):
     """The split: bundles, nodes (published statements) and each node's piece.
 
     - Bundle material B: every reachable non-theorem, what reachable statements need, their
@@ -2405,6 +2405,9 @@ def make_plan(g, targets, forced=(), budget=60.0, piece_size=700_000, bundle_bud
       A node needs an ASCII public name and a statement that only uses bundle material; a private
       theorem is promoted only when listed in `promote_private`, or always when it is `True` (a forced
       one always is a node).
+    - `piece_modules`: also promote until each piece keeps declarations of at most this many source
+      modules. Every module is a section of the written file with its own instance and simp
+      attribute lists, which `piece_size` does not count.
     - `exclude`: theorems never promoted (carve.py passes config `folded`: a folded statement is
       merged back into its importers after planning, so promoting it splits nothing; q160).
     - `promote_shared`: also promote a theorem kept in several pieces once its copies beyond the
@@ -2623,14 +2626,18 @@ def make_plan(g, targets, forced=(), budget=60.0, piece_size=700_000, bundle_bud
 
     def psize(s):
         return sum(g.nodes[x].size for x in s)
+    def mods(s):
+        return len({g.nodes[x].module for x in s})
+
     def promote():
         over, memo = [], {}
         for n in order:
             s = fresh(n)
-            while pcost(s) > budget or psize(s) > piece_size:
+            while pcost(s) > budget or psize(s) > piece_size or (piece_modules and mods(s) > piece_modules):
+                crowded = bool(piece_modules) and mods(s) > piece_modules
                 cand = [k for k in kids[n] if k not in nodes and ok_node(k)] or \
                     [x for x in s if x != n and x not in nodes and ok_node(x)]
-                if not cand and psize(s) > piece_size:
+                if not cand and (psize(s) > piece_size or crowded):
                     # the size cap is the verifier's (1 MiB file), not an estimate calibrate re-measures:
                     # a piece left over it cannot be sent, so its private lemmas are promoted too (q840:
                     # 4,148 hoisted `ec…` proof lemmas of a de-meta'd module made one 2.8 MB piece)
@@ -2638,8 +2645,11 @@ def make_plan(g, targets, forced=(), budget=60.0, piece_size=700_000, bundle_bud
                     by = psize
                 else:
                     by = pcost
+                if crowded and pcost(s) <= budget:
+                    by = mods
                 if not cand:
-                    over.append(n)
+                    if pcost(s) > budget or psize(s) > piece_size:
+                        over.append(n)
                     break
                 k = max(cand, key=lambda k: (by(memo.get(k, {k})), k))
                 nodes.add(k)
