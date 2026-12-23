@@ -148,6 +148,10 @@
 {"i":false,"k":"def","m":"CarveDev.Fields","n":"CD.cp","p":false,"r":[42,0,42,27],"s":false,"t":[],"u":[],"v":[]}
 {"i":false,"k":"def","m":"CarveDev.Fields","n":"CD.transfer","p":false,"r":[53,0,53,33],"s":false,"t":[],"u":[],"v":[]}
 {"i":false,"k":"def","m":"CarveDev.Fields","n":"_private.CarveDev.Fields.0.CD.Tree.size.match_1.splitter","p":false,"r":null,"s":false,"t":["CD.Tree","CD.Tree.leaf","CD.Tree.node"],"u":["u_1"],"v":["CD.Tree.size.match_1"]}
+{"i":false,"k":"def","m":"CarveDev.GlobNotaA","n":"CD.GN.glue","p":false,"r":[9,0,9,35],"s":false,"t":[],"u":[],"v":[]}
+{"i":false,"k":"def","m":"CarveDev.GlobNotaA","n":"CD.GN.glued","p":false,"r":[15,0,15,38],"s":false,"t":[],"u":[],"v":["CD.GN.glue"]}
+{"i":false,"k":"def","m":"CarveDev.GlobNotaA","n":"CD.GN.«term_⋈_»","p":false,"r":[11,0,11,23],"s":false,"t":[],"u":[],"v":[]}
+{"i":false,"k":"def","m":"CarveDev.GlobNotaB","n":"CD.GN.far","p":false,"r":[7,0,7,38],"s":false,"t":[],"u":[],"v":["CD.GN.glue","CD.GN.glued"]}
 {"i":false,"k":"def","m":"CarveDev.InstBase","n":"CD.Ex.Coding.casesOn","p":false,"r":[18,0,19,16],"s":false,"t":["CD.Ex.Coding","CD.Ex.Coding.mk"],"u":["u"],"v":["CD.Ex.Coding","CD.Ex.Coding.mk","CD.Ex.Coding.rec"]}
 {"i":false,"k":"def","m":"CarveDev.InstBase","n":"CD.Ex.Coding.code","p":false,"r":[19,2,19,6],"s":false,"t":["CD.Ex.Coding"],"u":[],"v":["CD.Ex.Coding"]}
 {"i":false,"k":"def","m":"CarveDev.InstBase","n":"CD.Ex.Coding.ctorIdx","p":false,"r":null,"s":false,"t":["CD.Ex.Coding"],"u":[],"v":["CD.Ex.Coding"]}
@@ -463,6 +467,10 @@
 {"i":false,"k":"theorem","m":"CarveDev.Fields","n":"CD.uses_outer_cp","p":true,"r":[46,0,46,80],"s":false,"t":["CD.Outer","CD.cp","CD.Inner.val","CD.Outer.inner"],"u":[],"v":["CD.Outer","CD.Outer.cp"]}
 {"i":false,"k":"theorem","m":"CarveDev.Fields","n":"_private.CarveDev.Fields.0.CD.Tree.size.match_1.eq_1","p":true,"r":null,"s":false,"t":["CD.Tree","CD.Tree.leaf","CD.Tree.node","CD.Tree.size.match_1"],"u":["u_1"],"v":["CD.Tree","CD.Tree.leaf","CD.Tree.node","CD.Tree.size.match_1"]}
 {"i":false,"k":"theorem","m":"CarveDev.Fields","n":"_private.CarveDev.Fields.0.CD.Tree.size.match_1.eq_2","p":true,"r":null,"s":false,"t":["CD.Tree","CD.Tree.leaf","CD.Tree.node","CD.Tree.size.match_1"],"u":["u_1"],"v":["CD.Tree","CD.Tree.leaf","CD.Tree.node","CD.Tree.size.match_1"]}
+{"i":false,"k":"theorem","m":"CarveDev.GlobNotaA","n":"CD.GN.glue_zero","p":true,"r":[13,0,13,46],"s":false,"t":["CD.GN.glue"],"u":[],"v":["CD.GN.glue"]}
+{"i":false,"k":"theorem","m":"CarveDev.GlobNotaA","n":"CD.GN.glued_eq","p":true,"r":[17,0,19,16],"s":false,"t":["CD.GN.glue","CD.GN.glued"],"u":[],"v":["CD.GN.glue","CD.GN.glue_zero","CD.GN.glued"]}
+{"i":false,"k":"theorem","m":"CarveDev.GlobNotaA","n":"CD.GN.glued_top","p":true,"r":[21,0,22,21],"s":false,"t":["CD.GN.glue","CD.GN.glued"],"u":[],"v":["CD.GN.glue","CD.GN.glued","CD.GN.glued_eq"]}
+{"i":false,"k":"theorem","m":"CarveDev.GlobNotaB","n":"CD.GN.far_eq","p":true,"r":[9,0,11,15],"s":false,"t":["CD.GN.far","CD.GN.glue"],"u":[],"v":["CD.GN.far","CD.GN.glue","CD.GN.glued","CD.GN.glued_eq"]}
 {"i":false,"k":"theorem","m":"CarveDev.InstA","n":"CD.LI.instPropCOfNatNat","p":true,"r":[5,0,5,33],"s":false,"t":["CD.LI.PropC"],"u":[],"v":["CD.LI.PropC.mk"]}
 {"i":false,"k":"theorem","m":"CarveDev.InstA","n":"CD.LI.uses_propc_a","p":true,"r":[7,0,7,47],"s":false,"t":["CD.LI.PropC"],"u":[],"v":["CD.LI.PropC","CD.LI.instPropCOfNatNat"]}
 {"i":false,"k":"theorem","m":"CarveDev.InstA","n":"CD.LI.uses_propc_sig","p":true,"r":[9,0,12,48],"s":false,"t":["CD.LI.instPropCOfNatNat","CD.LI.needsPropC"],"u":[],"v":["CD.LI.instPropCOfNatNat","CD.LI.needsPropC"]}
@@ -587,6 +595,7 @@
 {"imports":["Init","Init","CarveDev.DupZ"],"module":"CarveDev.DupUseZ"}
 {"imports":["Init","Init","CarveDev.ExpImpl"],"module":"CarveDev.ExpOnly"}
 {"imports":["Init","Init","CarveDev.ExpOnly"],"module":"CarveDev.ExpUse"}
+{"imports":["Init","Init","CarveDev.GlobNotaA"],"module":"CarveDev.GlobNotaB"}
 {"imports":["Init","Init","CarveDev.InstBase"],"module":"CarveDev.InstA"}
 {"imports":["Init","Init","CarveDev.InstBase"],"module":"CarveDev.InstB"}
 {"imports":["Init","Init","CarveDev.InstBase"],"module":"CarveDev.InstLate"}
@@ -605,6 +614,7 @@
 {"imports":["Init","Init"],"module":"CarveDev.DupA"}
 {"imports":["Init","Init"],"module":"CarveDev.DupZ"}
 {"imports":["Init","Init"],"module":"CarveDev.ExpImpl"}
+{"imports":["Init","Init"],"module":"CarveDev.GlobNotaA"}
 {"imports":["Init","Init"],"module":"CarveDev.InstColA"}
 {"imports":["Init","Init"],"module":"CarveDev.InstPre"}
 {"imports":["Init","Init"],"module":"CarveDev.InstPriv"}

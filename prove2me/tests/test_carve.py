@@ -3737,6 +3737,34 @@ def test_a_named_local_notation_loses_its_name_in_generated_files(g):
         assert '(name :=' not in C.strip(txt), txt
 
 
+def _declarations_of_the_notation_seen(g, p, txt, bundles):
+    return _with_bundles(g, p, txt, bundles).count('infixr:80 " ⋈ " => glue')
+
+
+def test_a_global_notation_an_imported_bundle_carries_is_not_declared_again(g):
+    # q888 (Yamabe Def_OAIQ888YS011, 2026-12-23): `infixr:80 " |>+ " => concatPath` was in bundle 002 and,
+    # its module being split, again in 011, which imports 002: "Ambiguous term p |>+ q, Possible
+    # interpretations" twice the same. A file sees each global notation once.
+    p = _tiny_plan(g, ['CD.GN.far_eq', 'CD.GN.glued_top'], 'GN', bundle_budget=0.0001, chunker='schedule')
+    mine = [b for b in p['bundles'] if any(g.nodes[k].module == 'CarveDev.GlobNotaA' for k in b['nodes'])]
+    assert len(mine) > 1                                       # the module is split
+    for b in p['bundles']:
+        txt = C.gen_bundle(g, p, b['name'])
+        assert _declarations_of_the_notation_seen(g, p, txt, b['imports']) <= 1, txt
+    for n in p['pieces']:
+        txt = C.gen_piece(g, p, n)
+        bs = set(p['pieces'][n]['bundles'])
+        for i in p['pieces'][n]['imports']:
+            bs |= set(p['stubs'][i]['bundles'])
+        assert _declarations_of_the_notation_seen(g, p, txt, bs) == 1, txt
+
+
+@pytest.mark.lean
+def test_a_split_modules_global_notation_compiles(g, tmp_path):
+    _compile_in_publish_order(
+        g, _tiny_plan(g, ['CD.GN.far_eq', 'CD.GN.glued_top'], 'GN', bundle_budget=0.0001, chunker='schedule'), tmp_path)
+
+
 def _with_bundles(g, p, txt, names):
     """A generated file's text and that of every bundle it imports, directly or not."""
     pos, bimp, _ = C._plan_index(p)

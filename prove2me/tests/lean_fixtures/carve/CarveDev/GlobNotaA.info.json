@@ -1,0 +1,1127 @@
+{
+ "commands": [
+  {
+   "attrs": [],
+   "context": [
+    {
+     "cmds": [],
+     "opener": null
+    }
+   ],
+   "declares": [],
+   "declares_kinds": [],
+   "end": {
+    "byte": 387,
+    "col": 101,
+    "line": 5
+   },
+   "heads": [],
+   "idents": [],
+   "ids": [],
+   "inst_keys": [],
+   "insts": [],
+   "kind": "Lean.Parser.Command.moduleDoc",
+   "kinds_used": [],
+   "names": [],
+   "namespace": "",
+   "opens": [],
+   "resolved": [],
+   "sig_insts": [],
+   "sig_used_keys": [],
+   "start": {
+    "byte": 0,
+    "col": 0,
+    "line": 1
+   },
+   "used_keys": []
+  },
+  {
+   "attrs": [],
+   "context": [
+    {
+     "cmds": [],
+     "opener": null
+    }
+   ],
+   "declares": [],
+   "declares_kinds": [],
+   "end": {
+    "byte": 404,
+    "col": 15,
+    "line": 7
+   },
+   "heads": [],
+   "idents": [
+    {
+     "end": 404,
+     "name": "CD.GN",
+     "role": "scope",
+     "start": 399
+    }
+   ],
+   "ids": [],
+   "inst_keys": [],
+   "insts": [],
+   "kind": "Lean.Parser.Command.namespace",
+   "kinds_used": [],
+   "names": [],
+   "namespace": "",
+   "opens": [],
+   "resolved": [],
+   "sig_insts": [],
+   "sig_used_keys": [],
+   "start": {
+    "byte": 389,
+    "col": 0,
+    "line": 7
+   },
+   "used_keys": []
+  },
+  {
+   "attrs": [],
+   "context": [
+    {
+     "cmds": [],
+     "opener": null
+    },
+    {
+     "cmds": [],
+     "opener": 1
+    }
+   ],
+   "decl_kind": "Lean.Parser.Command.definition",
+   "declares": [
+    [
+     "CD.GN.glue",
+     "",
+     []
+    ]
+   ],
+   "declares_kinds": [],
+   "end": {
+    "byte": 441,
+    "col": 35,
+    "line": 9
+   },
+   "heads": [],
+   "idents": [
+    {
+     "end": 414,
+     "name": "glue",
+     "role": "decl",
+     "start": 410
+    },
+    {
+     "end": 417,
+     "name": "a",
+     "role": "binder",
+     "start": 416
+    },
+    {
+     "end": 419,
+     "name": "b",
+     "role": "binder",
+     "start": 418
+    },
+    {
+     "end": 425,
+     "name": "Nat",
+     "role": "ref",
+     "start": 422
+    },
+    {
+     "end": 432,
+     "name": "Nat",
+     "role": "ref",
+     "start": 429
+    },
+    {
+     "end": 437,
+     "name": "a",
+     "role": "ref",
+     "start": 436
+    },
+    {
+     "end": 441,
+     "name": "b",
+     "role": "ref",
+     "start": 440
+    }
+   ],
+   "ids": [
+    {
+     "end": {
+      "byte": 414,
+      "col": 8,
+      "line": 9
+     },
+     "start": {
+      "byte": 410,
+      "col": 4,
+      "line": 9
+     }
+    }
+   ],
+   "inst_keys": [
+    "Add Nat",
+    "HAdd",
+    "HAdd Nat Nat Nat"
+   ],
+   "insts": [],
+   "kind": "Lean.Parser.Command.declaration",
+   "kinds_used": [],
+   "names": [
+    "CD.GN.glue"
+   ],
+   "namespace": "CD.GN",
+   "opens": [],
+   "resolved": [
+    [
+     410,
+     414,
+     "CD.GN.glue",
+     "b"
+    ],
+    [
+     410,
+     414,
+     "",
+     "b"
+    ],
+    [
+     416,
+     417,
+     "",
+     "b"
+    ],
+    [
+     418,
+     419,
+     "",
+     "b"
+    ],
+    [
+     422,
+     425,
+     "Nat"
+    ],
+    [
+     429,
+     432,
+     "Nat"
+    ],
+    [
+     436,
+     437,
+     ""
+    ],
+    [
+     440,
+     441,
+     ""
+    ]
+   ],
+   "sig_insts": [],
+   "sig_used_keys": [],
+   "start": {
+    "byte": 406,
+    "col": 0,
+    "line": 9
+   },
+   "used_keys": [],
+   "value_start": {
+    "byte": 433,
+    "col": 27,
+    "line": 9
+   }
+  },
+  {
+   "attrs": [],
+   "context": [
+    {
+     "cmds": [],
+     "opener": null
+    },
+    {
+     "cmds": [],
+     "opener": 1
+    }
+   ],
+   "declares": [],
+   "declares_kinds": [
+    "CD.GN.«term_⋈_»"
+   ],
+   "end": {
+    "byte": 468,
+    "col": 23,
+    "line": 11
+   },
+   "heads": [],
+   "idents": [
+    {
+     "end": 468,
+     "name": "glue",
+     "role": "ref",
+     "start": 464
+    }
+   ],
+   "ids": [],
+   "inst_keys": [],
+   "insts": [],
+   "kind": "Lean.Parser.Command.mixfix",
+   "kinds_used": [],
+   "names": [],
+   "namespace": "CD.GN",
+   "opens": [],
+   "resolved": [
+    [
+     464,
+     468,
+     "CD.GN.glue"
+    ]
+   ],
+   "sig_insts": [],
+   "sig_used_keys": [],
+   "start": {
+    "byte": 443,
+    "col": 0,
+    "line": 11
+   },
+   "used_keys": []
+  },
+  {
+   "attrs": [],
+   "context": [
+    {
+     "cmds": [],
+     "opener": null
+    },
+    {
+     "cmds": [],
+     "opener": 1
+    }
+   ],
+   "decl_kind": "Lean.Parser.Command.theorem",
+   "declares": [
+    [
+     "CD.GN.glue_zero",
+     "",
+     []
+    ]
+   ],
+   "declares_kinds": [],
+   "end": {
+    "byte": 518,
+    "col": 46,
+    "line": 13
+   },
+   "heads": [],
+   "idents": [
+    {
+     "end": 487,
+     "name": "glue_zero",
+     "role": "decl",
+     "start": 478
+    },
+    {
+     "end": 490,
+     "name": "a",
+     "role": "binder",
+     "start": 489
+    },
+    {
+     "end": 496,
+     "name": "Nat",
+     "role": "ref",
+     "start": 493
+    },
+    {
+     "end": 501,
+     "name": "a",
+     "role": "ref",
+     "start": 500
+    },
+    {
+     "end": 511,
+     "name": "a",
+     "role": "ref",
+     "start": 510
+    },
+    {
+     "end": 518,
+     "name": "rfl",
+     "role": "ref",
+     "start": 515
+    }
+   ],
+   "ids": [
+    {
+     "end": {
+      "byte": 487,
+      "col": 17,
+      "line": 13
+     },
+     "start": {
+      "byte": 478,
+      "col": 8,
+      "line": 13
+     }
+    }
+   ],
+   "inst_keys": [
+    "OfNat Nat"
+   ],
+   "insts": [],
+   "kind": "Lean.Parser.Command.declaration",
+   "kinds_used": [
+    "CD.GN.«term_⋈_»"
+   ],
+   "names": [
+    "CD.GN.glue_zero"
+   ],
+   "namespace": "CD.GN",
+   "opens": [],
+   "resolved": [
+    [
+     478,
+     487,
+     "CD.GN.glue_zero",
+     "b"
+    ],
+    [
+     478,
+     487,
+     "",
+     "b"
+    ],
+    [
+     489,
+     490,
+     "",
+     "b"
+    ],
+    [
+     493,
+     496,
+     "Nat"
+    ],
+    [
+     500,
+     501,
+     ""
+    ],
+    [
+     510,
+     511,
+     ""
+    ],
+    [
+     515,
+     518,
+     "rfl"
+    ]
+   ],
+   "sig_insts": [],
+   "sig_used_keys": [],
+   "start": {
+    "byte": 470,
+    "col": 0,
+    "line": 13
+   },
+   "used_keys": [],
+   "value_start": {
+    "byte": 512,
+    "col": 40,
+    "line": 13
+   }
+  },
+  {
+   "attrs": [],
+   "context": [
+    {
+     "cmds": [],
+     "opener": null
+    },
+    {
+     "cmds": [],
+     "opener": 1
+    }
+   ],
+   "decl_kind": "Lean.Parser.Command.definition",
+   "declares": [
+    [
+     "CD.GN.glued",
+     "",
+     []
+    ]
+   ],
+   "declares_kinds": [],
+   "end": {
+    "byte": 562,
+    "col": 38,
+    "line": 15
+   },
+   "heads": [],
+   "idents": [
+    {
+     "end": 529,
+     "name": "glued",
+     "role": "decl",
+     "start": 524
+    },
+    {
+     "end": 532,
+     "name": "a",
+     "role": "binder",
+     "start": 531
+    },
+    {
+     "end": 538,
+     "name": "Nat",
+     "role": "ref",
+     "start": 535
+    },
+    {
+     "end": 545,
+     "name": "Nat",
+     "role": "ref",
+     "start": 542
+    },
+    {
+     "end": 550,
+     "name": "a",
+     "role": "ref",
+     "start": 549
+    },
+    {
+     "end": 556,
+     "name": "a",
+     "role": "ref",
+     "start": 555
+    }
+   ],
+   "ids": [
+    {
+     "end": {
+      "byte": 529,
+      "col": 9,
+      "line": 15
+     },
+     "start": {
+      "byte": 524,
+      "col": 4,
+      "line": 15
+     }
+    }
+   ],
+   "inst_keys": [
+    "OfNat Nat"
+   ],
+   "insts": [],
+   "kind": "Lean.Parser.Command.declaration",
+   "kinds_used": [
+    "CD.GN.«term_⋈_»"
+   ],
+   "names": [
+    "CD.GN.glued"
+   ],
+   "namespace": "CD.GN",
+   "opens": [],
+   "resolved": [
+    [
+     524,
+     529,
+     "CD.GN.glued",
+     "b"
+    ],
+    [
+     524,
+     529,
+     "",
+     "b"
+    ],
+    [
+     531,
+     532,
+     "",
+     "b"
+    ],
+    [
+     535,
+     538,
+     "Nat"
+    ],
+    [
+     542,
+     545,
+     "Nat"
+    ],
+    [
+     549,
+     550,
+     ""
+    ],
+    [
+     555,
+     556,
+     ""
+    ]
+   ],
+   "sig_insts": [],
+   "sig_used_keys": [],
+   "start": {
+    "byte": 520,
+    "col": 0,
+    "line": 15
+   },
+   "used_keys": [],
+   "value_start": {
+    "byte": 546,
+    "col": 26,
+    "line": 15
+   }
+  },
+  {
+   "attrs": [],
+   "context": [
+    {
+     "cmds": [],
+     "opener": null
+    },
+    {
+     "cmds": [],
+     "opener": 1
+    }
+   ],
+   "decl_kind": "Lean.Parser.Command.theorem",
+   "declares": [
+    [
+     "CD.GN.glued_eq",
+     "",
+     []
+    ]
+   ],
+   "declares_kinds": [],
+   "end": {
+    "byte": 648,
+    "col": 16,
+    "line": 19
+   },
+   "heads": [],
+   "idents": [
+    {
+     "end": 580,
+     "name": "glued_eq",
+     "role": "decl",
+     "start": 572
+    },
+    {
+     "end": 583,
+     "name": "a",
+     "role": "binder",
+     "start": 582
+    },
+    {
+     "end": 589,
+     "name": "Nat",
+     "role": "ref",
+     "start": 586
+    },
+    {
+     "end": 598,
+     "name": "glued",
+     "role": "ref",
+     "start": 593
+    },
+    {
+     "end": 600,
+     "name": "a",
+     "role": "ref",
+     "start": 599
+    },
+    {
+     "end": 604,
+     "name": "a",
+     "role": "ref",
+     "start": 603
+    },
+    {
+     "end": 610,
+     "name": "a",
+     "role": "ref",
+     "start": 609
+    },
+    {
+     "end": 631,
+     "name": "glued",
+     "role": "ref",
+     "start": 626
+    },
+    {
+     "end": 647,
+     "name": "glue_zero",
+     "role": "ref",
+     "start": 638
+    }
+   ],
+   "ids": [
+    {
+     "end": {
+      "byte": 580,
+      "col": 16,
+      "line": 17
+     },
+     "start": {
+      "byte": 572,
+      "col": 8,
+      "line": 17
+     }
+    }
+   ],
+   "inst_keys": [],
+   "insts": [],
+   "kind": "Lean.Parser.Command.declaration",
+   "kinds_used": [
+    "CD.GN.«term_⋈_»"
+   ],
+   "names": [
+    "CD.GN.glued_eq"
+   ],
+   "namespace": "CD.GN",
+   "opens": [],
+   "resolved": [
+    [
+     572,
+     580,
+     "CD.GN.glued_eq",
+     "b"
+    ],
+    [
+     572,
+     580,
+     "",
+     "b"
+    ],
+    [
+     582,
+     583,
+     "",
+     "b"
+    ],
+    [
+     586,
+     589,
+     "Nat"
+    ],
+    [
+     593,
+     598,
+     "CD.GN.glued"
+    ],
+    [
+     599,
+     600,
+     ""
+    ],
+    [
+     603,
+     604,
+     ""
+    ],
+    [
+     609,
+     610,
+     ""
+    ],
+    [
+     626,
+     631,
+     "CD.GN.glued"
+    ],
+    [
+     638,
+     647,
+     "CD.GN.glue_zero"
+    ]
+   ],
+   "sig_insts": [],
+   "sig_used_keys": [],
+   "start": {
+    "byte": 564,
+    "col": 0,
+    "line": 17
+   },
+   "used_keys": [],
+   "value_start": {
+    "byte": 611,
+    "col": 45,
+    "line": 17
+   }
+  },
+  {
+   "attrs": [],
+   "context": [
+    {
+     "cmds": [],
+     "opener": null
+    },
+    {
+     "cmds": [],
+     "opener": 1
+    }
+   ],
+   "decl_kind": "Lean.Parser.Command.theorem",
+   "declares": [
+    [
+     "CD.GN.glued_top",
+     "",
+     []
+    ]
+   ],
+   "declares_kinds": [],
+   "end": {
+    "byte": 768,
+    "col": 21,
+    "line": 22
+   },
+   "heads": [],
+   "idents": [
+    {
+     "end": 667,
+     "name": "glued_top",
+     "role": "decl",
+     "start": 658
+    },
+    {
+     "end": 670,
+     "name": "a",
+     "role": "binder",
+     "start": 669
+    },
+    {
+     "end": 676,
+     "name": "Nat",
+     "role": "ref",
+     "start": 673
+    },
+    {
+     "end": 680,
+     "name": "v",
+     "role": "binder",
+     "start": 679
+    },
+    {
+     "end": 686,
+     "name": "Fin",
+     "role": "ref",
+     "start": 683
+    },
+    {
+     "end": 688,
+     "name": "[anonymous]",
+     "role": "ref",
+     "start": 688
+    },
+    {
+     "end": 689,
+     "name": "a",
+     "role": "ref",
+     "start": 688
+    },
+    {
+     "end": 705,
+     "name": "v.val",
+     "role": "ref",
+     "start": 700
+    },
+    {
+     "end": 713,
+     "name": "glued",
+     "role": "ref",
+     "start": 708
+    },
+    {
+     "end": 715,
+     "name": "a",
+     "role": "ref",
+     "start": 714
+    },
+    {
+     "end": 731,
+     "name": "glued",
+     "role": "ref",
+     "start": 726
+    },
+    {
+     "end": 733,
+     "name": "a",
+     "role": "ref",
+     "start": 732
+    },
+    {
+     "end": 737,
+     "name": "a",
+     "role": "ref",
+     "start": 736
+    },
+    {
+     "end": 743,
+     "name": "a",
+     "role": "ref",
+     "start": 742
+    },
+    {
+     "end": 755,
+     "name": "Or.inr",
+     "role": "ref",
+     "start": 749
+    },
+    {
+     "end": 757,
+     "name": "[anonymous]",
+     "role": "ref",
+     "start": 757
+    },
+    {
+     "end": 765,
+     "name": "glued_eq",
+     "role": "ref",
+     "start": 757
+    },
+    {
+     "end": 767,
+     "name": "a",
+     "role": "ref",
+     "start": 766
+    }
+   ],
+   "ids": [
+    {
+     "end": {
+      "byte": 667,
+      "col": 17,
+      "line": 21
+     },
+     "start": {
+      "byte": 658,
+      "col": 8,
+      "line": 21
+     }
+    }
+   ],
+   "inst_keys": [
+    "LT Nat",
+    "OfNat Nat"
+   ],
+   "insts": [],
+   "kind": "Lean.Parser.Command.declaration",
+   "kinds_used": [
+    "CD.GN.«term_⋈_»"
+   ],
+   "names": [
+    "CD.GN.glued_top"
+   ],
+   "namespace": "CD.GN",
+   "opens": [],
+   "resolved": [
+    [
+     658,
+     667,
+     "CD.GN.glued_top",
+     "b"
+    ],
+    [
+     658,
+     667,
+     "",
+     "b"
+    ],
+    [
+     669,
+     670,
+     "",
+     "b"
+    ],
+    [
+     673,
+     676,
+     "Nat"
+    ],
+    [
+     679,
+     680,
+     "",
+     "b"
+    ],
+    [
+     683,
+     686,
+     "Fin"
+    ],
+    [
+     688,
+     689,
+     ""
+    ],
+    [
+     700,
+     701,
+     ""
+    ],
+    [
+     700,
+     705,
+     "Fin.val"
+    ],
+    [
+     702,
+     705,
+     "Fin.val"
+    ],
+    [
+     708,
+     713,
+     "CD.GN.glued"
+    ],
+    [
+     714,
+     715,
+     ""
+    ],
+    [
+     726,
+     731,
+     "CD.GN.glued"
+    ],
+    [
+     732,
+     733,
+     ""
+    ],
+    [
+     736,
+     737,
+     ""
+    ],
+    [
+     742,
+     743,
+     ""
+    ],
+    [
+     749,
+     755,
+     "Or.inr"
+    ],
+    [
+     757,
+     765,
+     "CD.GN.glued_eq"
+    ],
+    [
+     766,
+     767,
+     ""
+    ]
+   ],
+   "sig_insts": [],
+   "sig_used_keys": [],
+   "start": {
+    "byte": 650,
+    "col": 0,
+    "line": 21
+   },
+   "used_keys": [],
+   "value_start": {
+    "byte": 744,
+    "col": 86,
+    "line": 21
+   }
+  },
+  {
+   "attrs": [],
+   "context": [
+    {
+     "cmds": [],
+     "opener": null
+    },
+    {
+     "cmds": [],
+     "opener": 1
+    }
+   ],
+   "declares": [],
+   "declares_kinds": [],
+   "end": {
+    "byte": 779,
+    "col": 9,
+    "line": 24
+   },
+   "heads": [],
+   "idents": [
+    {
+     "end": 779,
+     "name": "CD.GN",
+     "role": "scope",
+     "start": 774
+    }
+   ],
+   "ids": [],
+   "inst_keys": [],
+   "insts": [],
+   "kind": "Lean.Parser.Command.end",
+   "kinds_used": [],
+   "names": [],
+   "namespace": "CD.GN",
+   "opens": [],
+   "resolved": [],
+   "sig_insts": [],
+   "sig_used_keys": [],
+   "start": {
+    "byte": 770,
+    "col": 0,
+    "line": 24
+   },
+   "used_keys": []
+  },
+  {
+   "attrs": [],
+   "context": [
+    {
+     "cmds": [],
+     "opener": null
+    }
+   ],
+   "declares": [],
+   "declares_kinds": [],
+   "end": {
+    "byte": 780,
+    "col": 0,
+    "line": 25
+   },
+   "heads": [],
+   "idents": [],
+   "ids": [],
+   "inst_keys": [],
+   "insts": [],
+   "kind": "Lean.Parser.Command.eoi",
+   "kinds_used": [],
+   "names": [],
+   "namespace": "",
+   "opens": [],
+   "resolved": [],
+   "sig_insts": [],
+   "sig_used_keys": [],
+   "start": {
+    "byte": 780,
+    "col": 0,
+    "line": 25
+   },
+   "used_keys": []
+  }
+ ],
+ "decls": [],
+ "file": "CarveDev/GlobNotaA.lean",
+ "messages": [],
+ "mode": "elaborate"
+}

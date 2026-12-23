@@ -4039,9 +4039,13 @@ class Carver:
     def __init__(self, g):
         self.g = g
         self.alive_pos = {}
+        self.carried = set()
 
-    def carve(self, keep, have, deprivatize=False, sorry=(), rename=None, external=()):
+    def carve(self, keep, have, deprivatize=False, sorry=(), rename=None, external=(),
+              carried=()):
         g = self.g
+        # {(module, command index)}: global notations a file this one imports declares already
+        self.carried = set(carried)
         self.external = set(external)
         self.pre = set()
         keep = set(keep)
@@ -4254,6 +4258,15 @@ class Carver:
                 return pubname(n)
         return None
 
+    def gone_refs(self, m, c, have):
+        """The identifiers of the notation or attribute command c of module m that need a project
+        declaration not in `have`."""
+        g, info = self.g, self.g.infos[m]
+        opens = g.scope_opens(info, c, m)
+        bound = g.scope_vars(info, c) if c.short_kind in NOTATION else ()
+        return [i for i in c.idents or [] if i['role'] == 'ref'
+                and self._gone(i['name'], c, m, have, opens, bound, idn=i)]
+
     def _drops(self, m, kept, have):
         g, info = self.g, self.g.infos[m]
         drop = set()
@@ -4270,12 +4283,12 @@ class Carver:
             if c.index in drop:
                 continue
             if c.short_kind in NOTATION or c.short_kind == 'attribute':
-                opens = g.scope_opens(info, c, m)
                 refs = [i for i in c.idents or [] if i['role'] == 'ref']
-                bound = g.scope_vars(info, c) if c.short_kind in NOTATION else ()
-                gone = [i for i in refs if self._gone(i['name'], c, m, have, opens, bound, idn=i)]
+                gone = self.gone_refs(m, c, have)
                 if c.short_kind in NOTATION and gone:
                     drop.add(c.index)
+                elif (m, c.index) in self.carried and c.index not in kept:
+                    drop.add(c.index)            # in force already: a second one makes it ambiguous
                 elif c.short_kind == 'attribute' and refs and len(gone) == len(refs):
                     drop.add(c.index)
                 elif not _is_local(leanedit.text(info, c.index)) or \
@@ -4413,7 +4426,7 @@ class Carver:
         # its meaning (Hecke 7/8 stub ProbeEuler.pow_mul_sqrt: `variable (p : O)` kept after
         # `local notation "O" => ActualEisensteinCubic.O` went with its target)
         dead_tok = {c.index: _notation_tokens(leanedit.text(info, c.index)) for c in info.commands
-                    if c.index in drop and c.short_kind in NOTATION}
+                    if c.index in drop and c.short_kind in NOTATION and (m, c.index) not in self.carried}
         inst_names = getattr(g, 'instance_names', None) or {}
         reactivated, local_attrs = set(), set()
         for c in info.commands:
@@ -5497,6 +5510,57 @@ def absent_instances(g, plan, name, text):
     return out
 
 
+def _global_notations(g, m):
+    """The commands of module m declaring a global (not local, not scoped) notation."""
+    cache = g.__dict__.setdefault('_global_nota', {})
+    if m not in cache:
+        info = g.infos[m]
+        cache[m] = [c for c in info.commands if c.short_kind in NOTATION and (m, c.index) not in g._scoped_cmds
+                    and not _is_local(leanedit.text(info, c.index))]
+    return cache[m]
+
+
+def _carried_notations(g, plan, bundles, statements=()):
+    """{(module, command index)}: the global notations that the bundles a file imports (`bundles`, those
+    of the statements it imports, and whatever they import) declare. The file must not declare them
+    again: with the notation in force twice, a use elaborates both ways, "Ambiguous term … Possible
+    interpretations" (q888 Def_OAIQ888YS011: Yamabe's `infixr:80 " |>+ " => concatPath`, whose module
+    was split over bundles 002 and 011). A bundle holding part of the module keeps the notation unless
+    it names a declaration out of the bundle's reach (`Carver._drops`), or a bundle it imports has it,
+    and that one is in the closure too."""
+    pos, bimp, _ = _plan_index(plan)
+    names = list(bundles)
+    for st in statements:
+        names += plan['stubs'][st]['bundles']
+    out = set()
+    cache = g.__dict__.setdefault('_nota_kept', {})
+    for i in _bundle_closure(bimp, [pos[n] for n in names]):
+        b = plan['bundles'][i]
+        mods = {g.nodes[k].module for k in b['nodes'] if k in g.nodes}
+        mods = {m for m in mods if _global_notations(g, m)}
+        if not mods:
+            continue
+        key = (b['name'], frozenset(b['nodes']), tuple(b['imports']), tuple(b.get('statements', ())))
+        if key not in cache:
+            cv = Carver(g)
+            cv.external = set(plan.get('external_defs') or ())
+            have = _bundle_reach(g, plan, b)
+            cache[key] = {(m, c.index) for m in mods for c in _global_notations(g, m)
+                          if not cv.gone_refs(m, c, have)}
+        out |= cache[key]
+    return out
+
+
+def _bundle_reach(g, plan, b):
+    """Every public name bundle b's file declares or imports."""
+    keep, sts = set(b['nodes']), list(b.get('statements', ()))
+    avail = _bundle_have(g, plan, b['imports']) | set(sts)
+    avail |= _ext_have(g, plan, _ext_imports(g, plan, keep), b['imports'], sts)
+    for st in sts:
+        avail |= _bundle_have(g, plan, plan['stubs'][st]['bundles'])
+    return g.have_names(keep | avail)
+
+
 def _ext_have(g, plan, own, bundles=(), statements=()):
     """The external definitions a file can name: those of the external bundles it imports itself
     (`own`, its `_ext_imports`) or through a bundle or statement it imports. Not every
@@ -5536,14 +5600,11 @@ def gen_bundle(g, plan, name, collapse_mathlib=True):
     if bad:
         raise CarveError('bundle %s would contain sorry: %s (repair the port first)' % (name, bad))
     sts = list(b.get('statements', ()))
-    avail = _bundle_have(g, plan, b['imports']) | set(sts)
-    avail |= _ext_have(g, plan, _ext_imports(g, plan, keep), b['imports'], sts)
-    for st in sts:
-        avail |= _bundle_have(g, plan, plan['stubs'][st]['bundles'])
     ren = dict(g.collision_renames())
     ren.update(_stmt_renames(g, plan, sts))
-    body = Carver(g).carve(keep, g.have_names(keep | avail), deprivatize=True, rename=ren,
-                         external=plan.get('external_defs') or ())
+    body = Carver(g).carve(keep, _bundle_reach(g, plan, b), deprivatize=True, rename=ren,
+                         external=plan.get('external_defs') or (),
+                         carried=_carried_notations(g, plan, b['imports'], sts))
     hdr = header(g, {g.nodes[k].module for k in keep}, b['imports'],
                  [statement_name(plan, st) for st in sts], collapse_mathlib,
                  extra=_ext_imports(g, plan, keep))
@@ -5557,7 +5618,8 @@ def gen_stub(g, plan, node, collapse_mathlib=True):
     ren = dict(g.collision_renames())
     ren.update(_stmt_renames(g, plan, [node]))
     body = Carver(g).carve({node}, g.have_names({node} | avail), sorry={node}, rename=ren,
-                         external=plan.get('external_defs') or ())
+                         external=plan.get('external_defs') or (),
+                         carried=_carried_notations(g, plan, bs))
     # no comments: a statement's formal_statement freezes at publish and api.call refuses one
     # carrying a comment (the `-- module` markers, OpenAI's comments in kept context lines)
     body = re.sub(r'\n\s*\n(\s*\n)+', '\n\n', '\n'.join(l.rstrip() for l in strip(body).split('\n')))
@@ -5795,7 +5857,8 @@ def gen_piece(g, plan, node, collapse_mathlib=True, mono=False, target_stub=None
     if not proves:
         ren[node] = statement_name(plan, node).rsplit('.', 1)[-1] + '_oai'
     body = Carver(g).carve(keep, g.have_names(keep | avail), rename=ren,
-                         external=plan.get('external_defs') or ())
+                         external=plan.get('external_defs') or (),
+                         carried=_carried_notations(g, plan, p['bundles'], p['imports']))
     hdr = header(g, {g.nodes[k].module for k in keep}, p['bundles'],
                  [statement_name(plan, i) for i in p['imports']], collapse_mathlib,
                  extra=_ext_imports(g, plan, keep))
