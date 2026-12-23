@@ -1168,13 +1168,18 @@ def _simp_semicolon_closer(text):
 def mathlib_token_idents(text):
     """Identifiers that full Mathlib turns into tokens, escaped (oaiq-082: Std-only OpenAI modules, but
     our Compat imports Mathlib): a bare `variables` (Mathlib's command keyword) becomes `«variables»`
-    (dotted `F.variables` is unaffected and names the same field), and an index `c[j]` with a variable
+    (dotted `F.variables` is unaffected and names the same field), a bare `over` becomes `«over»`, and an index `c[j]` with a variable
     `c` becomes `(c)[j]`, since `c[` opens the cycle notation; a `c[1, 2]` with a top-level comma is that
     notation and stays. Read outside comments and literals."""
     from .leantext import code_only
     code, edits = code_only(text), []
     for m in re.finditer(r"(?<![\w'.!?\u2080-\u209c«])variables(?![\w'!?\u2080-\u209c»])", code):
         edits.append((m.start(), m.end(), '«variables»'))
+    # `over` is a keyword once Mathlib.Tactic.Ring.NamePolyVars or .NamePowerVars is imported, which a carved
+    # bundle's merged imports often do (PowerSeries.Substitution): patched by hand in seven carves (q841-q857)
+    if not re.search(r"\bname_(?:poly|power)_vars\b", code):
+        for m in re.finditer(r"(?<![\w'.!?\u2080-\u209c«])over(?![\w'!?\u2080-\u209c»])", code):
+            edits.append((m.start(), m.end(), '«over»'))
     for m in re.finditer(r"(?<![\w'.!?\u2080-\u209c«(])c\[", code):
         depth, j, comma = 0, m.end() - 1, False
         while j < len(code):
@@ -2398,14 +2403,20 @@ def mathlib_moved(module, root=None):
     """Our home of a d13f23b `Mathlib.Basic.<X>` module our Mathlib lacks: `Mathlib.Data.<X>` when that
     exists (`Mathlib.Basic.Real.Basic` is our `Mathlib.Data.Real.Basic`), else None. module_texts
     imports it instead of all of Mathlib (q552: four sunflower modules and their bundle imported all
-    of Mathlib for one `Real`)."""
-    if not module.startswith('Mathlib.Basic.') or mathlib_has(module, root):
+    of Mathlib for one `Real`). Also `Mathlib.Logic.<X>` (`Denumerable`, q844: 144 generated files), and for a
+    file d13f23b split into a directory (`…HasFiniteQuotients.Basic`, `Sites.Sieves.*`; q852, q857) the
+    file itself."""
+    if not module.startswith('Mathlib.') or mathlib_has(module, root):
         return None
-    cand = 'Mathlib.Data.' + module[len('Mathlib.Basic.'):]
     root = root or os.path.join(os.environ.get('P2M_WORKSPACE') or
                                 os.path.expanduser('~/claude/prove2me_workspace'),
                                 '.lake', 'packages', 'mathlib')
-    return cand if os.path.exists(os.path.join(root, *cand.split('.')) + '.lean') else None
+    cands = [module.rsplit('.', 1)[0]] if module.count('.') > 2 else []
+    if module == 'Mathlib.Topology.Algebra.Group.ContinuousDiv':        # `Filter.Tendsto.div_const'` (q852)
+        cands = ['Mathlib.Topology.Algebra.Group.Basic']
+    if module.startswith('Mathlib.Basic.'):
+        cands = [h + module[len('Mathlib.Basic.'):] for h in ('Mathlib.Data.', 'Mathlib.Logic.')]
+    return next((x for x in cands if os.path.exists(os.path.join(root, *x.split('.')) + '.lean')), None)
 
 
 # Mathlib declares `@[default_instance 100]` HMul instances on Matrix and on CStarMatrix (a def equal to Matrix);

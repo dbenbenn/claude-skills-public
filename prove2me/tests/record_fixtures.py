@@ -21,7 +21,7 @@ CARVE_ROOTS = ['CarveDev.Top', 'CarveDev.ShadowA', 'CarveDev.ShadowB', 'CarveDev
                'CarveDev.SimpRflB', 'CarveDev.DupTop', 'CarveDev.SimpTop',
                'CarveDev.NotaVar', 'CarveDev.CoeLocal', 'CarveDev.UnivMax', 'CarveDev.LocalFor',
                'CarveDev.NamedNota', 'CarveDev.ExpUse', 'CarveDev.AttrReg', 'CarveDev.InstPriv', 'CarveDev.InstPre',
-               'CarveDev.NsDeadA', 'CarveDev.NsDead']
+               'CarveDev.NsDeadA', 'CarveDev.NsDead', 'CarveDev.AttrScope']
 REPLAYED = ['Structure', 'Broken', 'Notation', 'Rewire', 'Audit', 'Scope', 'Alias', 'Variable', 'ScopedVariable', 'SelectiveOpen']
 
 

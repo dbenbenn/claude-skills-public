@@ -352,6 +352,11 @@ def _is_local(text):
         '[local ' in text or '[scoped ' in text
 
 
+def _scoped_attribute(text):
+    """An `attribute [scoped …] X` command: in force wherever its namespace is opened, so it outlives its block."""
+    return bool(re.match(r'\s*attribute\s*\[\s*scoped\b', text))
+
+
 # a declaration's modifiers, in any order: Lean writes `private noncomputable` (q359: the patterns read only
 # `noncomputable private`, so no `private noncomputable instance` was taken for one)
 MODIFIERS = rb'(?:(?:private|protected|public|noncomputable|unsafe|partial|nonrec)\s+)*'
@@ -388,7 +393,10 @@ ANY_INSTANCE = re.compile(rb'(?:/--.*?-/\s*)?(?:@\[[^\]]*\]\s*)?' + MODIFIERS +
 def _anonymous_instance(info, c):
     """Byte offset where an anonymous `instance` command's name goes, else None."""
     t = info.text_bytes
-    mt = ANY_INSTANCE.match(t, c.start.byte, c.end.byte)
+    start = c.start.byte
+    for h in getattr(c, 'heads', None) or ():       # `attribute [local simp] x in instance : C` (q848, q857)
+        start = max(start, _skip_ws(t, h['end']))
+    mt = ANY_INSTANCE.match(t, start, c.end.byte)
     if not mt:
         return None
     nxt = t[_skip_ws(t, mt.end()):_skip_ws(t, mt.end()) + 3].decode('utf-8', 'ignore')[:1]
@@ -4146,7 +4154,12 @@ class Carver:
                     drop.add(c.index)
                 elif c.short_kind == 'attribute' and refs and len(gone) == len(refs):
                     drop.add(c.index)
-                elif not _is_local(leanedit.text(info, c.index)):
+                elif not _is_local(leanedit.text(info, c.index)) or \
+                        _scoped_attribute(strip(leanedit.text(info, c.index))):
+                    # (a scoped one names what `open scoped` of its namespace turns on: dropped with its
+                    # block, `namespace LaurentSeries attribute [scoped instance low]
+                    # HahnSeries.powerSeriesAlgebra end`, every later `open` found Mathlib's instance;
+                    # q841, q846, q848, q857)
                     keep_global.add(c.index)
             elif c.short_kind == 'openPrivate':
                 # Batteries' `open private x from Solutions.F.M` names a port module, which a carved
@@ -4704,6 +4717,11 @@ class Carver:
                     if a.split() and a.split()[0] == 'local' and len(a.split()) > 1]
             if not locs or not _is_decl_command(vc) or vc.short_kind == 'attribute':
                 continue
+            # LeanInfo's attrs of `attribute [local instance] X in lemma Y` hold the head's attribute, which
+            # is X's: Y was re-activated as an instance ("should not be an instance"; q841, q844, q857)
+            stop = vc.value_start.byte if vc.value_start else vc.end.byte
+            if not re.search(r'@\[[^\]]*\blocal\b', strip(info.text_bytes[vc.start.byte:stop].decode('utf-8', 'replace'))):
+                continue
             k = g.cmd_node.get((m, vi))
             if not k or k in self.keep or not instance_imported(k, have, self.rename):
                 continue
@@ -4952,9 +4970,12 @@ class Carver:
         rename = rename or {}
         inside = (lambda i: span[0] <= i['start'] < span[1]) if span else (lambda i: True)
         targets = []
+        # with the namespaces already open: `open A.B` then `open Gauge hiding height` names A.B.Gauge, and
+        # `height`, not carved, stayed in the list ("Unknown constant", nothing opened; q844, q845, q857)
+        opened = g.scope_opens(info, c, m)
         for i in c.idents or []:
             if i['role'] == 'open' and inside(i):
-                targets += g.open_targets(i['name'], c.namespace, m)
+                targets += g.open_targets(i['name'], c.namespace, m, opened)
         edits, prev = [], None
         for i in c.idents or []:
             if i['role'] != 'hiding' or not inside(i):
@@ -5110,8 +5131,13 @@ class Carver:
                        self._gone(i['name'], c, m, have, opens, idn=i)]
                 if refs and len(bad) == len(refs):
                     cut.append(span)
-                else:
-                    edits += [(i['start'], _skip_ws(t, i['end']), '') for i in bad]
+                elif bad:
+                    # `omit [IsOpenImmersion i] in` with `i` gone loses the whole binder (q857)
+                    cuts, empty = _binder_cut_edits(t, span[0], span[1], bad)
+                    if empty:
+                        cut.append(span)
+                    else:
+                        edits += cuts
             elif hk == 'open':
                 r = self._open(info, c, m, alive, span)
                 if r is None:

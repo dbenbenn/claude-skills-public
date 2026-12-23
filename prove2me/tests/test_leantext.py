@@ -98,3 +98,14 @@ def test_longest_line():
     from p2mlib.leantext import longest_line
     assert longest_line('a\n' + 'b' * 30 + '\n' + 'c' * 40 + '\nd', limit=25) == (3, 40)
     assert longest_line('short\nlines', limit=25) is None
+
+
+def test_wrap_long_lines_never_breaks_directly_in_a_have_value():
+    # q844, q857: `(have this := @f (…) (…) … ; this)` on a 129k-character line got a continuation left of the `have`
+    # column, and the term ended there ("unexpected token ';'")
+    from p2mlib.leantext import wrap_long_lines
+    for kw in ('have this :=', 'let x :=', 'show P from', 'suffices h : P from'):
+        val = '(%s @f %s ; this)' % (kw, ' '.join(['(g a)'] * 400))
+        line = 'lemma m : P := @h %s %s' % (val, '(' + ' '.join(['(g a)'] * 4000) + ')')
+        out, left = wrap_long_lines(line, limit=20000, width=1500)
+        assert left == [] and val in out, kw

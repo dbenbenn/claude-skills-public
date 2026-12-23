@@ -1,5 +1,6 @@
 {"dup":true,"i":false,"k":"theorem","m":"CarveDev.DupA","n":"CD.Dup.bound","p":true,"r":null,"s":false,"t":[],"u":[],"v":[]}
 {"dup":true,"i":false,"k":"theorem","m":"CarveDev.InstB","n":"CD.LI.instPropCOfNatNat","p":true,"r":null,"s":false,"t":["CD.LI.PropC"],"u":[],"v":["CD.LI.PropC.mk"]}
+{"i":false,"k":"ctor","m":"CarveDev.AttrScope","n":"CD.AS.K.mk","p":false,"r":[14,6,14,7],"s":false,"t":["CD.AS.K"],"u":[],"v":[]}
 {"i":false,"k":"ctor","m":"CarveDev.Base","n":"CD.Space.mk","p":false,"r":[11,10,11,15],"s":false,"t":["CD.Space"],"u":[],"v":[]}
 {"i":false,"k":"ctor","m":"CarveDev.Base","n":"CD.Wide.mk","p":false,"r":[38,10,38,14],"s":false,"t":["CD.Wide"],"u":[],"v":[]}
 {"i":false,"k":"ctor","m":"CarveDev.Coer","n":"CD.Co.Fn.mk","p":false,"r":[24,10,24,12],"s":false,"t":["CD.Co.Fn"],"u":[],"v":[]}
@@ -33,6 +34,14 @@
 {"i":false,"k":"def","m":"CarveDev.Alt","n":"CD.Mac.useMac","p":false,"r":[16,0,16,28],"s":false,"t":[],"u":[],"v":[]}
 {"i":false,"k":"def","m":"CarveDev.AttrReg","n":"CD.AR.R","p":false,"r":[10,0,10,33],"s":false,"t":[],"u":[],"v":[]}
 {"i":false,"k":"def","m":"CarveDev.AttrReg","n":"CD.AR.S","p":false,"r":[12,0,12,33],"s":false,"t":[],"u":[],"v":[]}
+{"i":false,"k":"def","m":"CarveDev.AttrScope","n":"CD.AS.K.casesOn","p":false,"r":[14,0,15,11],"s":false,"t":["CD.AS.K","CD.AS.K.mk"],"u":["u"],"v":["CD.AS.K","CD.AS.K.mk","CD.AS.K.rec"]}
+{"i":false,"k":"def","m":"CarveDev.AttrScope","n":"CD.AS.K.ctorIdx","p":false,"r":null,"s":false,"t":["CD.AS.K"],"u":[],"v":["CD.AS.K"]}
+{"i":false,"k":"def","m":"CarveDev.AttrScope","n":"CD.AS.K.mk.noConfusion","p":false,"r":[14,6,14,7],"s":false,"t":["CD.AS.K","CD.AS.K.mk"],"u":["u"],"v":["CD.AS.K","CD.AS.K.mk","CD.AS.K.noConfusion"]}
+{"i":false,"k":"def","m":"CarveDev.AttrScope","n":"CD.AS.K.noConfusion","p":false,"r":[14,0,15,11],"s":false,"t":["CD.AS.K","CD.AS.K.noConfusionType"],"u":["u"],"v":["CD.AS.K","CD.AS.K.casesOn","CD.AS.K.noConfusionType"]}
+{"i":false,"k":"def","m":"CarveDev.AttrScope","n":"CD.AS.K.noConfusionType","p":false,"r":null,"s":false,"t":["CD.AS.K"],"u":["u"],"v":["CD.AS.K","CD.AS.K.casesOn"]}
+{"i":false,"k":"def","m":"CarveDev.AttrScope","n":"CD.AS.K.recOn","p":false,"r":[14,0,15,11],"s":false,"t":["CD.AS.K","CD.AS.K.mk"],"u":["u"],"v":["CD.AS.K","CD.AS.K.mk","CD.AS.K.rec"]}
+{"i":false,"k":"def","m":"CarveDev.AttrScope","n":"CD.AS.K.val","p":false,"r":[15,2,15,5],"s":false,"t":["CD.AS.K"],"u":[],"v":["CD.AS.K"]}
+{"i":false,"k":"def","m":"CarveDev.AttrScope","n":"CD.AS.kNat","p":false,"r":[17,0,17,23],"s":false,"t":["CD.AS.K"],"u":[],"v":["CD.AS.K.mk"]}
 {"i":false,"k":"def","m":"CarveDev.Base","n":"CD.Aux.auxOnly","p":false,"r":[108,0,108,22],"s":false,"t":[],"u":[],"v":[]}
 {"i":false,"k":"def","m":"CarveDev.Base","n":"CD.Int.cdId","p":false,"r":[64,0,65,43],"s":false,"t":[],"u":[],"v":[]}
 {"i":false,"k":"def","m":"CarveDev.Base","n":"CD.Perm.cdPerm","p":false,"r":[99,0,99,21],"s":false,"t":[],"u":[],"v":[]}
@@ -314,6 +323,7 @@
 {"i":false,"k":"def","m":"CarveDev.SimpRflA","n":"CD.SR.f","p":false,"r":[10,0,10,30],"s":false,"t":[],"u":[],"v":[]}
 {"i":false,"k":"def","m":"CarveDev.SimpRflA","n":"CD.SR.g","p":false,"r":[12,0,12,30],"s":false,"t":[],"u":[],"v":[]}
 {"i":false,"k":"def","m":"CarveDev.Top","n":"CD.Aux.laterConst","p":false,"r":[44,0,44,25],"s":false,"t":[],"u":[],"v":[]}
+{"i":false,"k":"inductive","m":"CarveDev.AttrScope","n":"CD.AS.K","p":false,"r":[14,0,15,11],"s":false,"t":[],"u":[],"v":["CD.AS.K.mk"]}
 {"i":false,"k":"inductive","m":"CarveDev.Base","n":"CD.Space","p":false,"r":[10,0,13,14],"s":false,"t":[],"u":[],"v":["CD.Space.mk"]}
 {"i":false,"k":"inductive","m":"CarveDev.Base","n":"CD.Wide","p":false,"r":[37,0,39,9],"s":false,"t":[],"u":[],"v":["CD.Wide.mk"]}
 {"i":false,"k":"inductive","m":"CarveDev.Coer","n":"CD.Co.Fn","p":false,"r":[24,0,25,19],"s":false,"t":[],"u":[],"v":["CD.Co.Fn.mk"]}
@@ -341,6 +351,7 @@
 {"i":false,"k":"inductive","m":"CarveDev.LocalCtx","n":"CD.LC.Tower","p":false,"r":[23,0,24,31],"s":false,"t":["CD.LC.Act"],"u":[],"v":["CD.LC.Tower.mk"]}
 {"i":false,"k":"inductive","m":"CarveDev.LocalCtx","n":"CD.LC.Wc","p":false,"r":[17,0,18,9],"s":false,"t":[],"u":[],"v":["CD.LC.Wc.mk"]}
 {"i":false,"k":"inductive","m":"CarveDev.NotaVar","n":"CD.NV.R","p":false,"r":[15,0,17,12],"s":false,"t":[],"u":[],"v":["CD.NV.R.mk"]}
+{"i":false,"k":"rec","m":"CarveDev.AttrScope","n":"CD.AS.K.rec","p":false,"r":[14,0,15,11],"s":false,"t":["CD.AS.K","CD.AS.K.mk"],"u":["u"],"v":[]}
 {"i":false,"k":"rec","m":"CarveDev.Base","n":"CD.Space.rec","p":false,"r":[10,0,13,14],"s":false,"t":["CD.Space","CD.Space.mk"],"u":["u"],"v":[]}
 {"i":false,"k":"rec","m":"CarveDev.Base","n":"CD.Wide.rec","p":false,"r":[37,0,39,9],"s":false,"t":["CD.Wide","CD.Wide.mk"],"u":["u"],"v":[]}
 {"i":false,"k":"rec","m":"CarveDev.Coer","n":"CD.Co.Fn.rec","p":false,"r":[24,0,25,19],"s":false,"t":["CD.Co.Fn","CD.Co.Fn.mk"],"u":["u"],"v":[]}
@@ -374,6 +385,8 @@
 {"i":false,"k":"theorem","m":"CarveDev.AttrReg","n":"CD.AR.useR","p":true,"r":[24,0,24,52],"s":false,"t":["CD.AR.R"],"u":[],"v":["CD.AR.R","CD.AR.R.flip"]}
 {"i":false,"k":"theorem","m":"CarveDev.AttrReg","n":"CD.AR.useRS","p":true,"r":[30,0,30,75],"s":false,"t":["CD.AR.R","CD.AR.S"],"u":[],"v":["CD.AR.R","CD.AR.S","CD.AR.useR","CD.AR.useS"]}
 {"i":false,"k":"theorem","m":"CarveDev.AttrReg","n":"CD.AR.useS","p":true,"r":[28,0,28,52],"s":false,"t":["CD.AR.S"],"u":[],"v":["CD.AR.S","CD.AR.S.flip"]}
+{"i":false,"k":"theorem","m":"CarveDev.AttrScope","n":"CD.AS.later","p":true,"r":[22,0,22,51],"s":false,"t":["CD.AS.kNat","CD.AS.K.val"],"u":[],"v":["CD.AS.kNat","CD.AS.useHead","CD.AS.K.val"]}
+{"i":false,"k":"theorem","m":"CarveDev.AttrScope","n":"CD.AS.useHead","p":true,"r":[20,0,20,38],"s":false,"t":["CD.AS.kNat","CD.AS.K.val"],"u":[],"v":["CD.AS.kNat","CD.AS.K.val"]}
 {"i":false,"k":"theorem","m":"CarveDev.Base","n":"CD.Aux.aux_eq","p":true,"r":[114,0,114,31],"s":false,"t":["CD.Aux.auxOnly"],"u":[],"v":["CD.Aux.auxOnly"]}
 {"i":false,"k":"theorem","m":"CarveDev.Base","n":"CD.Pkg.succ_le_succ","p":true,"r":[103,0,103,60],"s":false,"t":[],"u":[],"v":[]}
 {"i":false,"k":"theorem","m":"CarveDev.Base","n":"CD.Space.mk.inj","p":true,"r":null,"s":false,"t":["CD.Space","CD.Space.mk"],"u":[],"v":["CD.Space","CD.Space.mk","CD.Space.mk.noConfusion"]}
@@ -585,6 +598,7 @@
 {"imports":["Init","Init","CarveDev.SimpLate","CarveDev.SimpUse"],"module":"CarveDev.SimpTop"}
 {"imports":["Init","Init","CarveDev.SimpRflA"],"module":"CarveDev.SimpRflB"}
 {"imports":["Init","Init"],"module":"CarveDev.AttrReg"}
+{"imports":["Init","Init"],"module":"CarveDev.AttrScope"}
 {"imports":["Init","Init"],"module":"CarveDev.Base"}
 {"imports":["Init","Init"],"module":"CarveDev.CoeLocal"}
 {"imports":["Init","Init"],"module":"CarveDev.Coer"}

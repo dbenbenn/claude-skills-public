@@ -592,8 +592,10 @@ _SPACE = '\x01'
 _WRAP_OPEN = {'(': ')', '⟨': '⟩', '[': ']'}
 _WRAP_CLOSE = {v: k for k, v in _WRAP_OPEN.items()}
 _OTHER_OPEN = {'{': '}'}
-# a column-sensitive block may start inside brackets (a `by` tactic sequence, `match` alternatives, `do`)
-_POSITIONAL = re.compile(r"(?<![\w'.!?₀-ₜ])(by|do|match|calc|where|termination_by|decreasing_by|fun\s*\|)"
+# a column-sensitive block may start inside brackets (a `by` tactic sequence, `match` alternatives, `do`; a
+# `have`/`let`/`show`/`suffices` value, parsed under `withPosition`: a continuation left of the keyword ended the
+# term there, "unexpected token ';'", q844, q857)
+_POSITIONAL = re.compile(r"(?<![\w'.!?₀-ₜ])(by|do|match|calc|where|have|let|show|suffices|termination_by|decreasing_by|fun\s*\|)"
                          r"(?![\w'!?₀-ₜ])|\|")
 
 

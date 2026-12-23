@@ -4803,7 +4803,7 @@ def _open_list_fixture(text, names):
         a = text.index(n.encode(), pos)
         idents.append({'role': 'hiding', 'name': n, 'start': a, 'end': a + len(n)})
         pos = a + len(n)
-    g = NS(open_targets=lambda tok, ns, m, opened=(): ['NS'],
+    g = NS(open_targets=lambda tok, ns, m, opened=(): ['NS'], scope_opens=lambda info, c, m: [],
            pub={'NS.' + n: ['NS.' + n] for n in names})
     cv = C.Carver.__new__(C.Carver)
     cv.g = g
@@ -4851,3 +4851,64 @@ def test_open_in_head_lists_take_the_rename_of_a_promoted_name():
     cv._pin_edits = lambda *args: []
     edits = cv._decl_edits(info, c, 'M', have, set(), [], set(), False, False, rename)
     assert _apply_edits(text, edits) == 'open NS (a sSt_q837l) in\ntheorem t : True := trivial\n'
+
+
+# ---------------------------------------------------------------- context misses of the family 382-383 carves (2026-12)
+
+def test_open_hiding_resolves_through_the_namespaces_already_open():
+    # q845: `open A.B` … `open Gauge hiding height` with A.B.Gauge.height not carved kept `height`
+    text = b'open NS hiding height\n'
+    cv, info, c = _open_list_fixture(text, ['height'])
+    cv.g.scope_opens = lambda info, c, m: ['A.B']
+    cv.g.open_targets = lambda tok, ns, m, opened=(): [o + '.' + tok for o in opened]
+    cv.g.pub = {'A.B.NS.height': ['A.B.NS.height']}
+    assert _apply_edits(text, cv._hiding_edits(info, c, 'M', set())).strip() == 'open NS hiding'
+
+
+def test_an_anonymous_instance_behind_an_in_head_is_named():
+    # q848, q857: `attribute [local simp] x in instance : C` stayed anonymous in the carved file
+    from types import SimpleNamespace as N
+    head, inst = b'attribute [local simp] x in\n', b'noncomputable instance'
+    b = head + inst + b' : C := y'
+    c = N(start=N(byte=0), end=N(byte=len(b)), heads=[{'kind': 'attribute', 'start': 0, 'end': len(head) - 1}])
+    assert C._anonymous_instance(N(text_bytes=b), c) == len(head + inst)
+
+
+def test_scoped_attribute_commands_are_told_from_local_ones():
+    assert C._scoped_attribute('attribute [scoped instance low] HahnSeries.powerSeriesAlgebra\n')
+    assert not C._scoped_attribute('attribute [local instance] X\n')
+    assert not C._scoped_attribute('attribute [local instance] X in\nlemma y : True := trivial')
+
+
+def test_an_omit_head_loses_the_whole_binder_of_a_dropped_variable():
+    # q857: `omit [CommRing R] [IsOpenImmersion i] in` with `i` gone became `[IsOpenImmersion ]`
+    from types import SimpleNamespace as N
+    head = b'omit [CommRing R] [IsOpenImmersion i] in'
+    t = head + b'\nlemma x : True := trivial'
+    ids = [{'role': 'ref', 'name': n.decode(), 'start': head.index(n), 'end': head.index(n) + len(n)}
+           for n in (b'CommRing', b'R', b'IsOpenImmersion', b'i]')]
+    ids[-1].update(name='i', end=ids[-1]['start'] + 1)
+    cv = C.Carver.__new__(C.Carver)
+    cv.g = N()
+    cv._gone = lambda *a, **k: False
+    cv._rename_edits = cv._pin_edits = lambda *a, **k: []
+    c = N(heads=[{'kind': 'Lean.Parser.Command.omit', 'start': 0, 'end': len(head)}], idents=ids, namespace='',
+          private=None, doc=None, value_start=None, end=N(byte=len(t)))
+    try:
+        edits = cv._decl_edits(N(text_bytes=t), c, 'M', set(), set(), [], {'i'}, False, False, {})
+    except AttributeError as e:
+        pytest.fail(str(e))
+    assert _apply_edits(t, edits).startswith('omit [CommRing R] in')
+
+
+def test_a_scoped_attribute_on_a_library_constant_stays_with_its_namespace(g):
+    keep = {'CD.AS.K', 'CD.AS.kNat'}
+    txt = C.Carver(g).carve(keep, g.have_names(keep))
+    assert re.search(r'namespace CD\.ASc\s+attribute \[scoped instance low\] instInhabitedNat\s+end CD\.ASc', txt), txt
+
+
+def test_an_in_heads_local_attribute_is_not_the_declarations_own(g):
+    # a file that declares `later` and imports the rest
+    keep = {'CD.AS.later'}
+    txt = C.Carver(g).carve(keep, g.have_names(g.closure(keep)))
+    assert 'theorem later' in txt and 'useHead\n' not in txt.replace('useHead.symm', ''), txt

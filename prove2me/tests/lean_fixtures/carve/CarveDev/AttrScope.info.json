@@ -1,0 +1,863 @@
+{
+ "commands": [
+  {
+   "attrs": [],
+   "context": [
+    {
+     "cmds": [],
+     "opener": null
+    }
+   ],
+   "declares": [],
+   "declares_kinds": [],
+   "end": {
+    "byte": 516,
+    "col": 94,
+    "line": 6
+   },
+   "heads": [],
+   "idents": [],
+   "ids": [],
+   "inst_keys": [],
+   "insts": [],
+   "kind": "Lean.Parser.Command.moduleDoc",
+   "kinds_used": [],
+   "names": [],
+   "namespace": "",
+   "opens": [],
+   "resolved": [],
+   "sig_insts": [],
+   "sig_used_keys": [],
+   "start": {
+    "byte": 0,
+    "col": 0,
+    "line": 1
+   },
+   "used_keys": []
+  },
+  {
+   "attrs": [],
+   "context": [
+    {
+     "cmds": [],
+     "opener": null
+    }
+   ],
+   "declares": [],
+   "declares_kinds": [],
+   "end": {
+    "byte": 534,
+    "col": 16,
+    "line": 8
+   },
+   "heads": [],
+   "idents": [
+    {
+     "end": 534,
+     "name": "CD.ASc",
+     "role": "scope",
+     "start": 528
+    }
+   ],
+   "ids": [],
+   "inst_keys": [],
+   "insts": [],
+   "kind": "Lean.Parser.Command.namespace",
+   "kinds_used": [],
+   "names": [],
+   "namespace": "",
+   "opens": [],
+   "resolved": [],
+   "sig_insts": [],
+   "sig_used_keys": [],
+   "start": {
+    "byte": 518,
+    "col": 0,
+    "line": 8
+   },
+   "used_keys": []
+  },
+  {
+   "attrs": [
+    "scoped instance low"
+   ],
+   "context": [
+    {
+     "cmds": [],
+     "opener": null
+    },
+    {
+     "cmds": [],
+     "opener": 1
+    }
+   ],
+   "declares": [],
+   "declares_kinds": [],
+   "end": {
+    "byte": 583,
+    "col": 48,
+    "line": 9
+   },
+   "heads": [],
+   "idents": [
+    {
+     "end": 583,
+     "name": "instInhabitedNat",
+     "role": "ref",
+     "start": 567
+    }
+   ],
+   "ids": [],
+   "inst_keys": [
+    "Inhabited Nat"
+   ],
+   "insts": [],
+   "kind": "Lean.Parser.Command.attribute",
+   "kinds_used": [],
+   "names": [],
+   "namespace": "CD.ASc",
+   "opens": [],
+   "resolved": [
+    [
+     567,
+     583,
+     "instInhabitedNat"
+    ]
+   ],
+   "sig_insts": [],
+   "sig_used_keys": [],
+   "start": {
+    "byte": 535,
+    "col": 0,
+    "line": 9
+   },
+   "used_keys": []
+  },
+  {
+   "attrs": [],
+   "context": [
+    {
+     "cmds": [],
+     "opener": null
+    },
+    {
+     "cmds": [],
+     "opener": 1
+    }
+   ],
+   "declares": [],
+   "declares_kinds": [],
+   "end": {
+    "byte": 594,
+    "col": 10,
+    "line": 10
+   },
+   "heads": [],
+   "idents": [
+    {
+     "end": 594,
+     "name": "CD.ASc",
+     "role": "scope",
+     "start": 588
+    }
+   ],
+   "ids": [],
+   "inst_keys": [],
+   "insts": [],
+   "kind": "Lean.Parser.Command.end",
+   "kinds_used": [],
+   "names": [],
+   "namespace": "CD.ASc",
+   "opens": [],
+   "resolved": [],
+   "sig_insts": [],
+   "sig_used_keys": [],
+   "start": {
+    "byte": 584,
+    "col": 0,
+    "line": 10
+   },
+   "used_keys": []
+  },
+  {
+   "attrs": [],
+   "context": [
+    {
+     "cmds": [],
+     "opener": null
+    }
+   ],
+   "declares": [],
+   "declares_kinds": [],
+   "end": {
+    "byte": 611,
+    "col": 15,
+    "line": 12
+   },
+   "heads": [],
+   "idents": [
+    {
+     "end": 611,
+     "name": "CD.AS",
+     "role": "scope",
+     "start": 606
+    }
+   ],
+   "ids": [],
+   "inst_keys": [],
+   "insts": [],
+   "kind": "Lean.Parser.Command.namespace",
+   "kinds_used": [],
+   "names": [],
+   "namespace": "",
+   "opens": [],
+   "resolved": [],
+   "sig_insts": [],
+   "sig_used_keys": [],
+   "start": {
+    "byte": 596,
+    "col": 0,
+    "line": 12
+   },
+   "used_keys": []
+  },
+  {
+   "attrs": [],
+   "context": [
+    {
+     "cmds": [],
+     "opener": null
+    },
+    {
+     "cmds": [],
+     "opener": 4
+    }
+   ],
+   "decl_kind": "Lean.Parser.Command.structure",
+   "declares": [
+    [
+     "CD.AS.K.val",
+     "",
+     []
+    ],
+    [
+     "CD.AS.K",
+     "",
+     []
+    ]
+   ],
+   "declares_kinds": [],
+   "end": {
+    "byte": 650,
+    "col": 11,
+    "line": 15
+   },
+   "heads": [],
+   "idents": [
+    {
+     "end": 620,
+     "name": "K",
+     "role": "decl",
+     "start": 619
+    },
+    {
+     "end": 624,
+     "name": "α",
+     "role": "binder",
+     "start": 622
+    },
+    {
+     "end": 644,
+     "name": "val",
+     "role": "ref",
+     "start": 641
+    },
+    {
+     "end": 650,
+     "name": "Nat",
+     "role": "ref",
+     "start": 647
+    }
+   ],
+   "ids": [
+    {
+     "end": {
+      "byte": 620,
+      "col": 7,
+      "line": 14
+     },
+     "start": {
+      "byte": 619,
+      "col": 6,
+      "line": 14
+     }
+    }
+   ],
+   "inst_keys": [],
+   "insts": [],
+   "kind": "Lean.Parser.Command.declaration",
+   "kinds_used": [],
+   "names": [
+    "CD.AS.K"
+   ],
+   "namespace": "CD.AS",
+   "opens": [],
+   "resolved": [
+    [
+     619,
+     620,
+     "",
+     "b"
+    ],
+    [
+     619,
+     620,
+     "CD.AS.K",
+     "b"
+    ],
+    [
+     622,
+     624,
+     "",
+     "b"
+    ],
+    [
+     641,
+     644,
+     "CD.AS.K.val",
+     "b"
+    ],
+    [
+     647,
+     650,
+     "Nat"
+    ]
+   ],
+   "sig_insts": [],
+   "sig_used_keys": [],
+   "start": {
+    "byte": 613,
+    "col": 0,
+    "line": 14
+   },
+   "used_keys": []
+  },
+  {
+   "attrs": [],
+   "context": [
+    {
+     "cmds": [],
+     "opener": null
+    },
+    {
+     "cmds": [],
+     "opener": 4
+    }
+   ],
+   "decl_kind": "Lean.Parser.Command.definition",
+   "declares": [
+    [
+     "CD.AS.kNat",
+     "",
+     []
+    ]
+   ],
+   "declares_kinds": [],
+   "end": {
+    "byte": 679,
+    "col": 23,
+    "line": 17
+   },
+   "heads": [],
+   "idents": [
+    {
+     "end": 660,
+     "name": "kNat",
+     "role": "decl",
+     "start": 656
+    },
+    {
+     "end": 664,
+     "name": "K",
+     "role": "ref",
+     "start": 663
+    },
+    {
+     "end": 668,
+     "name": "Nat",
+     "role": "ref",
+     "start": 665
+    }
+   ],
+   "ids": [
+    {
+     "end": {
+      "byte": 660,
+      "col": 8,
+      "line": 17
+     },
+     "start": {
+      "byte": 656,
+      "col": 4,
+      "line": 17
+     }
+    }
+   ],
+   "inst_keys": [
+    "OfNat Nat"
+   ],
+   "insts": [],
+   "kind": "Lean.Parser.Command.declaration",
+   "kinds_used": [],
+   "names": [
+    "CD.AS.kNat"
+   ],
+   "namespace": "CD.AS",
+   "opens": [],
+   "resolved": [
+    [
+     656,
+     660,
+     "CD.AS.kNat",
+     "b"
+    ],
+    [
+     656,
+     660,
+     "",
+     "b"
+    ],
+    [
+     663,
+     664,
+     "CD.AS.K"
+    ],
+    [
+     665,
+     668,
+     "Nat"
+    ]
+   ],
+   "sig_insts": [],
+   "sig_used_keys": [],
+   "start": {
+    "byte": 652,
+    "col": 0,
+    "line": 17
+   },
+   "used_keys": [
+    "CD.AS.K"
+   ],
+   "value_start": {
+    "byte": 669,
+    "col": 17,
+    "line": 17
+   }
+  },
+  {
+   "attrs": [
+    "local instance"
+   ],
+   "context": [
+    {
+     "cmds": [],
+     "opener": null
+    },
+    {
+     "cmds": [],
+     "opener": 4
+    }
+   ],
+   "decl_kind": "Lean.Parser.Command.theorem",
+   "declares": [
+    [
+     "CD.AS.useHead",
+     "",
+     []
+    ]
+   ],
+   "declares_kinds": [],
+   "end": {
+    "byte": 754,
+    "col": 38,
+    "line": 20
+   },
+   "heads": [
+    {
+     "end": 716,
+     "kind": "Lean.Parser.Command.attribute",
+     "start": 681
+    }
+   ],
+   "idents": [
+    {
+     "end": 712,
+     "name": "kNat",
+     "role": "ref",
+     "start": 708
+    },
+    {
+     "end": 731,
+     "name": "useHead",
+     "role": "decl",
+     "start": 724
+    },
+    {
+     "end": 739,
+     "name": "K.val",
+     "role": "ref",
+     "start": 734
+    },
+    {
+     "end": 743,
+     "name": "Nat",
+     "role": "ref",
+     "start": 740
+    },
+    {
+     "end": 754,
+     "name": "rfl",
+     "role": "ref",
+     "start": 751
+    }
+   ],
+   "ids": [
+    {
+     "end": {
+      "byte": 731,
+      "col": 15,
+      "line": 20
+     },
+     "start": {
+      "byte": 724,
+      "col": 8,
+      "line": 20
+     }
+    }
+   ],
+   "inner_kind": "Lean.Parser.Command.declaration",
+   "inst_keys": [
+    "OfNat Nat"
+   ],
+   "insts": [],
+   "kind": "Lean.Parser.Command.in",
+   "kinds_used": [],
+   "names": [
+    "CD.AS.useHead"
+   ],
+   "namespace": "CD.AS",
+   "opens": [],
+   "resolved": [
+    [
+     708,
+     712,
+     "CD.AS.kNat"
+    ],
+    [
+     724,
+     731,
+     "",
+     "b"
+    ],
+    [
+     724,
+     731,
+     "CD.AS.useHead",
+     "b"
+    ],
+    [
+     734,
+     739,
+     "CD.AS.K.val"
+    ],
+    [
+     740,
+     743,
+     "Nat"
+    ],
+    [
+     751,
+     754,
+     "rfl"
+    ]
+   ],
+   "sig_insts": [],
+   "sig_used_keys": [
+    "CD.AS.K Nat"
+   ],
+   "start": {
+    "byte": 681,
+    "col": 0,
+    "line": 19
+   },
+   "used_keys": [
+    "CD.AS.K Nat"
+   ],
+   "value_start": {
+    "byte": 748,
+    "col": 32,
+    "line": 20
+   }
+  },
+  {
+   "attrs": [],
+   "context": [
+    {
+     "cmds": [],
+     "opener": null
+    },
+    {
+     "cmds": [],
+     "opener": 4
+    }
+   ],
+   "decl_kind": "Lean.Parser.Command.theorem",
+   "declares": [
+    [
+     "CD.AS.later",
+     "",
+     []
+    ]
+   ],
+   "declares_kinds": [],
+   "end": {
+    "byte": 807,
+    "col": 51,
+    "line": 22
+   },
+   "heads": [],
+   "idents": [
+    {
+     "end": 769,
+     "name": "later",
+     "role": "decl",
+     "start": 764
+    },
+    {
+     "end": 782,
+     "name": "K.val",
+     "role": "ref",
+     "start": 777
+    },
+    {
+     "end": 786,
+     "name": "Nat",
+     "role": "ref",
+     "start": 783
+    },
+    {
+     "end": 791,
+     "name": "kNat",
+     "role": "ref",
+     "start": 787
+    },
+    {
+     "end": 807,
+     "name": "useHead.symm",
+     "role": "ref",
+     "start": 795
+    }
+   ],
+   "ids": [
+    {
+     "end": {
+      "byte": 769,
+      "col": 13,
+      "line": 22
+     },
+     "start": {
+      "byte": 764,
+      "col": 8,
+      "line": 22
+     }
+    }
+   ],
+   "inst_keys": [
+    "OfNat Nat"
+   ],
+   "insts": [],
+   "kind": "Lean.Parser.Command.declaration",
+   "kinds_used": [],
+   "names": [
+    "CD.AS.later"
+   ],
+   "namespace": "CD.AS",
+   "opens": [],
+   "resolved": [
+    [
+     764,
+     769,
+     "CD.AS.later",
+     "b"
+    ],
+    [
+     764,
+     769,
+     "",
+     "b"
+    ],
+    [
+     777,
+     782,
+     "CD.AS.K.val"
+    ],
+    [
+     783,
+     786,
+     "Nat"
+    ],
+    [
+     787,
+     791,
+     "CD.AS.kNat"
+    ],
+    [
+     795,
+     802,
+     "CD.AS.useHead"
+    ],
+    [
+     795,
+     807,
+     "Eq.symm"
+    ],
+    [
+     803,
+     807,
+     "Eq.symm"
+    ]
+   ],
+   "sig_insts": [],
+   "sig_used_keys": [
+    "CD.AS.K Nat"
+   ],
+   "start": {
+    "byte": 756,
+    "col": 0,
+    "line": 22
+   },
+   "used_keys": [
+    "CD.AS.K Nat"
+   ],
+   "value_start": {
+    "byte": 792,
+    "col": 36,
+    "line": 22
+   }
+  },
+  {
+   "attrs": [],
+   "context": [
+    {
+     "cmds": [],
+     "opener": null
+    },
+    {
+     "cmds": [],
+     "opener": 4
+    }
+   ],
+   "declares": [],
+   "declares_kinds": [],
+   "end": {
+    "byte": 818,
+    "col": 9,
+    "line": 24
+   },
+   "heads": [],
+   "idents": [
+    {
+     "end": 818,
+     "name": "CD.AS",
+     "role": "scope",
+     "start": 813
+    }
+   ],
+   "ids": [],
+   "inst_keys": [],
+   "insts": [],
+   "kind": "Lean.Parser.Command.end",
+   "kinds_used": [],
+   "names": [],
+   "namespace": "CD.AS",
+   "opens": [],
+   "resolved": [],
+   "sig_insts": [],
+   "sig_used_keys": [],
+   "start": {
+    "byte": 809,
+    "col": 0,
+    "line": 24
+   },
+   "used_keys": []
+  },
+  {
+   "attrs": [],
+   "context": [
+    {
+     "cmds": [],
+     "opener": null
+    }
+   ],
+   "declares": [],
+   "declares_kinds": [],
+   "end": {
+    "byte": 819,
+    "col": 0,
+    "line": 25
+   },
+   "heads": [],
+   "idents": [],
+   "ids": [],
+   "inst_keys": [],
+   "insts": [],
+   "kind": "Lean.Parser.Command.eoi",
+   "kinds_used": [],
+   "names": [],
+   "namespace": "",
+   "opens": [],
+   "resolved": [],
+   "sig_insts": [],
+   "sig_used_keys": [],
+   "start": {
+    "byte": 819,
+    "col": 0,
+    "line": 25
+   },
+   "used_keys": []
+  }
+ ],
+ "decls": [],
+ "file": "CarveDev/AttrScope.lean",
+ "messages": [
+  {
+   "end": {
+    "byte": 679,
+    "col": 23,
+    "line": 17
+   },
+   "severity": "warning",
+   "start": {
+    "byte": 652,
+    "col": 0,
+    "line": 17
+   },
+   "text": "Definition `CD.AS.kNat` of class type is semireducible. Most type class instances should be instance-reducible, so consider marking this\ndefinition with `@[instance_reducible]`. If it is intentionally semireducible, this warning can be disabled with `set_option warn.classDefReducibility false`."
+  },
+  {
+   "end": {
+    "byte": 706,
+    "col": 25,
+    "line": 19
+   },
+   "severity": "warning",
+   "start": {
+    "byte": 698,
+    "col": 17,
+    "line": 19
+   },
+   "text": "Definition `CD.AS.kNat` of class type is semireducible. Most type class instances should be instance-reducible, so consider marking this\ndefinition with `@[instance_reducible]`. If it is intentionally semireducible, this warning can be disabled with `set_option warn.classDefReducibility false`."
+  }
+ ],
+ "mode": "elaborate"
+}

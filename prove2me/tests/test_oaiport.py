@@ -570,6 +570,25 @@ def test_moved_mathlib_basic_module_maps_to_its_data_home(tmp_path):
     assert O.mathlib_moved('Mathlib.Basic.Real.Basic', root=str(tmp_path)) == 'Mathlib.Data.Real.Basic'
     assert O.mathlib_moved('Mathlib.Basic.Complex.Basic', root=str(tmp_path)) is None
     assert O.mathlib_moved('Mathlib.Data.Real.Basic', root=str(tmp_path)) is None
+    # q844: `Mathlib.Basic.Denumerable` is our Mathlib.Logic.Denumerable; q852, q857: a file split into a directory
+    for p in ('Logic/Denumerable', 'CategoryTheory/Sites/Sieves', 'Data/Real'):
+        f = tmp_path / 'Mathlib' / (p + '.lean')
+        f.parent.mkdir(parents=True, exist_ok=True)
+        f.write_text('')
+    assert O.mathlib_moved('Mathlib.Basic.Denumerable', root=str(tmp_path)) == 'Mathlib.Logic.Denumerable'
+    assert O.mathlib_moved('Mathlib.CategoryTheory.Sites.Sieves.Basic', root=str(tmp_path)) == \
+        'Mathlib.CategoryTheory.Sites.Sieves'
+    assert O.mathlib_moved('Mathlib.CategoryTheory.Gone.Basic', root=str(tmp_path)) is None
+
+
+def test_bare_over_is_quoted():
+    # seven carves (q841-q857): a merged bundle imports Mathlib.Tactic.Ring.NamePowerVars, whose `over` is a keyword
+    src = ("/-- a curve over k -/\nstructure S where\n  over : Nat\n"
+           "def f (s : S) : Nat := s.over  -- over\ndef g : S := { over := 1 }\nlemma over_x : True := trivial\n")
+    out = O.mathlib_token_idents(src)
+    assert out == src.replace('  over : Nat', '  «over» : Nat').replace('{ over :=', '{ «over» :=')
+    keep = 'name_power_vars X, Y over R\n'
+    assert O.mathlib_token_idents(keep) == keep
 
 
 def test_demodule_import_all():
