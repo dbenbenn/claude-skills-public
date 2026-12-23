@@ -280,8 +280,6 @@ open Lean in
 
 def lean_constants(ws, m):
     """Every non-internal constant module `m` declares (one Lean run)."""
-    while int(subprocess.run(['pgrep', '-xc', 'lean'], capture_output=True, text=True).stdout or 0) >= 3:
-        time.sleep(5)
     with tempfile.NamedTemporaryFile('w', suffix='.lean', delete=False) as f:
         f.write(LEAN_NAMES.format(m=m))
     try:

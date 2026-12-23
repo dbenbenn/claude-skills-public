@@ -1133,3 +1133,20 @@ def test_a_new_carve_keeps_openais_own_mathlib_imports_and_an_old_one_keeps_its_
     old = CP.make_config(str(tmp_path), 'F', 'Main', 'OAI.Fam.main', [], 'FAM', [], 40, 0.0, str(ws),
                          {'collapse_mathlib': True})
     assert old['collapse_mathlib'] is True
+
+
+def test_listing_a_bundles_constants_leaves_the_lean_cap_to_the_wrapper(tmp_path, monkeypatch):
+    """The `lake` wrapper queues the run for a slot. Waiting here until fewer than three `lean`
+    processes existed starved for hours on a box that always runs more (q876, 2026-12-23)."""
+    ran = []
+
+    def fake_run(cmd, **kw):
+        ran.append(cmd[0])
+        return CP.subprocess.CompletedProcess(cmd, 0, stdout='14\n' if cmd[0] == 'pgrep' else 'X.f\n', stderr='')
+
+    def no_wait(secs):
+        raise AssertionError('waited for other lean processes')
+    monkeypatch.setattr(CP.subprocess, 'run', fake_run)
+    monkeypatch.setattr(CP.time, 'sleep', no_wait)
+    assert CP.lean_constants(str(tmp_path), 'Definitions.Def_A') == ['X.f']
+    assert ran == ['lake']
