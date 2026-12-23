@@ -2956,6 +2956,24 @@ def test_joinedin_map_of_a_continuous_on_and_meas_ge_hf():
     assert "meas_ge_le_mul_pow_eLpNorm_enorm (hf := by %s) μ hp hp'" % O.AESM_TAC in out
 
 
+def test_joinedin_map_rewrite_leaves_a_function_argument_alone():
+    # Yamabe q888: `g.chart.map` is the function argument, `….continuousOn` the next one
+    src = ("def p := CompactGraph.ofInjection hc g.chart.map g.chart.emb.continuous.continuousOn (show _ from rfl)\n"
+           "  have z := (hj.map (hc.continuousOn.mono h)).mono k\n  exact hj.map hc.continuousOn\n")
+    out = O.core_rewrites(src)
+    assert "hc g.chart.map g.chart.emb" in out
+    assert out.count(".map_continuousOn") == 2
+
+
+def test_eventuallyeqset_renames_and_the_simple_graph_hom_token():
+    # Yamabe q888: 17 uses in 10 modules; ours has `→g` as a global token, so `K→g y` no longer parses
+    src = ("  rw [nhdsWithin_eq_iff_eventuallyEqSet, eventuallyEqSet_iff]\n  exact inter_eventuallyEqSet_left.mpr h\n"
+           "  have : y∈K→g y=f y := h\n  let l := LinearMap.ofClass a\n  exact (φ : G →g H)\n")
+    out = O.core_rewrites(src)
+    assert "rw [nhdsWithin_eq_iff_eventuallyEq, eventuallyEq_set]" in out and "inter_eventuallyEq_left.mpr" in out
+    assert "y∈K → g y=f y" in out and "LinearMapClass.linearMap a" in out and "G →g H" in out
+
+
 def test_simp_lists_naming_ite_true_also_name_if_true():
     # oaiq-056, BalancedRyser oaiq-063: an `if True` with a non-standard Decidable instance
     src = ("  · simp only [hr, ite_true]\n  simpa only [ite_true, foo] using h\n  rw [ite_true]\n"

@@ -1833,7 +1833,19 @@ def core_rewrites(text, compat_ns='OAI', known=None):
                   pre + 'isProbabilityMeasure_of_map_ae', text)
     # d13f23b's `JoinedIn.map` takes `ContinuousOn f F`; ours takes `Continuous f`, the old one is
     # `map_continuousOn` (HardSphere BathPhase oaiq-054)
-    text = re.sub(r"\.map(?=[ \t]+\(?[\w.']+\.continuousOn\b)", '.map_continuousOn', text)
+    # `map_continuousOn` only when that is the last argument: `ofInjection hc g.map g.cont.continuousOn h`
+    # passes the function `g.map` (Yamabe q888)
+    text = re.sub(r"\.map(?=[ \t]+(?:\([\w.']+\.continuousOn\b|[\w.']+\.continuousOn[ \t]*(?:[)\],;⟩|]|$)))",
+                  '.map_continuousOn', text, flags=re.M)
+    # d13f23b's set forms of `=ᶠ`, `LinearMap.ofClass`; and `K→g y`: ours has the global token `→g` (Yamabe q888)
+    for old, new in (('nhdsWithin_eq_iff_eventuallyEqSet', 'nhdsWithin_eq_iff_eventuallyEq'),
+                     ('inter_eventuallyEqSet_left', 'inter_eventuallyEq_left'),
+                     ('inter_eventuallyEqSet_right', 'inter_eventuallyEq_right'),
+                     ('eventuallyEqSet_iff', 'eventuallyEq_set')):
+        text = re.sub(r"(?<![\w'])%s(?![\w'])" % old, new, text)
+    text = re.sub(r"(?<![\w.'])LinearMap\.ofClass(?![\w'])", 'LinearMapClass.linearMap', text)
+    if 'SimpleGraph' not in text:
+        text = re.sub(r"(?<=[^\s])→g(?![\w'])", ' → g', text)
     # ours added `(hf : AEStronglyMeasurable f μ)` to `meas_ge_le_mul_pow_eLpNorm_enorm` (HardSphere oaiq-054)
     text = _insert_named_arg(text, _pre + r"meas_ge_le_mul_pow_eLpNorm_enorm(?![\w'])", 'hf', 'by ' + AESM_TAC)
     text = _simp_lists_add_if_true(text)
