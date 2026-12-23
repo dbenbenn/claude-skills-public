@@ -6,13 +6,12 @@ from SKILL.md's *Porting an openai/math result* pointer. The sections follow a p
 search, the single-file route, the module port and Mathlib drift, the carver, the
 `carve_pipeline.py` driver, measuring, slow failures, publishing, after publishing, retrying.
 
-**Timing rule for this whole file:** verifier-failures.md, "Proof submissions time out". The
-limits are learned from the verifier outcome log (`verifier_limits.py show --bands`); `PIECE_CAP`
-(100 s of local CPU under synchronous elaboration) is the time default, and as of 2026-11-29 no try
-above it is logged. Under the learned limit, submit as is; a little over it (two 10 s bands: today
-up to 130 s) submit once as a *probe* and log the verdict (`prune_solution.py --check` prints the
-`verifier_limits.py record` line; the carver does it itself); further over, split before the first
-submission. Memory is a separate limit, learned the same way (default `PIECE_RSS_LIMIT`).
+**Timing rule for this whole file:** verifier-failures.md, "Proof submissions time out". The limits are
+learned from the verifier outcome log (`verifier_limits.py show --bands`); `PIECE_CAP` (100 s of local CPU
+under synchronous elaboration) is only the default. Under the learned limit, submit as is; a little over it
+(two 10 s bands) submit once as a *probe* and log the verdict (`prune_solution.py --check` prints the
+`verifier_limits.py record` line; the carver does it itself); further over, split before the first submission.
+Memory is a separate limit, learned the same way (default `PIECE_RSS_LIMIT`).
 
 OpenAI's Mathlib is d13f23b; ours is 0df444a. The published OAI goals were generated from
 openai/math at `adc7f12`.
@@ -30,9 +29,8 @@ openai/math at `adc7f12`.
 
 ## The single-file route
 
-- **Use the skill's scripts for every port; never copy them into a job directory.** Private copies
-  drifted apart from the shared fixes (twenty carves, 2026-10-18). The shared text transformations
-  are in `p2mlib.oaiport`; `tests/test_oaiport.py` pins the bugs they fixed.
+- **Use the skill's scripts for every port; never copy them into a job directory**: private copies drift
+  from the shared fixes. The text transformations are in `p2mlib.oaiport`.
 - **The single-file route comes first.** Fetch the import closure with `oai_fetch.py`. `oai_port.py`
   merges it, drops every declaration of the statement's published bundles by full name, renames
   OpenAI's copy of the target `<name>_oai`, and checks the verifier's form locally with `-j1`.
@@ -40,10 +38,10 @@ openai/math at `adc7f12`.
   (restart-safe: each goal's state is rebuilt from its log). Every route renames the target `_oai`
   because the verifier compiles a solution without its target in scope (verifier-failures.md, "A
   solution must not redeclare the target's name"); without it submissions came back WA.
-- **Submit it as it is; don't optimize first.** Under the learned time limit (100 s today), or within its
-  probe reach, submit unchanged (log a probe's verdict). Further over it the timing rule says carve first, but `oai_submit.py` still sends such a file once: a file at or over
-  `RETRY_UNDER` (90 s) gets one attempt, a faster one an unchanged retry. A port that times out
-  twice is carved.
+- **Submit it as it is; don't optimize first.** Under the learned time limit, or within its probe reach,
+  submit unchanged (log a probe's verdict). Further over it the timing rule says carve first, but
+  `oai_submit.py` still sends such a file once: a file at or over `RETRY_UNDER` (90 s) gets one attempt, a
+  faster one an unchanged retry. A port that times out twice is carved.
 
 ## The module port
 
@@ -51,51 +49,32 @@ openai/math at `adc7f12`.
 and how to repair it.
 
 - **The steps.** `oai_port_modules.py` writes the modules into `Solutions/FOLDER`, the compatibility
-  lemmas in namespace `OAI`; `oai_build_modules.py --elab-log` builds them; `carve_prep.py config`
-  takes `--def` for each published bundle the goal imports and `--forced` for each theorem the paper
-  names (each becomes its own published statement, reusable by others); then `carve.py graph`,
-  `carve_prep.py ext-defs`, `carve.py plan/gen/order`, `carve_measure.py`, `carve.py split`. The
-  module port inlines tactic macros across modules, as `oai_port.py` does, `syntax` + `macro_rules`
-  tactics included: a recursive one becomes `repeat' (first | …)` in source order, without backtracking
-  (9cb038c; q222 still needed a reorder by patch), and a call it cannot flatten is left with a warning
-  (expand those uses by hand). `oai_build_modules.py`
-  rebuilds a module when anything it imports changed: no `--force` after a fix.
-- **A bundle that needs a statement imports it.** With `bundles_import_statements` (the default), a
-  bundle imports a forced theorem that definitions need. That import is allowed only once the theorem
-  is Proved, so `publish_order` puts the bundle after the statement's piece.
-- **One live run per carve.** `oai_build_modules.py`, `carve.py` and `carve_measure.py` each allow one
-  live run per carve (`p2mlib/runlock.py`); a second copy exits 3 and names the running pid. Wait for
-  that run or stop it; never start another. Stop a run with a plain `kill PID` (SIGTERM), never `kill
-  -9`: SIGTERM makes the lock holder stop its `lake` and `lean` too, while after `kill -9` they keep
-  compiling and race the next run over the same `.olean` files (oaiq-003, oaiq-012).
+  lemmas in namespace `OAI`; `oai_build_modules.py --elab-log` builds them, rebuilding a module when
+  anything it imports changed; `carve_prep.py config` takes `--def` for each published bundle the goal
+  imports and `--forced` for each theorem the paper names (each becomes its own published statement); then
+  the carver. The port inlines tactic macros across modules; a call it cannot flatten is left with a
+  warning (expand those uses by hand), and a recursive one becomes `repeat' (first | …)` without
+  backtracking (q222 needed a reorder by patch).
+- **One live run per carve.** A second `oai_build_modules.py`, `carve.py` or `carve_measure.py` on a carve
+  exits 3 naming the running pid: wait for that run or stop it with a plain `kill PID`, never `kill -9`,
+  which leaves its `lake` and `lean` racing the next run over the same `.olean` files.
 
 ### Port patches
 
-- **filter-patches counts against the ported text.** Single-file patches go through `carve_prep.py
-  filter-patches` (the pipeline's `filter_patches` step), with the same compat options as
-  `oai_port_modules.py`. It counts each patch against the module port's text, not OpenAI's source:
-  the port's rewrites can add a match (`OAI.tensorInductionOn`) or remove one (a compat alias). Quote
-  the ported text (an `inferInstance` at a `Measure.map` site is a long `first | infer_instance | …`
-  line there) and count with `rg -c` in `Solutions/FOLDER`. A patch whose count differs fails the step,
-  listing its occurrences per module (`"allow_drop": true` lets one go). So does an `old` that starts
-  or ends inside a longer identifier (oaiq-040: `hpos` matched `hpositive`): end `old` at a delimiter.
-  It drops single-file-only patches (`"route": "single"`, or reordering a universe list for merge.py's
-  `universe` line).
-- **A patch dropped for too few occurrences prints `why:`**: the rule that now rewrites its site and
-  what the port writes there, or "not in the port's input". Check the new text and drop the patch
-  rather than marking it `allow_drop` blindly (oaiq-090). If the dropped patch carried another repair
-  in the same hunk, re-add that as its own entry (q136).
-- **Make patches from a diff against a pristine port**, so each `count` is taken over the unpatched
-  port, never the patched workspace (oaiq-063, -071). Keep the whole port run with patches `[]`, on the
-  current snapshot, as PRISTINE (q234: a pristine from before a tool fix makes patches the new rules
-  already cover; mkpatches refuses an `old` that also occurs in a port module PRISTINE lacks, q220,
-  `--port-dir` when it cannot find the port), repair by hand, then `scripts/mkpatches.py PRISTINE
-  REPAIRED OUT.json`: it grows each hunk's
-  context until `old` is unique and not cut mid-identifier, merges into an existing OUT.json, and checks
-  the result reproduces the repair byte for byte (oaiq-043, -080). A line patch whose `old` is also the
-  tail of a more-indented line double-counts: anchor it with a leading `\n` (oaiq-086). q141's
-  `tools/rebase_edits.py` (save repairs, re-port pristine on a new snapshot, 3-way merge, mkpatches,
-  verify) makes mid-repair rule changes cheap.
+- **Patches count against the ported text**, not OpenAI's source: the port's rewrites can add a match or
+  remove one. Quote the ported text (an `inferInstance` at a `Measure.map` site is a long `first |
+  infer_instance | …` line there) and count with `rg -c` in `Solutions/FOLDER`. A patch whose count differs
+  fails the step, listing its occurrences per module (`"allow_drop": true` lets one go); so does an `old`
+  that starts or ends inside a longer identifier: end it at a delimiter.
+- **A patch dropped for too few occurrences prints `why:`**, the rule that now rewrites its site and what
+  the port writes there. Drop the patch rather than marking it `allow_drop` blindly; if it carried another
+  repair in the same hunk, re-add that as its own entry.
+- **Make patches from a diff against a pristine port.** Keep the whole port run with patches `[]`, on the
+  current snapshot, as PRISTINE, repair by hand, then `scripts/mkpatches.py PRISTINE REPAIRED OUT.json`
+  (`--port-dir` when it cannot find the port): it writes unique, checked patches and merges into an existing
+  OUT.json. A line patch whose `old` is also the tail of a more-indented line double-counts: anchor it with
+  a leading `\n`. q141's `tools/rebase_edits.py` (save repairs, re-port pristine on a new snapshot, 3-way
+  merge, mkpatches, verify) makes mid-repair rule changes cheap.
 - **`core_rewrites` is not idempotent** (the argument-dropping rules drop again): never re-run it on
   ported text.
 - **When a port rule matches a tactic spelling**, `rg` the port for unspaced and variant spellings
@@ -104,22 +83,20 @@ and how to repair it.
   compile it alone (`lake env lean FILE`, seconds), with the pipeline's flags (`lean -j1
   -DautoImplicit=false`; a `-j1` build can hit heartbeats an in-place `lake build` does not).
   - After the first failure of a kind, `rg` the whole port for the pattern and patch every site before
-    rebuilding (oaiq-089). Within a module read the first error: a failed `def` header drops its `variable` binders, so dozens of
-    `Unknown identifier ι` after it are a cascade (q261).
+    rebuilding (oaiq-089). Within a module read the first error: a failed `def` header drops its `variable`
+    binders, so dozens of `Unknown identifier ι` after it are a cascade (q261).
   - Batch compat changes before the first full build: a compat change rebuilds everything (oaiq-091).
-  - Let the pipeline's `build` build the modules. An in-place build writes neither module times nor
-    the LeanInfo cache, so `graph` elaborates every module itself (oaiq-092: about 6 h) and the plan is
-    blind. `config` fills missing times from the LeanInfo cache and stops when under half the port is
-    timed: then delete `.lake/build/{lib/lean,ir}/Solutions/FOLDER` and `--redo build` (a03f3b3). An
-    in-place `lake build` of the root can invalidate the pipeline's oleans (q128: a 70-minute rebuild):
-    build single modules in place instead.
+  - Let the pipeline's `build` build the modules. An in-place build writes neither module times nor the
+    LeanInfo cache, so `graph` elaborates every module itself (oaiq-092: about 6 h) and the plan is blind.
+    `config` stops when under half the port is timed: then delete `.lake/build/{lib/lean,ir}/Solutions/FOLDER`
+    and `--redo build`. An in-place `lake build` of the root can invalidate the pipeline's oleans (q128: a
+    70-minute rebuild): build single modules in place instead.
 - **After a build failure, skipped importers hide the next errors.** The build reports every failure
   of a round, but after each fix stop the driver (`systemctl --user stop carve-<hash>`) and resume
   rather than waiting for the build to end (oaiq-107).
-- **A heartbeat failure in the pipeline's build is not evidence** until plain `lean
-  -DautoImplicit=false` reproduces it: LeanInfo elaborates synchronously and spends more (3230451
-  retries such modules with plain `lean -o`). Bundles and pieces are the opposite case: the verifier
-  elaborates synchronously too (verifier-failures.md, "Reproduce it first, with synchronous
+- **A heartbeat failure in the pipeline's build is not evidence** until plain `lean -DautoImplicit=false`
+  reproduces it: LeanInfo elaborates synchronously and spends more. Bundles and pieces are the opposite case:
+  the verifier elaborates synchronously too (verifier-failures.md, "Reproduce it first, with synchronous
   elaboration").
 - **Heartbeat failures clustered in one module family**, each compiling in seconds with a raise: add
   `set_option maxHeartbeats 1000000 in` per declaration across the whole family at once. Not
@@ -142,50 +119,25 @@ and how to repair it.
 
 ### The compatibility block and shims
 
-- **The compatibility block lives in namespace `OAI`** (`--root-compat` restores the old root form,
-  where two bundles declaring `ite_eq_left` clash). Aliases are rewritten into the sources instead,
-  since a namespaced `alias Finset.prod_le_prod₀` would create `OAI.Finset`, shadowing `Finset` under
-  `open Finset`. Two published bundles still export root names: UniversalFInfinity's `OAIQWUFI004`
-  (`ite_eq_left`, `ite_eq_right`, `dite_eq_left`, `dite_eq_right`) and ESB's `OAIQWESB000` (`alias
-  Finset.prod_le_prod₀`). A port that imports either must not declare those names again.
+- **The compatibility block lives in namespace `OAI`.** Two published bundles still export root names:
+  UniversalFInfinity's `OAIQWUFI004` (`ite_eq_left`, `ite_eq_right`, `dite_eq_left`, `dite_eq_right`) and
+  ESB's `OAIQWESB000` (`alias Finset.prod_le_prod₀`). A port that imports either must not declare those
+  names again.
 - **`--compat-imports narrow`.** `import Mathlib` in Compat leaks instances: Mathlib's `CStarMatrix` (a
   type copy of `Matrix`) breaks `simp only [Matrix.mul_apply]`. `oai_port_modules.py --compat-imports
   narrow` gives Compat only the Mathlib files its lemmas need (`oaiport.COMPAT_NARROW_IMPORTS`); set
   the carve's `collapse_mathlib` to false so carved files keep OpenAI's narrow imports too. A module
   that then misses a name gets its import by a patch.
-- **`TensorProduct.inductionOn` becomes the compat eliminator `OAI.tensorInductionOn`**, declared in
-  `lean/compat_4_34.lean` with d13f23b's signature (zero case from `tmul 0 0`; ours, `induction_on`,
-  wants a `zero` case); `oaiport.core_rewrites` points every use at it, so no zero case is guessed. It
-  is not `OAI.TensorProduct.inductionOn`: that namespace makes `open TensorProduct` inside `namespace
-  OAI` open only it, losing Mathlib's `⊗ₜ` lemmas. Old `| zero => …` patches count 0: drop them.
-- **`Convexity.StdSimplex` is handled by a shim, never by hand.** `lean/StdSimplexCompat.lean` supplies
-  d13f23b's `Convexity.StdSimplex` API under its names (Part 1) plus `OAI.SStd`, the subtype
-  `stdSimplex` with the same names (Part 2). Both port routes apply it when a source mentions
-  `StdSimplex` (`--stdsimplex auto`, `p2mlib.oaiport.stdsimplex_*`): they drop the d13f23b-only
-  `Mathlib.Geometry.Convex.ConvexSpace.*` imports, and the module route adds the module
-  `StdSimplexCompat`. Pass the same `--stdsimplex` to `oai_port_modules.py` and `carve_prep.py
-  filter-patches`.
-  - Code that uses `SimplexCategory.toTop.obj` as a `StdSimplex` (Problem340) needs `--stdsimplex
-    subtype` (renames `Convexity.StdSimplex` to `OAI.SStd`; needs finite index types, has no
-    `ConvexSpace`). Code mixing both uses needs hand work.
-  - `SimplexCategory.toTopHomeo` and `TopCat.toSSetObjEquiv` take the simplex to the structure in
-    d13f23b and to the subtype here. Structure mode renames them, with `toTopHomeo_naturality_apply` and
-    `toSSetObjEquiv_{symm_naturality,naturality_apply,δ_apply,σ_apply}`, to `…D` versions with d13f23b's
-    types from `lean/StdSimplexTopCompat.lean` (module `StdSimplexTopCompat`, imported where used; the
-    single-file route inlines it after the shim). OpenAI's own `toSSetObjEquiv_…` lemmas keep their names.
-    Three ports hand-wrote this bridge before it existed (oaiq-043, oaiq-066, q225; 2026-11-11). What
-    stays manual: a d13f23b `rfl` proof that unfolded through the simplex (oaiq-066's `simplex_face :=
-    rfl`) needs `rw [TopCat.toSSetObjEquivD_δ_apply]` or the like, since the homeomorphism is not
-    definitional. The `D` lemmas fire under `simp` exactly where Mathlib's originals do, and like them not
-    on `TopCat.of X` with a `.symm` inside. `subtype` mode is no way out for code that also uses the
-    structure's fields.
-  - The shim is published as `Definitions.Def_OAIStdSimplexCompat` (c7014b9a,
-    p2m-standalone/oai-stdsimplex-compat). With that bundle built in the workspace
-    (`Definitions/Def_OAIStdSimplexCompat.lean`, byte-identical to `lean/StdSimplexCompat.lean`),
-    `oai_port.py` imports it instead of inlining, and `carve_prep.py config` adds it as a `--def`.
-    `StdSimplexTopCompat` is published likewise as `Definitions.Def_OAIStdSimplexTopCompat` (42fe481c, same
-    folder; its text is `oaiport.stdsimplex_top_shim()`, importing the first bundle) and used the same
-    way once in the workspace.
+- **`Convexity.StdSimplex` is handled by a shim, never by hand.** Both port routes apply
+  `lean/StdSimplexCompat.lean` (and `StdSimplexTopCompat`, for `toTopHomeo` and `toSSetObjEquiv`) when a
+  source mentions `StdSimplex`; `Definitions.Def_OAIStdSimplexCompat` and `Def_OAIStdSimplexTopCompat` are
+  the published copies, imported instead once built in the workspace. What stays manual:
+  - Code that uses `SimplexCategory.toTop.obj` as a `StdSimplex` (Problem340) needs `--stdsimplex subtype`
+    (needs finite index types, has no `ConvexSpace`), passed to both `oai_port_modules.py` and `carve_prep.py
+    filter-patches`. Code mixing both uses, or using the structure's fields, needs hand work.
+  - A d13f23b `rfl` proof that unfolded through the simplex (oaiq-066's `simplex_face := rfl`) needs `rw
+    [TopCat.toSSetObjEquivD_δ_apply]` or the like, since the homeomorphism is not definitional. The `…D`
+    lemmas do not fire on `TopCat.of X` with a `.symm` inside.
 - **Drift that a second port hits gets one reusable layer** (dbenbenn, 2026-10-24): a shim, an
   automatic port rewrite with tests, and its own standalone bundle where items need it; never
   per-port patches. Diagnose it against our Mathlib first (StdSimplex: 0df444a has the structure).
@@ -193,10 +145,9 @@ and how to repair it.
   `UnifIntegrable`, `UniformIntegrable`, `UnifTight` at about 260 sites). Write a module under `OAI`
   with d13f23b's shape and its API proved from ours: inside `namespace OAI`, `OAI.X` wins over `open
   MeasureTheory`'s `X`, so bare names need no rewriting. Models: `StdSimplexCompat`, and
-  `UnifIntegrableCompat` (00f2d9c, 64c9ae2; opt-in per carve, pipeline.json `"unif_integrable": "on"`;
+  `UnifIntegrableCompat` (opt-in per carve, pipeline.json `"unif_integrable": "on"`;
   each construction site needs one measurability line, and a lemma concluding `UniformIntegrable` from
-  `eLpNorm` estimates alone gains a measurability hypothesis). It stays opt-in until the carves that
-  hand-patched uniform integrability are published.
+  `eLpNorm` estimates alone gains a measurability hypothesis).
 - **Read d13f23b itself before writing a shim.** A shallow fetch (about a minute, 150 MB) is kept at
   `~/.cache/p2m/mathlib-d13f23b` for every worker (`git init; git fetch --depth 1 origin
   d13f23b723b8a846827a245b89c10fc7d3f11612; git checkout FETCH_HEAD`); it settled every "Unknown
@@ -206,17 +157,15 @@ and how to repair it.
   users not under it; lemmas with one to three users go into each user (`private theorem` when
   several). A single missing Mathlib name is declared by a port patch in a common ancestor of its users
   (oaiq-107). q145's `anc.py` (records folder) computes the common ancestors and the users not under the
-  best host. For later carves, add it to `compat_4_34.lean` with its test; copy a carve's shims there
-  (with tests) once that carve no longer needs a plain `--upgrade`.
+  best host. For later carves, add it to `compat_4_34.lean` with its test.
 - **Shims declare their attributes on the declaration** (`@[aesop 50% apply …] theorem …`), never as a
   standalone `attribute […] X` command: the carver repeats a section's standalone command in every file
   keeping a declaration of that section, and aesop refuses a rule registered twice (q141). Shim text
-  passes the soundness guard (no `unsafe` token; a test checks every shim, adc4387).
-- **Compat instances are global** (oaiq-122: one made `whnf` time out in three modules). A compat
-  instance carrying data is a `@[reducible] def` made local by a port rule keyed on what the module
-  names (2165390). A carve whose port built before a compat instance was added can hide it with
-  pipeline.json `hide_instances` (0eea563). A module that built before and times out at `whnf` after an
-  upgrade: bisect the compat instances first (`attribute [-instance]` in a copy, about 20 s each).
+  passes the soundness guard (no `unsafe` token; a test checks every shim).
+- **Compat instances are global** (oaiq-122: one made `whnf` time out in three modules). A new one that
+  carries data is a `@[reducible] def` made local by a port rule keyed on what the module names. A module
+  that built before and times out at `whnf` after an upgrade: bisect the compat instances (`attribute
+  [-instance]` in a copy, about 20 s each) and hide the culprit with pipeline.json `hide_instances`.
 - **`import all`.** OpenAI reaches Mathlib's *private* declarations with `import all`
   (`…IsGaussianProcess` for `Finset.orderEmbOfFinWithBot`), which a non-`module` file cannot use. Copy
   the private declarations into the module (root names; the private ones are mangled, so nothing
@@ -235,11 +184,9 @@ toolchain.
   `lean/lake-manifest.json`) and resume; the port takes them as OpenAI's. With a local checkout at the
   pinned commit, pipeline.json `foreign` (or `--foreign DIR`, repeatable; q244) has the fetch step run
   `oai_fetch.py --foreign <checkout>`, which copies the package's import
-  closure, strips LeanArchitect annotations (a8b47ea), and names any module the checkout lacks
+  closure, strips LeanArchitect annotations, and names any module the checkout lacks
   (oaiq-093: a stray import to patch away). Turn `/--` doc comments inside tactic blocks into `/-` by
-  hand. Packages written in the module system
-  (`module`, `public import`, `public section`, `@[expose]`, `public def`) need no strip script: the
-  port's `demodule` makes them plain (0edecdf, fb51151). The `Erdos970` forks are in
+  hand. The `Erdos970` forks are in
   `prove2me_workspace/Solutions/OAIChowla`.
 - **Size.** Very large closures with foreign packages (oaiq-093: 2,679 modules) are a day's work, not
   a batch. Look for statements already published from them (the Chowla split) to use as
@@ -280,45 +227,27 @@ Fix each drift at its cause; none needs a macro.
 
 ### Rewritten by the port
 
-`oaiport.core_rewrites` and the compat lemmas in `lean/compat_4_34.lean` handle these;
-`tests/test_oaiport.py` has each rule's cases. A hand patch at such a site counts 0 and filter-patches
-drops it with a `why:` naming the rule: delete it from the patches file.
+`oaiport.core_rewrites` and the compat lemmas in `lean/compat_4_34.lean` handle these; `tests/test_oaiport.py`
+has each rule's cases. A hand patch at such a site counts 0 and is dropped with a `why:` naming the rule:
+delete it from the patches file.
 
-- **`Measure.map` sites** (8bac231, f6bb691, d0c5d2c, f76350b): `IsProbabilityMeasure` instances
-  (`inferInstance`, `infer_instance`, `inferInstanceAs`, `by unfold foo; infer_instance`),
-  `ProbabilityMeasure.map ν f`, `μ.map F` with `μ` a `ProbabilityMeasure`, the `Measure.map_smul` and
-  `fst_map_prodMk` arguments. The fallback tries the function's named measurability facts (a
-  hypothesis, or a `foo_measurable` / `measurable_foo` lemma anywhere in the port), then a bounded
-  `infer_instance`, then `AEM_TAC` (`fun_prop | assumption | … | measurability`).
-- **The `eLpNorm` family** (0cd4396; `Lp` norm sites 0888a41, af5cc81, 7a21c26): removed measurability
-  arguments are dropped by position, added ones are inserted by name and proved by `AESM_TAC`, and
-  renames such as `eLpNorm_indicator_const₀`, `eventuallyEq_univ` and `mgf_gaussianReal heq`.
-- **Renames and compat lemmas** (f6bb691, d0c5d2c, f76350b, ae6d21c, 2c13ec2, cf1ff0e), among them
-  `MemLp.mul` and `MemLp.smul` by argument name (also through an untyped `have`), `Pi.lift_comp_π`,
-  the `List` `length` → `card` lemmas, `not_imp` under `open Classical`, `Ordinal.lt_wf.induction` (now `WellFoundedLT.induction`, case `ind`), `simp [ite_true]` gaining
-  `if_true`, and `Finset.antidiagonal` outside Hahn-series files.
-- **`convert h using 1` + `· rfl` / `· ext x …` on `HasDerivAt` / `HasFDerivAt`** becomes
-  `h.congr_deriv (Eq.symm ?_)` (8fdf735): hand patches adding a `symm` count 0.
-- **`norm_num` on `Fin` literals** (1a89f36; this Mathlib's `norm_num` runs no simprocs): a terminal
-  `norm_num [L]` after `fin_cases`, or one naming a `Fin.` lemma, becomes a `first | (simp L; …) | …`
-  chain. Drop hand patches `norm_num [L]` → `simp [L] <;> norm_num`.
-- **`List.TFAE.out N M`** → `.out (N-1) (M-1)` (e359e08; d13f23b counts from 1).
-- **`; ring` after a simp-family step that now closes the goal** becomes `<;> …`
-  (`_simp_semicolon_closer`, a910463). Where the simp step closed one goal of an unbulleted block and
-  the closer was meant for the next, that is a build error, not a silent change.
-- **Refused tokens**: `prelude` becomes `prelude_` (the soundness guard refuses it even as an
-  identifier); a bare `variables` becomes `«variables»` and an index `c[j]` becomes `(c)[j]` (oaiq-082);
-  the refused `elab` `additive_combination` becomes `linear_combination (norm := ((try simp only
-  [smul_add, smul_sub]); abel)) …` (ae6d21c).
+- `Measure.map` instance and `ProbabilityMeasure.map` sites; added, removed and renamed arguments of the
+  `eLpNorm`, `Lp` and `MemLp` lemmas (new measurability arguments are proved by `AESM_TAC` / `AEM_TAC`).
+- Renamed lemmas; `TensorProduct.inductionOn` (now `OAI.tensorInductionOn`, with d13f23b's cases: no `zero`
+  case); `List.TFAE.out` indices; `simp [ite_true]`; `norm_num` on `Fin` literals; `convert h using 1` on
+  `HasDerivAt`.
+- `; ring` after a simp step that now closes the goal becomes `<;> ring`. Where the closer was meant for the
+  next goal of an unbulleted block, that is a build error, not a silent change.
+- Refused tokens (`prelude`, `variables`, `c[j]` indices, `additive_combination`).
 
 ### Repaired by hand
 
 Before repairing a drift error, `rg -g '*patches*.json' NAME ~/claude/p2m-standalone/openai-ports
-~/.claude/jobs` (a carve's `pipeline.json` names its patches file): the repairs of every earlier carve are there (q260's 57 for operator theory, q244's and q359's for
-ClassFieldTheory), with the private re-proofs of lemmas missing here. Copy a
-sibling's repaired *file* only when its pristine is byte-identical to yours, else carry over the edits
-(q876: a copy from an older release changed internal statements, compiled, and broke a later importer).
-Only patterns that recur go in the list below.
+~/.claude/jobs` (a carve's `pipeline.json` names its patches file): the repairs of every earlier carve are
+there (q260's 57 for operator theory, q244's and q359's for ClassFieldTheory), with the private re-proofs of
+lemmas missing here. Copy a sibling's repaired *file* only when its pristine is byte-identical to yours, else
+carry over the edits (q876: a copy from an older release changed internal statements, compiled, and broke a
+later importer). Only patterns that recur go in the list below.
 
 - **Pi-form vs lambda-form (`to_fun`).** Our `HasDerivAt.mul/neg/sum/pow`, `DifferentiableAt.sum`
   conclude `c * d`, `-f`, `∑ i, f i` as functions, OpenAI's the lambda, so a `convert … using 1` leaves
@@ -398,14 +327,12 @@ Only patterns that recur go in the list below.
   - `simpa [..] using X` reporting `(f ∘ g) / (f * g)` against a lambda: `exact X` (defeq).
   - Left by the `Fin` rule: a bare `(by norm_num)` on a Fin literal fact (`(190 : Fin 768) ∉ list`):
     `first | decide | norm_num` (oaiq-081); a non-terminal `norm_num` after `fin_cases`.
-  - `Finset.sum_le_sum_of_injOn` is gone (`sum_image` + `sum_le_sum_of_subset_of_nonneg`).
   - `decide (G.Reachable …)` under `omit [Fintype V] in` needs `@decide _ (Classical.propDecidable _)`
     (oaiq-089).
-  - `liminf_le_liminf (hu := …) (hv := …)` has the two names swapped; `toReal_eLpNorm` and `summable_norm_of_tsum_eLpNorm_ne_top` gained a measurability argument.
+  - `liminf_le_liminf (hu := …) (hv := …)` has the two names swapped; `toReal_eLpNorm` and
+    `summable_norm_of_tsum_eLpNorm_ne_top` gained a measurability argument.
   - `List.Pairwise.rel_getElem_of_lt h …` is `List.pairwise_iff_getElem.1 h _ _ hi hj hij`;
     `Nodup.eq_of_getElem_eq` is `(Nodup.getElem_inj_iff …).1`.
-  - `exists_contDiff_support_eq_eq_one_iff` is `exists_contMDiff_support_eq_eq_one_iff (I :=
-    modelWithCornersSelf ℝ E)` with `contMDiff_iff_contDiff`.
   - `mem_closedBall_zero_iff` on a submodule subtype needs `(E := ↥S)` (oaiq-092).
   - Missing here, declared by patch in the lowest user module: `ModelWithCorners.MfldCat` (oaiq-091,
     a local structure for its one model), `Group.IsVirtuallyCyclic` (q236).
@@ -433,7 +360,7 @@ Only patterns that recur go in the list below.
   failed` on `comp_f`, `ShiftedHom`, `Cocycle`, `single…` lemmas are this check, not API drift. Fix per
   failing module, never as a port default (a header default of `backward.isDefEq.respectTransparency
   false` broke modules that had built).
-  - The pipeline's build tries the option itself (f252eeb): a module failing with the transparency note
+  - The pipeline's build tries the option itself: a module failing with the transparency note
     is recompiled with it at module scope, and if that builds, its `.olean` stands in so its importers
     build in the same round. The module is still reported failed ("builds only with the transparency
     option … needs a patch", listed in the last line), and the build step stops until each has its port
@@ -478,11 +405,9 @@ its target `<name>_oai`.
 
 ### Rules for every carve
 
-- **Never write a per-mission carver.** Five did, and each relearned the same bugs, now tests in
-  `tests/test_carve.py`.
-- **Fix a carver bug in `p2mlib/carve.py` with a CarveDev test; don't patch it per carve.** A post-carve
-  patch is only for a proof fix. Prefer a carver fix to a post-carve patch naming a collision suffix
-  (`_r<hex>_<n>`), which breaks silently across snapshots (oaiq-123).
+- **Never write a per-mission carver, and fix a carver bug in `p2mlib/carve.py` with a CarveDev test**, not
+  per carve. A post-carve patch is only for a proof fix; one naming a collision suffix (`_r<hex>_<n>`) breaks
+  silently across snapshots.
 - **Budget**: the timing rule at the top. Bundles and statements freeze at publish and keep a stricter
   limit (see "Measuring and calibrating").
 - **Splitting only helps when it removes shared recomputation.** A definition every piece re-elaborates
@@ -490,40 +415,21 @@ its target `<name>_oai`.
   statement that later pieces import; cutting a proof whose pieces all redo the same heavy work only
   multiplies it. When two pieces redo the same generic modules, move those modules whole into
   definitions bundles.
-- **Publish concurrently along the DAG.** `carve.py order` prints waves; everything in a wave can be
-  published at once when the earlier waves are done (bundles, then statements after their bundles, then
-  pieces after the statements they import).
-- **Rebuild the port before `carve.py graph`.** DeclGraph reads `.olean`s; a proof repaired in the
-  source but not rebuilt reads as `sorry` with no dependencies.
 - **Never edit the port's source after the graph is built.** The carver cuts each module by the command
-  positions recorded at compile time, so a source edit corrupts every later carve of that module (Erdős
-  3). Apply such fixes as post-carve text replacements (config `patches`) to the generated files.
-- **No `macro` or `syntax` commands.** The soundness guard refuses them, and the carver refuses to keep
-  one. `notation` is fine.
-- **The soundness guard's rules are in `p2mlib.leantext.guard_problems`**; `carve.py gen`, `split_run.py`
-  and `submit_solution.py` refuse any file the guard would refuse. Add a newly found rule there. Found so
-  far beyond `macro`/`syntax`/`prelude`: `TermElabM` (refused, q151; `TacticM`, `MetaM` assumed; 18ce84c),
-  `run_tac` (334a816; q227 lost a publish round to it: `beta_reduce` + the same `exact` replaced it),
-  and `run_cmd`, `run_elab`, `run_meta`, `modifyEnv` (7bba886: the carver and prune drop OpenAI's
-  trailing `run_cmd Lean.modifyEnv … nameDenyListExt.addEntry …` like `#print` diagnostics).
-- **`carve.py plan` refuses** a plan in which a bundle misses a definition one of its members needs, or
-  in which a bundle or piece rests on `sorry`, or a forced `instance` command (its stub would hold no
-  theorem: patch it to `@[instance] theorem` in the port; f480e83, q241). A published bundle is frozen (`frozen` in the config), so a
-  later re-plan keeps it as it is.
+  positions recorded at compile time, so a source edit corrupts every later carve of that module. Apply
+  such fixes as post-carve text replacements (config `patches`) to the generated files. By hand, rebuild
+  before `carve.py graph`: a proof repaired but not rebuilt reads as `sorry` with no dependencies.
+- **The soundness guard's rules are in `p2mlib.leantext.guard_problems`**, and every tool refuses a file the
+  guard would refuse: `macro`, `syntax`, `elab`, `TermElabM`, `run_tac`, `run_cmd`, `modifyEnv` and the like
+  (`notation` is fine). Add a newly found rule there. q227 replaced a `run_tac` by `beta_reduce` and the same
+  `exact`.
+- **`carve.py plan` refuses** a bundle missing a definition its members need, anything resting on `sorry`,
+  and a forced `instance` command (patch it to `@[instance] theorem` in the port).
 - **A locally verified bundle, statement or piece is frozen too** (dbenbenn, 2026-10-17): a carver fix
   aimed at later items regenerates into scratch and copies over only unverified files, unless the plan
   changes that item (Erdős 3 v2: a fix for two statements rewrote three verified bundles).
-- **Measure before publishing.** Build every bundle locally (`-j1`), re-pack any over budget, and only
-  then publish; never re-carve published bundles while publishing (the first Erdős 3 split did, and two
-  published chains re-declared 169 names; archive `p2m-standalone/openai-erdos3-split-v1`).
-- **Retries are `p2mlib.verdicts`**: transient failures retry (≤ 30), own timeouts split after 2, CE and
-  WA stop for a person. **Local checks are `p2mlib.localcheck`**: it keys each result by content and
-  compiles the emulated verifier check (solution, published statement, `theorem _check : type_of% @T :=
-  @solution`), which reproduces the locationless WA.
-- **Carved pieces** re-activate local instances (`attribute [local instance] x` when the bundle exports
-  `x`) and drop a theorem a published
-  bundle already declares. Config `external_defs`, `statement_suffix` and `patches` support a fresh
-  split beside an abandoned one.
+- **Verdicts**: transient failures are retried, own timeouts split after 2, CE and WA stop for a person. The
+  local check (`p2mlib.localcheck`) compiles what the verifier compiles, so it reproduces the locationless WA.
 
 ### Bundle shape
 
@@ -545,65 +451,33 @@ its target `<name>_oai`.
   per lemma (30 lemmas at 2.8 s made an 84 s block). Generator:
   `p2m-standalone/openai-ports/eilenberg-ganea-carve/gen_block_patches.py`; fold it into `carve_prep.py`
   the next time a carve needs it.
-- **Bundles hold only what definitions need.** The carver keeps a theorem out of bundles unless a
-  definition uses it, and drops scopes left without a kept declaration. With
-  `bundles_import_statements` (on by default) a forced theorem that definitions need is published as a
-  statement its bundles import (prove.md's Platform Imports); otherwise the bundle proves it. **Do not
-  use `kernel_lemmas_in_bundles`** (b7749bb, 9047b16), which makes computational leaves bundle material
-  (dbenbenn 2026-11-02: lemmas leave definitions bundles freely).
-- **Shallow bundles: `"chunker": "schedule"`.** Bands over modules follow the module DAG (163 levels on
-  Erdős 3); declaration-level list scheduling gives about 16 for the same material. Depth is what a cold
-  verifier pays: a 92-level bundle chain left the first Erdős 3 split's deepest bundles unpublishable
-  ("Module compilation timed out"). That was October; a 34-level chain went through in November (see
-  "Closure chains" below), and nothing deeper than that has been tried since.
-- **Mixed bundles: `"chunker": "closure"`.** `schedule` puts declarations with unrelated dependencies side
-  by side, so an importer pays for chains it never uses (q149: bundle D228 brought 1.64 GB of .olean for
-  members needing 0.05 GB). `closure` groups declarations by what they depend on (`closure_slack`, default
-  budget/10): on q149 the longest chain fell from 3,433 s to 601 s for 58% more bundles. It does not help
-  when the chains are real need (q153: 525 bundles instead of 133 for no gain): keep `schedule` there.
-  `plan` prints the heaviest chains and what their members need, and says when the gap is mixing.
+- **Bundles hold only what definitions need**: a theorem stays out unless a definition uses it, and a forced
+  theorem that definitions need becomes a statement its bundles import. **Do not use
+  `kernel_lemmas_in_bundles`**, which makes computational leaves bundle material.
+- **Mixed bundles: `"chunker": "closure"`.** The default `schedule` keeps bundle chains shallow but puts
+  declarations with unrelated dependencies side by side, so an importer pays for chains it never uses.
+  `closure` groups declarations by what they depend on (q149: the longest chain fell from 3,433 s to 601 s
+  for 58% more bundles). `plan` prints the heaviest chains and says when the gap is mixing; it does not help
+  when the chains are real need (q153).
 - **`gen` stops "OVER 1 MiB"**: emitted bundles ran to 1.7× the planned `bundle_size` (q146), and to
   4.6× in a 6,300-module carve (q857). Lower `config_set.bundle_size` (450,000 worked for q146, q857 went
-  down to 180,000), and `piece_size` when pieces are over. A statement or piece over the cap (a fold into a live
-  piece) has its comments stripped by `gen` (4d96885).
+  down to 180,000), and `piece_size` when pieces are over.
 - **Universes only under `max`** (oaiq-124): `plan` never makes such a theorem a statement on its own;
   a target or forced statement with one gets a WARNING: fold it, or restate it with every universe bare.
 
 ### How the carver reads the port
 
-- **The carver reads what Lean elaborated, not the source text.** `carve.py graph` runs
-  `lean/LeanInfo.lean --idents` on each module (`--module M --no-decls`; cached by content under
-  `~/.cache/p2m/leaninfo`), at about the module's own compile time (11 times it on a de-meta'd 10.7 MB
-  module, which also inflates the planner's costs: correct those in `build_adj.log` before `plan`, q842). `oai_build_modules.py` compiles each
-  module through it (`leaninfo.build_module`), so after a pipeline build `graph` reads the cache and
-  takes seconds; a module built some other way (by hand with `lean -o`) is elaborated again by `graph`.
-  It records what each identifier token resolved to (`resolved`), the non-library instances used
-  (`insts`/`sig_insts`), what instance search solved (`inst_keys`) and notations
-  (`declares_kinds`/`kinds_used`); the carver takes dependency edges, renames and `_root_.` pins from
-  these. Tokens with no record (a few per carve, inside some `simp`/`simpa` argument lists) fall back to
-  a text reading; `graph` and `gen` list them.
-- **The same theorem name in two modules** is handled (2ae7988): the copy most modules see keeps the
-  name, the others become `<name>_dup<i>`, and `graph`/`plan` list each case (`DUPLICATE …`). No port
-  patch is needed.
+- **The carver reads what Lean elaborated, not the source text**: `carve.py graph` runs
+  `lean/LeanInfo.lean --idents` on each module, cached under `~/.cache/p2m/leaninfo`. After a pipeline build it
+  reads the cache in seconds; a module built some other way (by hand with `lean -o`) is elaborated again, at
+  about its own compile time (11 times it on a de-meta'd 10.7 MB module, which also inflates the planner's
+  costs: correct those in `build_adj.log` before `plan`, q842).
 - **What a carved file brings back.** The carver restores the context its declarations used, on purpose
-  over-approximating, so do not hand-patch these: local instances a kept command used (reactivated, or
-  re-emitted under a file-unique name) with their siblings in source order; `attribute [-instance]` and
-  `attribute [-simp]` (section-local) for global instances and this carve's `@[simp]` lemmas the module
-  never saw; the earlier `rfl` simp lemmas a default simp call depends on; coercion instances that
-  elaborate away and instances only a `variable` binder needs (no `pinned` groups or
-  `synthInstance.maxHeartbeats` patches needed); restricted attributes (`RESTRICTED_ATTRIBUTES`) and
-  constant-declaring ones (`reassoc`, `simps`, `to_additive`, …) only in the file holding their target;
-  `@[local X]` attributes as `attribute [local X] _root_.N`; pins for short names a dotted declaration
-  could misread; `export` blocks that still export something; local instances whose use left no record
-  (one of a Prop class such as `Fact (finrank …)` for every kept proof in its scope, and one whose
-  class's namespace the source names; 54fdd6c, q221, q237), whatever the order of their modifiers
-  (`private noncomputable local instance (priority := 50)`, q359), each re-declared only when everything
-  its compiled body names is in the file (q362); and the library reading of an `open` behind an empty
-  project namespace, as `open _root_.Asymptotics` (q255; graphs before aa00a6c need `graph` re-run).
-  What it cannot hide (an instance declared
-  later in the same module, reached through a bundle) `plan`/`gen` warn about. Not handled: a re-emitted
-  anonymous instance's name (`instFactEq…_5`) can collide with the name Lean gave one in an imported
-  bundle ("has already been declared"): rename it by post-carve patch (q237).
+  over-approximating: local instances, `attribute [-instance]` / `[-simp]` for what the module never saw,
+  coercion and `variable`-only instances, attributes, short-name pins, `export` and `open` blocks. Do not
+  hand-patch these. What it cannot hide (an instance declared later in the same module, reached through a
+  bundle) `plan`/`gen` warn about. Not handled: a re-emitted anonymous instance's name (`instFactEq…_5`) can
+  collide with one in an imported bundle ("has already been declared"): rename it by post-carve patch.
 - **Diagnosing a carved file the carver got wrong.** For "unsolved goals" after `simp` in a bundle, run
   `simp?` at that line in the original module and look for each lemma it names in the bundles. For
   "Invalid pattern" or a type mismatch on a short name, `#check` it at that point of a truncated copy of
@@ -613,15 +487,11 @@ its target `<name>_oai`.
 
 These never show in the module build of the port (oaiq-085, -086, -087).
 
-- **`attribute [irreducible] f` after lemmas that unfold `f` by defeq** (q259): the attribute goes into
-  the bundle with `f`, so a piece that inlines such a lemma sees `f` irreducible and fails "Application type
-  mismatch". It fails in every piece that inlines the lemma (3,548 there), and since failures are not cached,
-  each hourly stream-split cycle recompiled about 700 of them, so publishing nearly stopped. Watch for the same
-  `FAIL ... file:line` in many pieces of `measure.log`. Patch the generated pieces (config `patches`, e.g.
-  `unfold f at h` before the defeq step); `unfold` works on an irreducible def.
-- **A healthy-looking driver can be stuck in `names`.** Before skill fix (2026-11-15), the name-lookup cache
-  expired after 24 h and was written only at the end, so a big carve re-asked every name daily (18,194 names,
-  9.5 h). Kill a driver in `names` only after its final `names: ... no clash` line.
+- **`attribute [irreducible] f` after lemmas that unfold `f` by defeq** (q259): the attribute goes into the
+  bundle with `f`, so a piece that inlines such a lemma sees `f` irreducible and fails "Application type
+  mismatch". It fails in every piece that inlines the lemma, and failures are not cached, so publishing nearly
+  stops: watch for the same `FAIL ... file:line` in many pieces of `measure.log`. Patch the generated pieces
+  (config `patches`, e.g. `unfold f at h` before the defeq step); `unfold` works on an irreducible def.
 
 - **A `have` that states a hand-written `match`** (`have h : … (match vs with …) …; simp_rw [h]`) breaks
   when the function with the same `match` comes from a bundle: Lean shares a matcher only within one
@@ -654,39 +524,31 @@ These never show in the module build of the port (oaiq-085, -086, -087).
   that section, so the error shows in a later file (q139).
 - **Test a patch on the stage file** before another re-port and re-measure, and keep the port's module
   compiling too: `LEAN_PATH=<carve>/olean:$(lake env printenv LEAN_PATH) lean -j1 -DautoImplicit=false
-  -DElab.async=false <stage file>` (measure's `VERIFIER_FLAGS`; without the last flag a heartbeat
-  timeout at `abstract nested proofs` passes, q359) from the workspace, with `~/claude/claude-private/tools/lean-cap` first on PATH (`which
-  lean` shows the wrapper; `lake env env … lean` runs the toolchain's lean outside the cap, oaiq-114).
-  After a failed `measure`, compile the failing files and their dependents this way, in import order, until
-  they are clean, and only then resume: each patch edit re-runs `gen` (up to hours) and `measure` stops at the
-  first layer of errors (q841, q844, q846, q857; `openai-ports/q844-vojtaeff/tools/cbuild.py`).
+  -DElab.async=false <stage file>` (measure's `VERIFIER_FLAGS`; without the last flag a heartbeat timeout at
+  `abstract nested proofs` passes, q359) from the workspace, with `~/claude/claude-private/tools/lean-cap`
+  first on PATH (`which lean` shows the wrapper; `lake env env … lean` runs the toolchain's lean outside the
+  cap, oaiq-114). After a failed `measure`, compile the failing files and their dependents this way, in import
+  order, until they are clean, and only then resume: each patch edit re-runs `gen` (up to hours) and `measure`
+  stops at the first layer of errors (q841, q844, q846, q857; `openai-ports/q844-vojtaeff/tools/cbuild.py`).
 - **"failed to synthesize Norm (Matrix ..)"** where the port has `open scoped Matrix.Norms.Operator`: the
   project declares that namespace too, so the carver dropped the `open`. List it in
   `config_set.library_namespaces` (q848).
 - **Post-carve patches naming `<x>_oai`**: after a re-plan, re-read each; it is right only while `x` is
-  still a piece target (oaiq-122). A full `carve.py gen` fails naming a post-carve patch that matches no
-  generated file (20365e5).
+  still a piece target (oaiq-122).
 
 ### The import-edge check
 
-- **`carve_measure.py` checks every import edge, and fails the carve on a false one.** After each file
-  compiles, `lean/EdgeUses.lean` lists the constants each import supplies; an import it finds unused is
-  confirmed by one compile without it. Checked: every `import Theorems.*`, and a bundle's imports of this
-  carve's other bundles. The report `work/false_edges.json` lists each false edge (with the bundle to
-  import instead when the statement only brought one in), imports used only by dead code, and
-  **orphaned statements** (imported by nothing, neither target nor forced: drop them from the plan).
-  Cached in `work/edges.json`. `--drop-false-edges` cuts the false import lines and records the cuts in
-  `work/repairs.json`, so they survive `carve.py gen`; `--allow-false-edges` reports without failing;
-  `--no-edge-check` skips the check.
-- **Unused imports of a definitions bundle are kept** (oaiq-075, 733702b): a later bundle's `attribute
-  [-instance]` line can name an instance it sees only through that import. carve_measure reports them,
-  and fails or cuts only false edges between statements.
+- **`carve_measure.py` checks every import edge, and fails the carve on a false one**: every `import
+  Theorems.*`, and a bundle's imports of this carve's other bundles. `work/false_edges.json` lists each false
+  edge (with the bundle to import instead when the statement only brought one in), imports used only by dead
+  code, and **orphaned statements** (imported by nothing, neither target nor forced: drop them from the plan).
+  `--drop-false-edges` cuts the false import lines, and the cuts survive `carve.py gen`; `--allow-false-edges`
+  reports without failing. Unused imports of a definitions bundle are only reported: a later `attribute
+  [-instance]` line can need them.
 
 ## Running a carve: `scripts/carve_pipeline.py`
 
-**Run carves with `scripts/carve_pipeline.py`, from a snapshot; never write a job-dir driver** (dbenbenn
-2026-10-25: a hand-written driver was edited while two carves ran it, and a skill fix pushed mid-carve
-mixed old and new `carve.py` inside one carve).
+**Run carves with `scripts/carve_pipeline.py`; never write a job-dir driver** (dbenbenn 2026-10-25).
 
 - **The command.** `carve_pipeline.py DIR --folder F --root-module M --target T --bundle-prefix P [--def
   …] [--forced …] [--patches …] [--compat-imports narrow] [--budget N] [--config-set JSON] [--fetch]` is
@@ -711,15 +573,12 @@ mixed old and new `carve.py` inside one carve).
 - **Each step is idempotent**, logged in `DIR/logs/STEP.log` and recorded in `DIR/pipeline_state.json`;
   the first failure stops the run with the log's tail, and the same command resumes. `measure` keeps
   going past a failing file and lists them all.
-- **It runs from a snapshot.** It re-execs itself from `scripts/skill_snapshot.py`'s read-only copy of the
-  skill at HEAD (`~/.cache/p2m/skill/<sha>/`; `--allow-dirty` snapshots an uncommitted tree) and calls
-  every tool from there. A resume stays on its snapshot; `--upgrade` moves to HEAD. Editing or pushing
-  the live skill cannot reach a running carve.
-- **To change a tool:** change the skill (tests first), commit, push; new runs pick it up, running ones do
-  not. A running carve that needs the fix: `--upgrade --redo STEP` (from any snapshot, 1dbb8c1). A one-off
-  tool outside the pipeline runs from `python3 "$(scripts/skill_snapshot.py)"/prove2me/scripts/X.py`.
-  Shell scripts in the skill keep their body in `main() { …; }; main "$@"; exit`
-  (`tests/test_shell_scripts.py`): bash reads a script as it runs, so never edit a running one.
+- **It runs from a snapshot**: it re-execs itself from a read-only copy of the skill at HEAD
+  (`~/.cache/p2m/skill/<sha>/`; `--allow-dirty` snapshots an uncommitted tree). A resume stays on its snapshot;
+  `--upgrade` moves to HEAD. Editing or pushing the live skill cannot reach a running carve.
+- **To change a tool:** change the skill (tests first), commit, push; new runs pick it up. A running carve that
+  needs the fix: `--upgrade --redo STEP`. Shell scripts in the skill keep their body in `main() { …; }; main
+  "$@"; exit`: bash reads a script as it runs, so never edit a running one.
 
 ### Detaching, waiting and handing off
 
@@ -738,64 +597,33 @@ mixed old and new `carve.py` inside one carve).
 - **After a reboot**, `carve_resume.py` (at boot) resumes each detached carve whose run ended without a
   driver exit; read its log before restarting a carve by hand, and `touch NO_RESUME` in a carve stopped
   on purpose.
-- **The carve's own section on the monitoring page.** The driver publishes `carve-<hash>`
-  (p2mlib.carvemonitor: step, steps done, modules built, items measured and live, processes), refreshed
-  every minute, and marks it done or failed with the reason; `split_run --go` keeps the counts current
-  while a background publisher outlives its driver. A worker's own section need not repeat any of that.
-  A carve on an older snapshot shows no section until it is resumed with `--upgrade`.
+- **The driver publishes its own section `carve-<hash>` on the monitoring page** (steps, modules, items
+  measured and live, processes, the stopping reason). A worker's own section need not repeat any of that.
 - **`gen` is silent for hours** on a few thousand nodes (q154: 3.5 h, out/lib count still, 95–100% CPU):
   not a hang. A watcher on a carve's logs must not match `rror`, since calibrate's "no systematic error"
   line contains it: use `Traceback|FAIL|Killed`.
 
 ### What re-runs after `--upgrade`
 
-- **Port rules.** `port` and `filter_patches` record the rules and options they ran with, so a skill fix
-  to a port rewrite re-ports without `--redo port`; a re-port that changes no module's text rebuilds
-  nothing. filter_patches' rule input is carve_prep.py's filter-patches code only.
-- **`--keep-port`.** A carve that has planned and measured takes new tools with `--upgrade --keep-port`:
-  the port stays as it is across rule changes, on that run and every later one, until `--redo port` or
-  `--redo filter_patches` (`pipeline_state.json` `keep_port`). Every plain `--upgrade` of a built carve
-  re-ports (oaiq-098: two 11-hour rebuilds, the second only to pick up a planner fix).
-- **Compat changes rebuild everything.** An unchanged port replays (the build depends on nothing of the
-  snapshot), but a changed `lean/compat_4_34.lean` rewrites `Compat.lean`, which every module imports
-  (oaiq-088). The driver warns when a re-port would do that; on a built carve use `--upgrade
-  --keep-port` unless the new shims are needed (df97e19).
-- **Once publishing has started** (`pipeline_state.json` `publishing_started`, set the first time
-  publish or publish_early runs or `publish/run_state.json` or config `frozen` is seen, and kept), a rule
-  change keeps the port: `--redo port` only deliberately. A changed input from outside (an edited patches
-  file, a port folder rewritten under the carve) stops the run until you `--redo` that step. A patches
-  file counts by its entries without their `why`, so re-saving it or editing a `why` re-runs nothing (q361).
-- **LeanInfo and graph.** A change to `LeanInfo.lean` re-runs `graph` (with a warning giving the module
-  count) while a step that loads the graph is still to run, and re-elaborates the whole graph. A graph
-  recorded before a DeclGraph change is re-run after `--upgrade` while planning is ahead; a published carve
-  keeps its graph. A `config.json` that `--redo config` changed re-runs from `extdefs`.
-- **A private snapshot for one tool fix.** A large published carve that needs one tool fix takes it on a
-  private snapshot, `--snapshot <commit>`, rather than a HEAD that also changed LeanInfo or the compat
-  sources. q145's recipe: `git commit-tree` of HEAD's tree with `prove2me/lean/` taken from the carve's old
-  snapshot (built in a temporary `GIT_INDEX_FILE`), kept under a private ref such as `refs/q145/snap` and
-  never pushed. `--snapshot REV` wins over `--upgrade` (43a23e2).
-- **Carver changes.** `gen` records the carver code (`p2mlib/carve.py`, `scripts/carve.py`,
-  `p2mlib/leantext.py`): until publishing starts, a carver fix re-runs `gen` on `--upgrade`; after that,
-  `--redo gen` deliberately. Editing the post-carve patches file re-runs `gen` (dad2e72), and a `gen`
-  whose output changed makes `measure` / `measure_pieces` and every later step stale, also after
-  publishing (a3c96b5).
-- **Module times.** A rebuild keeps the replayed modules' times in `build_elab.log`. A carve built before
-  2026-10-29 can lack most of them (each then costs a default 2 s): `--redo build` once before planning it
-  again.
-- **Measure cache.** A kinds-limited `measure` judges only its kinds' edge records, and a cached ok is
-  reused only while its `.olean` exists and is whole, so a repair cut needs no `times.json` edit
-  (17b6d76); after a crash, `carve_resume.py` deletes the broken `.olean`/`.ilean` under `olean/`
-  (1b2b1bc; q172's power cut left 33 empty files the resumed driver trusted).
+Each step records the rules, code and inputs it ran with, and only what changed re-runs. What to choose:
+- **`--upgrade --keep-port` on a carve that is already built.** A plain `--upgrade` re-ports when a port rule
+  changed, and a changed `lean/compat_4_34.lean` rebuilds every module (oaiq-098: two 11-hour rebuilds, the
+  second only to pick up a planner fix). The port then stays until `--redo port` or `--redo filter_patches`.
+- **Once publishing has started** a rule change keeps the port by itself. A changed input from outside (an
+  edited patches file, a rewritten port folder) stops the run until you `--redo` that step, and a carver fix
+  needs a deliberate `--redo gen`. Editing only a patch's `why` re-runs nothing.
+- **A large published carve that needs one tool fix** takes it on a private snapshot, `--snapshot <commit>`,
+  when HEAD also changed LeanInfo or the compat sources: `git commit-tree` of HEAD's tree with
+  `prove2me/lean/` from the carve's old snapshot (built in a temporary `GIT_INDEX_FILE`), kept under a private
+  ref such as `refs/q145/snap` and never pushed.
+- **Hand repairs on a `--keep-port` carve start from a stale port** (q136): the workspace holds the port of the
+  old rules, and `mkpatches.py` diffs against it. `--redo port` before repairing by hand.
 
 ### The port folder has an owner
 
-- The port writes `WORKSPACE/Solutions/FOLDER`, outside the carve dir (a copy of a carve on the shared
-  workspace once rewrote 228 files of the live carve's folder). `Solutions/FOLDER/.carve_owner.json` names
-  the owning carve directory, and the driver refuses before any step when the folder belongs to another
-  carve, config `out`/`work` lie in another carve, or config `src` is not the run's workspace.
-- A folder without an owner file is adopted by the carve whose recorded port hash it holds, when its
-  `logs/port.log` names no other carve; otherwise use `--claim-folder` (also to take a folder over on
-  purpose, e.g. an extension carve on its parent's port). A moved carve keeps its folder.
+- The port writes `WORKSPACE/Solutions/FOLDER`, outside the carve dir, and `.carve_owner.json` there names the
+  owning carve: the driver refuses to start on another carve's folder. `--claim-folder` takes one over on
+  purpose (an extension carve on its parent's port).
 - **To rehearse:** copy the carve, point every absolute path in the copy's `pipeline.json` and
   `config.json` (`out`, `work`, `meta`, `patches`; `src` at the new workspace) at the copy, and run it with
   `P2M_WORKSPACE` set to a workspace of its own holding the folder (and its `.lake` build) as copies;
@@ -804,8 +632,7 @@ mixed old and new `carve.py` inside one carve).
 ### A development of our own: `--native`
 
 A Lean development we wrote ourselves, built in the workspace and too large for one submission, is carved
-by the same driver in native mode (`p2mlib/nativecarve.py`). Artin KP′ (2026-11-16) first had to call the
-carve primitives by hand with a hand-written config; that is what native mode writes.
+by the same driver in native mode (`p2mlib/nativecarve.py`).
 
 - **The command.** `carve_pipeline.py DIR --native --folder Artin --root-module Solutions.Artin.KP.GR_Main
   --target ArtinKP.GR.goal --proves ArtinKP.GR.goal=PUBLISHED@ID --bundle-prefix P [--forced FILE.json]
@@ -818,12 +645,8 @@ carve primitives by hand with a hand-written config; that is what native mode wr
   resume: rebuild, and the graph is read again. Modules outside the roots' closure are not the carve's input.
   While a carve builds, check a repaired module with `lake env lean -j1 FILE`, never `lake build`: two builds
   of one tree race over the oleans (q684: ~40 spurious "object file does not exist" failures).
-- **`config` writes config.json from the roots' import closure**: the dotted `prefix` `Solutions.FOLDER`,
-  `external_theorems` = the `Theorems.Thm_*` the closure imports, `extra_olean_modules` = every
-  `Definitions`/`Theorems` module it reaches (the carve's olean directory shadows the workspace's, so
-  measure needs them all), `carry_stub_definitions` (a carved file also imports the `Definitions` bundles of
-  the theorem stubs its modules import: without it two Artin bundles failed on an `open` of a namespace only
-  a stub's bundle declares), budget 55, chunker `schedule`, `time_scale` 1.2.
+- **`config` writes config.json from the roots' import closure**, external theorems and bundles included
+  (budget 55, chunker `schedule`, `time_scale` 1.2).
 - **`--times`** is a per-module measurement, `{"module", "build_s"}` a line (CPU of `lean` on one module, -j1),
   and `extdefs` (`carve_prep.py native-prep`) turns it into the cost model's build log less the 3 s import. A
   module it lacks takes the time LeanInfo recorded in `graph`; with neither, the step stops rather than plan
@@ -850,60 +673,28 @@ carve primitives by hand with a hand-written config; that is what native mode wr
 
 ## Measuring and calibrating
 
-- **The verifier limits are learned, not fixed (2026-11-29; `p2mlib/verifierlimits.py`, `scripts/verifier_limits.py`).**
-  Four limits come from the shared outcome log, `~/.local/state/p2m/verifier-outcomes.jsonl`. It holds every
-  informative verifier answer from every carve on the machine: piece memory (`PIECE_RSS_LIMIT`), piece time
-  (`PIECE_CAP`), closure seconds (`CLOSURE_LIMIT`) and import bytes (`IMPORT_LIMIT`). The constants are only the
+- **The verifier limits are learned, not fixed** (`p2mlib/verifierlimits.py`): piece memory, piece time, closure
+  seconds and import bytes come from the shared log of every informative verifier answer on this machine. See
+  the current ones with `verifier_limits.py show --bands` before a big carve; the constants in the code are only
   defaults, and a pipeline.json setting (`piece_rss_limit`, `piece_cap`, `closure_limit`, `import_limit`) beats
-  both. splitrun appends each result with the item's times.json measurements and closure sum; for an older
-  carve, run `verifier_limits.py backfill DIR`. A limit works in bands of tries from the last 21 days, at most 3 per item per
-  band, each weighted by age with a 7-day half-life. It rises to the top of the highest good band below every
-  bad one, and falls to the bottom of the lowest bad band. A band is bad when more than 10% of its tries fail
-  for memory or time, or more than 25% for closures, since cold retries are cheap. Pieces just over the
-  memory limit (two 100 MiB bands) go as *probes*, at most 3 an hour across all carves
-  (`pipeline_state.json` `memory_probes`; off with pipeline.json `memory_probes: false` or a person's
-  `piece_rss_limit`). A memory kill splits a probe as before. Pieces just over the time limit (two 10 s
-  bands) are probed the same way (`time_probes`; off with `time_probes: false` or a person's `piece_cap`;
-  own timeouts split them; dbenbenn 2026-11-29), and a solution submitted by hand logs its verdict with
-  `verifier_limits.py record`. Closure limits are not probed automatically,
-  because a published bundle freezes the shape: a person decides to publish the heaviest few early. Run
-  `verifier_limits.py show --bands` before a big carve. On 2026-11-29 the backfill of 45 carves (18.5k
-  outcomes) gave piece memory 7,500 MiB, piece time 100 s, closures 9,404 s and 2.01 GB.
-- **The cost model is calibrated by the measurement, automatically.** `calibrate` (after `measure`) takes
-  any unfrozen item measured over 1.6 × budget, sets `time_scale` to scale × (measured seconds / planned
-  cost), re-plans, re-generates and re-measures (unchanged files cached), at most twice, and stops with
-  the offenders listed (then `carve.py split` or a manual `time_scale`). Never publish before it passes.
-  It only raises the scale: the per-item error is 0.3–1.4× even at a fitted scale (over 27 carves,
-  per-carve medians of measured/estimate ran from 0.56 to 1.34), so trust the measurement, never the
-  estimate. Outside the pipeline the manual rule is the same: measure everything (`carve_measure.py`),
-  and if any bundle or statement is over 80 s (`BUNDLE_OWN_LIMIT`), multiply `time_scale` by the worst measured/planned ratio
-  and plan again, or `carve.py split` from the times.
-- **Pieces are judged by the learned time limit** (default `PIECE_CAP`, 100 s). A piece measured under it never
-  counts as slow, and one within its probe reach may go as a time probe: it is a
-  resubmittable proof, so submit it as is. Bundles and statements freeze at publish and keep the strict
-  limit. When only pieces are over, re-planning does not help (it re-splits bundles but has never shrunk
-  a piece): force the heavy lemmas the piece keeps into statements (`forced` in pipeline.json; a private
-  one by its graph node name, `_private.<module>.0.<name>`, published without the prefix) and resume
-  `--from config`, or let overlap mode split it alone.
-- **Unpublished bundles are over at 80 s local** even when the budget allows more (`BUNDLE_OWN_LIMIT`,
-  17a5cac): q172's data bundles at 83–88.6 s hit the server's own 300 s timeout.
-- **Memory, separately from time** (q153). The verifier's workers kill a file whose Lean peaks over
-  about 7 GiB; `import Mathlib` alone peaks at 6.5 GiB. carve_measure records each run's peak
-  (`rss_mib`). A piece over `PIECE_RSS_LIMIT` (7,150 MiB; pipeline.json `piece_rss_limit`) is split alone,
-  into enough parts for the proof's share (its peak minus its statement's) to fit, with two exceptions
-  that are sent once as they are: a piece listed in `try_over_memory`, found unsplittable, or at most 5%
-  over once splitting stops shrinking it (`near_memory`, pipeline.json `try_near_memory`; q334), and a fast
-  piece a little over (at most `TRY_UNSPLIT_RSS` 8,600 MiB and `TRY_UNSPLIT_SECS` 20 s) that imports at
-  most `TRY_UNSPLIT_IMPORTS` (120) statements; q153 had all 331 pieces over 7,150 MiB accepted, each
-  importing at most 119. A memory kill (verdicts `hidden`/`dependency_oom`) puts a piece in state `split`.
-- **Pieces re-proving statements' lemmas** (q259, 2026-11-17). A lemma promoted to a statement after a piece
-  was built (by `split-piece`, or late in make_plan's greedy pass) stays a private copy in every other piece
-  that keeps it. On q259, 8,167 of 11,095 unsent pieces kept copies (median 9); those were over the memory
-  limit 30 times as often, and 72 hourly split rounds re-derived them a few dozen at a time (2,125 "splits"
-  promoting nothing, a median 9,333 -> 6,792 MiB). The driver now re-derives every piece not live and not
-  measured within the limits whenever the plan changed, before measuring (`carve.py rekeep`, pipeline.json
-  `rekeep`: false turns it off): 7,614 of 8,659 pieces changed, planned cost median 15.3 -> 0.7 s, imports
-  6 -> 13. A dropped copy is always imported, even one the proof uses unseen (`simp`, instances).
+  both. Pieces just over the memory or time limit go as *probes* by themselves (`memory_probes`, `time_probes`:
+  false turns them off); a solution submitted by hand logs its verdict with `verifier_limits.py record`.
+  Closure limits are not probed, because a published bundle freezes the shape: a person decides to publish the
+  heaviest few early.
+- **Trust the measurement, never the estimate** (the per-item error is 0.3–1.4× even at a fitted scale).
+  `calibrate` re-plans at a larger `time_scale` by itself, at most twice, then stops with the offenders listed.
+  Never publish before it passes. Outside the pipeline: measure everything (`carve_measure.py`), and if a bundle
+  or statement is over 80 s, multiply `time_scale` by the worst measured/planned ratio and plan again, or
+  `carve.py split` from the times.
+- **Pieces are judged by the learned time limit; bundles and statements freeze at publish and keep a strict
+  80 s.** When only pieces are over, re-planning does not help: force the heavy lemmas the piece keeps into
+  statements (`forced` in pipeline.json; a private one by its graph node name,
+  `_private.<module>.0.<name>`, published without the prefix) and resume `--from config`, or let overlap mode
+  split it alone.
+- **Memory, separately from time.** The verifier kills a file whose Lean peaks over about 7 GiB; `import
+  Mathlib` alone peaks at 6.5 GiB. A piece over the limit is split alone, except one that cannot be split, is
+  barely over once splitting stops shrinking it, or is fast and imports few statements: that is sent once as it
+  is.
 - **Many imports are their own memory cost** (q154 `GramData.Block3.gram`, 2026-11-10): the verifier
   replays every imported module, which the local peak under-counts. `gram` imported 709 entry statements
   and was killed four times at ~7,450 MiB, and each split only made it import more. A piece like that
@@ -912,105 +703,49 @@ carve primitives by hand with a hand-written config; that is what native mode wr
   mid-chain lemmas either. Before publishing, add the row lemmas by port patch and force them with
   `config_set.template_forced`; after (an edited patches file is refused), publish the rows by hand with
   `publish_standalone.py`, each proved from its entries and the aggregator from the rows, submitted with
-  `submit_solution.py --carve DIR` for imports only the carve holds (q172: 27 rows
-  in about an hour, all accepted first time).
+  `submit_solution.py --carve DIR` for imports only the carve holds (q172).
 - **Kernel computation is invisible to the cost model** (`decide +kernel`, `native_decide`) and is the
   usual cause of a slow item: see **Kernel time** under "Slow or odd failures".
 - **`accept_over`** in pipeline.json excuses an item (`bundle:NAME`, `piece:NAME`) under a 200 s cap. For
   a bundle a few seconds over that few items import it is the cheap exit; a split round costs a full
   `gen` plus a re-measure (q154: about 8 h). Calibrate warns when an excused bundle gates 5 or more items.
-- **A slow bundle in `calibrate`:** if at least three bundles and a quarter of the measured ones are over
-  (a systematic cost-model error) and nothing is published (no publishing started, no config `frozen`),
-  calibrate re-plans globally at a larger `time_scale`. Otherwise each slow bundle is split alone
-  (`carve.py split CONFIG TIMES --limit BUDGET --only NAMES`, up to three rounds): every other bundle keeps
-  its declarations, name and imports, so only the split one's importers change and are re-measured.
-- **Calibrate stops on a bundle splitting cannot shrink** (df97e19): one declaration, or unchanged by a
-  split round. It profiles each such bundle once (`carve_measure.py CONFIG --profile bundle:NAME`;
-  `work/profiles.json`, `work/profile_<name>.log`) and stops naming the declaration: serialization-bound
-  (name the type's large sides with `abbrev`s by post-carve patch, oaiq-124), kernel-bound (rewrite it, or
-  `cost_factors` + `accept_over`, oaiq-092) or elaboration-bound.
-- **A slow piece in a classic carve**: when three or more pieces are over the plan by a similar factor
-  (median ≥ 2.5, spread ≤ 2×), calibrate re-plans at that ratio by itself (oaiq-073). A lone slow piece,
-  or a scatter, stops it with a profiling hint: follow "Slow or odd failures".
-- **Slow pieces made of private lemmas are not a cost-model error** (q143): read as a uniform overrun,
-  they re-planned oaiq-091 twice (time_scale 1.2 → 5.6) while the same pieces stayed over. Restore the
-  first `time_scale`, add their private `keep` entries to `promote_private` (`config_set`) and re-plan
-  once. On a retry, check whether a carve re-planned more than once was over on the same pieces every
-  round. The automatic split of a slow piece promotes private lemmas itself (config `promote_private`,
-  graph node names).
-- **Compiles on a second machine** (2026-12-22): with `~/.config/p2m/remote-lean.json`, `carve_measure` sends compiles to
-  another box over ssh (`p2mlib/remotelean.py`) and measures that many more pieces at once. Only a clean compile under
-  `accept_under` seconds, scaled to this machine's, counts; a failure or a slow item is compiled again here, so errors, repairs
-  and every time near a limit are this machine's own. `python3 p2mlib/remotelean.py status` says what it did.
-- **One wild reading is the machine, not the piece** (q138: 1,595 s for a piece that compiles alone in
-  2.2 s, measured while Lean held all its swap). `calibrate_pieces` measures an over-limit piece once
-  more before splitting it (f5d1875); by hand, re-time a lone outlier with `lean -j1` and the carve's
-  `olean/` ahead of LEAN_PATH (the toolchain's `lean` directly: `lake env` resets LEAN_PATH).
+- **A slow bundle is split alone by itself. Calibrate stops on one splitting cannot shrink**, profiled and named
+  by its declaration: serialization-bound (name the type's large sides with `abbrev`s by post-carve patch,
+  oaiq-124), kernel-bound (rewrite it, or `cost_factors` + `accept_over`, oaiq-092) or elaboration-bound.
+- **Slow pieces made of private lemmas are not a cost-model error** (q143: re-planning twice took `time_scale`
+  from 1.2 to 5.6 while the same pieces stayed over). If the same pieces are over after each re-plan, restore the
+  first `time_scale`, add their private `keep` entries to `promote_private` (`config_set`) and re-plan once.
+- **Compiles on a second machine**: with `~/.config/p2m/remote-lean.json`, clearly fast compiles go to another box
+  over ssh; failures and slow items are redone here. `python3 p2mlib/remotelean.py status` says what it did.
+- **One wild reading is the machine, not the piece** (q138: 1,595 s for a piece that takes 2.2 s alone). By hand,
+  re-time a lone outlier with `lean -j1` and the carve's `olean/` ahead of LEAN_PATH (the toolchain's `lean`
+  directly: `lake env` resets LEAN_PATH).
 
 ### Overlap mode: bundles and statements publish while the pieces are measured
 
-On for every carve created since 2026-10-29 (`pipeline.json` `"overlap": true`, written at the first run;
-`--no-overlap` to opt out). A `pipeline.json` without the key is a classic carve and stays one,
-`--upgrade` included. The steps: `measure` (`--kinds bundle,statement`), `calibrate` (those only),
-`publish_prep`, `prose`, `check_text` (`--kinds bundle,statement`: written prose for forced *statements*
-is needed now, explanations later), `dryrun` (`publish/run_early.json`), `publish_early`,
-`measure_pieces`, `calibrate_pieces`, `pieces_prep` (publish-prep `--sync`, prose-template, check-text of
-the explanations, the full dry run), `publish`.
+On by default (`--no-overlap` opts out). With `--publish`, the bundles and statements are measured, calibrated
+and checked first, then published by a background unit `carve-pub-<hash>` (output `logs/publish_early.log`,
+progress `publish/PROGRESS.log`) while the driver measures the pieces and releases them in batches. Written prose
+for the forced *statements* is needed before the start, the explanations later.
 
-- **`publish_early`** (only with `--publish`) freezes what it publishes: `DIR/published/` keeps the plan
-  and lib files, and config `frozen` (that plan, its bundles, `published/lib`), `forced` (its statements)
-  and `template_forced` (those not named in `forced` by you) are set, recorded in `pipeline_state.json`
-  `auto_config` and re-applied whenever config.json is rewritten. It then starts the background
-  publisher, `split_run.py publish/run_early.json --go`, as systemd user unit `carve-pub-<hash>` (output
-  `logs/publish_early.log`, progress `publish/PROGRESS.log`). Pieces are held by the gate
-  (`publish/release.json`, see p2mlib.splitrun) until released for exactly this plan. `split_run --go`
-  holds a lock per `publish/`, so a second publisher exits 3 while the background one runs.
-- **A failure after `publish_early`** (a piece that does not compile, a missing explanation, a slow
-  piece) stops the driver and the publisher goes on; `--wait` and the failure message say so. Fix and
-  resume as usual. Steps that write `publish/` sync it (atomic file replacement), never rebuild it, and
-  stop if a published bundle or statement file would change (`gen` checks the same right away).
-  `publish` writes the release, waits for the background publisher to end, then runs the final
-  `split_run publish/run.json --go`, which resumes.
-- **A slow piece** in `calibrate_pieces` (dbenbenn 2026-11-06): a uniform overrun of several pieces while
-  nothing is published re-plans at the ratio. Otherwise each piece over the limit is measured once more,
-  then split alone: `carve.py split-piece CONFIG NODE=PARTS` (PARTS = measured s / budget, at least 2)
-  promotes lemmas the piece keeps into new statements until each part's planned cost is 1/PARTS of the
-  piece's, regenerates only that piece and the new statements and pieces, and the run goes on from
-  `names` (no `plan`, no full `gen`, every other measurement cached). The new statements join auto_config
-  `forced` and `template_forced`. A piece the publisher stopped after own verifier timeouts (state
-  `split`) is halved the same way, up to `MAX_PIECE_SPLITS` times, only while its file is still the text
-  that stopped. By hand: `carve_pipeline.py DIR --split-piece NODE[=PARTS] --publish --detach`. It stops
-  for a person when a piece is still over after its split, or its statement alone takes half its time
-  (the type is the cost: `abbrev`s cannot be added to a live statement; `theorem _root_.solution` halves
-  the serialization). Remedies then: `accept_over` (`piece:NAME`, under 200 s), `--split-piece` with more
-  parts, or forced lemmas. This replaced a frozen global re-plan (config `cost_factors`), which for q153's
-  four slow pieces changed the text of ~2,000 others and cost a day.
-- **Streaming** (with `--publish`). `measure_pieces` measures `STREAM_BATCH` (64) pieces per
-  `carve_measure --only` run and releases each batch's pieces within the limit at once
-  (`publish/release.json` with `open`: the publisher keeps waiting for more while it is open and under 2 h
-  old), so verifier feedback arrives within the hour. The pieces bundles wait for (a bundle importing a
-  statement publishes only once it is Proved) and those of held (new) statements go first; held
-  statements are published as soon as their pieces pass. `measure` streams bundles and statements the
-  same way: batches in publish order; after the first `STREAM_SAMPLE` (20) bundles, `publish_prep`,
-  `prose` and `check_text` run once, and each batch's items within calibration's limits (and the 160 MB
-  import limit unless `accept_heavy_imports`) whose own bundles and statements went first are frozen as
-  they go (`published/plan.json`, `pipeline_state.json` `streamed_stubs`) and listed in `release.json`
-  `items` for the streaming publisher (`publish/run_stream.json`, `gate_items`). A systematic overrun while
-  nothing is published releases nothing (calibrate re-plans); a slow or heavy item stays back with its
-  importers for calibrate to split alone. `--no-stream-bundles` (pipeline.json `stream_bundles: false`)
-  keeps the old order.
-- **Switching a classic carve** that has not published (oaiq-081): wait for its driver to end
-  (`--wait`), add `"overlap": true` to `pipeline.json`, then `carve_pipeline.py DIR --upgrade --keep-port
-  --publish --detach`. A finished `measure` stands, the plan is kept, and the run goes on from the
-  phase-1 `calibrate`. If the classic driver got past `publish_prep` with no `publish/run_early.json`, add
-  `--redo publish_prep`; `publish_early` refuses without that file.
+- **What is sent is frozen** (`DIR/published/`; config `frozen`, `forced` and `template_forced`, kept in
+  `pipeline_state.json` `auto_config`): a step that would change a published file stops. A second publisher exits 3
+  while the background one runs.
+- **After a failure** (a piece that does not compile, a missing explanation, a slow piece) the driver stops and
+  the publisher goes on. Fix and resume as usual.
+- **A slow piece is measured once more, then split alone** (`carve.py split-piece`): lemmas it keeps become new
+  statements, and nothing else is re-planned. By hand: `carve_pipeline.py DIR --split-piece NODE[=PARTS]
+  --publish --detach`. It stops for a person when a piece is still over after its split, or its statement alone
+  takes half its time (the type is the cost: `abbrev`s cannot be added to a live statement; `theorem
+  _root_.solution` halves the serialization). Remedies then: `accept_over` (`piece:NAME`, under 200 s),
+  `--split-piece` with more parts, or forced lemmas.
 
 ## Slow or odd failures: what to try first
 
 Profile before forcing or splitting anything.
 
 - **0. Slow "process pre-definitions"** (code generation; `noncomputable section` does not help):
-  `config_set` `noncomputable: true` (8a78491; q684: 448 s to 142 s). A `deriving` over such a def then
+  `config_set` `noncomputable: true` (q684: 448 s to 142 s). A `deriving` over such a def then
   fails `dependsOnNoncomputable`: wrap the derived types in `noncomputable section` by post-carve patch.
 
 - **1. Serialization.** `lean -o x.olean -Dprofiler=true FILE` (with
@@ -1074,167 +809,106 @@ Profile before forcing or splitting anything.
     x.2.2.1`): a generic `rfl` lemma over variables, instantiated at the tuple's components
     (`deltaFn_apply (r W G N) : (fun x => delta x.1 x.2.1 x.2.2.1) (r, W, G, N) = delta r W G := rfl`,
     then `….congrFun (fun x => deltaFn_apply …)`).
-- **`(kernel) deterministic timeout` where the elaborator accepted every step** (oaiq-068): typically a
-  goal equating `f a i₁` with `f a i₂` for two proofs of a Prop-valued instance argument. State the
-  irrelevance as a lemma, `@f … i₁ = @f … i₂ := by cases Subsingleton.elim i₁ i₂; rfl`, and chain with
-  `.trans`. Other causes: `_` arguments left for the kernel at a junction of two lemmas (write them out,
-  q855); in a bundle only, a `rw` with a lemma whose sides take different instance paths (state the equation
-  as a `have` with the goal's instance, q852). Bisect by `sorry`-ing the tail of the proof (about 40 s a trial; three variants in parallel).
-- **Certificate ports: `decide +kernel` lemmas** (oaiq-098, q152). `carve.kernel_weights` adds the size
-  of what a `decide`/`native_decide` declaration names to its cost (9cc6f1c), and a re-plan (`--from
-  plan`) splits such bundles itself: don't force each lemma. `promote_shared` (90a79b7) promotes a theorem
+- **`(kernel) deterministic timeout` where the elaborator accepted every step** (oaiq-068): typically a goal
+  equating `f a i₁` with `f a i₂` for two proofs of a Prop-valued instance argument. State the irrelevance as
+  a lemma, `@f … i₁ = @f … i₂ := by cases Subsingleton.elim i₁ i₂; rfl`, and chain with `.trans`. Other
+  causes: `_` arguments left for the kernel at a junction of two lemmas (write them out, q855); in a bundle
+  only, a `rw` with a lemma whose sides take different instance paths (state the equation as a `have` with the
+  goal's instance, q852). Bisect by `sorry`-ing the tail of the proof (about 40 s a trial; three variants in
+  parallel).
+- **Certificate ports: `decide +kernel` lemmas** (oaiq-098, q152). The cost model weighs what a
+  `decide` declaration names, and a re-plan (`--from plan`) splits such bundles itself: don't force each
+  lemma. `promote_shared` promotes a theorem
   whose extra copies, cost × (pieces keeping it − 1), reach one piece budget: use it when pieces sum to
   several times the build time. Never `kernel_lemmas_in_bundles` ("Bundle shape").
-- **Closure chains and closure bytes.** A cold verifier worker builds an item's whole import closure. On
-  q152, closures grew along the publish order to ~10,000 s of local compile, the bundle rate fell from
-  159 an hour to about 10, and D297 ended `dependency_oom`, though every bundle measured under 90 s. When
-  bundle publishes slow down or time out, re-plan the unpublished part with its lemmas as statements (the
-  live bundles `frozen`) instead of pushing it through. `plan` and `check` give each heavy chain a verdict
-  against the 300 s cold build, and calibrate warns on measured chain sums over 150 s (17a5cac). It also
-  sums each item's local seconds over its whole closure, warns over 1,000 s, and before the first publish
-  stops on such an item that also imports over 160 MB (pipeline.json `closure_stop`, `closure_limit`):
-  q257's `tr` failed there at 1,294 s, while light-import items elsewhere went live up to ~2,200 s. Closure
-  *bytes* look like a second ceiling (q149, oaiq-106: every published bundle's closure was ≤ 0.74 GB of
-  .olean; above 0.87 GB, "Module compilation timed out after 300s" every time). That is one carve's
-  correlation, not a platform-stated limit; `carve_measure.py` warns over 0.7 GB. A goal piece that must
-  import the whole development (several GB) is blocked by the platform, not by drift: say so in RESUME
-  rather than retrying.
-  **These ceilings may be out of date (GRHLean (⋆) carve, 2026-11-28 night, p2m-standalone/grh-lean-topdown/
-  star-carve).** All 380 bundles, 502 statements and 502 pieces went live in about 12 h (`schedule` chunker, 34
-  levels). The deepest bundle, GRHLeanT379, imports 372 bundles: 14,578 s planned, 9,356 s measured local -j1,
-  1.82 GB of .olean. It published on its first try, 9 min after submission. 301 bundles summed over the 1,000 s
-  closure stop and 169 items were over 0.7 GB, and all of them published. 42 bundles hit one or two cold
-  timeouts, spread evenly over the depths (a success took a median of 3 min at levels 0–9 and 9–10 min from
-  level 10 up). So the verifier evidently no longer builds the whole closure cold inside an item's 300 s. A
-  platform change since q257 (2026-11-11) is the likely cause; we haven't confirmed it with the admins. The
-  closure stop and the import limit now use the learned limits ("Measuring and calibrating"), which this carve
-  raised. `closure_stop` still defaults to "heavy"; dbenbenn agreed (2026-11-29) to make "off" the default once
-  one more large carve agrees.
+- **Closure chains and closure bytes.** `plan`, `check` and `calibrate` warn on items with a long or heavy import
+  closure, and before the first publish stop on one over both learned closure limits (pipeline.json
+  `closure_stop`, `closure_limit`). In October and early November such closures timed out on cold workers (q152,
+  q257, q149). Since then the GRHLean star carve (2026-11-28) published all 380 bundles, the deepest importing
+  372 of them (9,356 s measured, 1.82 GB of .olean), so the verifier evidently no longer builds the whole closure
+  inside an item's 300 s. dbenbenn agreed (2026-11-29) to make `closure_stop` "off" the default once one more
+  large carve agrees. If bundle publishes do slow down or time out, re-plan the unpublished part with its lemmas as
+  statements (the live bundles `frozen`) instead of pushing it through.
 - **The CoeT WA: "failed to synthesize CoeT … timeout at `typeclass` (20000)"** (opus-kadison, oaiq-039,
   q129). For some polymorphic statements the verifier's plain type comparison fails and its `CoeT`
-  fallback times out on a heavy type. The local check runs that fallback (19c7a63), so carve_measure
+  fallback times out on a heavy type. carve_measure's local check
   reports such a piece. The cost is the type's unshared size (q129: 18.9M nodes failed, 8.5M passed);
-  COE_CHECK prints `sizeWithoutSharing` (facecb3). Remedies, in order:
+  COE_CHECK prints `sizeWithoutSharing`. Remedies, in order:
   1. **Shortcut instances** for the carrier's algebraic classes, in a bundle the statement imports (a
      post-carve patch): `instance (priority := high) q129Monoid : Monoid (TracialQuotient τ l) :=
      inferInstance`, plus `StarMul`, `Ring`, `Algebra ℂ`, …, in a `noncomputable section`. q129's
      statement fell to 2,613 nodes. Try them in slow pieces of the family first (pieces are not frozen):
      they cut three pieces' kernel time from 306 s to 170 s.
-  2. **State it monomorphically** if every importer is. Config `monomorphic` (18ce84c) writes the listed
+  2. **State it monomorphically** if every importer is. Config `monomorphic` writes the listed
      statements and their whole pieces at universe 0 (`carve.monomorphize`) and `solution` without
      universe parameters, so the fallback never runs; when the goals are stated over `Type`, prefer it to
      folding (q151). Keep the set consistent: a live polymorphic statement's piece needs its imports
      polymorphic (fold the CoeT ones among them); every other CoeT statement and its unpublished
      importers up to the goals go in `monomorphic`, with the pieces of live `Type`-only importers. Compute
      it on the folded plan and iterate (folding changes imports); q151's script is in its RESUME.md. Set
-     it before the first publish: `gen` stops if it would change a frozen stub (b8be844, q240).
+     it before the first publish: `gen` stops if it would change a frozen stub (q240).
   3. **Fold, last** (folding makes the importers' pieces slow). `carve.py fold CONFIG NODE…` (config
      `folded`) folds the statement into every importer's piece, whose live statements stay; only those
      pieces are resubmitted, through split_run with a `comparisons/` note on each, since the old sketches
      are live. Fold the whole CoeT set at once (q240: one fold at a time promoted new polymorphic
      statements in the importers each round), and deprecate the folded statements that went live
-     before the fold once the carve is done; they stay Open orphans otherwise. Regenerate pieces of a published carve with the carve's own snapshot (pipeline_state.json
-     `snapshot`): a newer carver emits more `attribute [-instance]` lines than the frozen stubs have. A
-     re-plan with a snapshot older than 19c7a63 drops the fold.
+     before the fold once the carve is done; they stay Open orphans otherwise. Regenerate pieces of a
+     published carve with the carve's own snapshot (pipeline_state.json `snapshot`): a newer carver emits
+     more `attribute [-instance]` lines than the frozen stubs have. Write the `comparisons/` notes *before*
+     resuming.
 
   CoeT failures come in families: after `measure_pieces` fails, list every FAIL of the run (`awk
   '$1=="piece" && $4=="FAIL"'` from the run's `====` line) and treat them together (oaiq-122).
   **Pre-screen split points on a CoeT-prone family** (C*-algebra or Hilbert-space towers; q160): before
   the first `--publish`, read every candidate's `Expr.sizeWithoutSharing` with `#eval` from one Lean file
   importing the built port (it equals COE_CHECK's number). Every failure was ≥ 2.6e7 nodes and every pass
-  ≤ 3.2e6 (q129: 1.9e7 failed, 8.5e6 passed): put every theorem over 1e7 in `config_set.no_promote`. A
-  re-plan's new statements wait for `measure_pieces` (its CoeT check) before the publisher posts them
-  (2f6bb06).
-- **Platform lexer timeouts** ("Token scanner timed out after 10s", "Import parser timed out after 5s")
-  are usually platform load and retried automatically (2675af1). An item an older snapshot stopped:
-  `split_run.py publish/run.json --go --reset statement:NAME` once (oaiq-089). **Unless a bundle has
-  very long lines:** the scanner's time grows with line length, not file size. q259 (2026-11-15):
-  bundles with one-line `EdgeChoices` data terms of 72k–163k characters failed 31 retries each, twice;
-  one at 72k got through once; bundles at 45k and 65k went live. The same text line-broken (newline + 4
-  spaces before a subterm once a line passes 1,500 characters) went live first try, and its local
-  compile was unchanged. `gen` now does this itself (`leantext.wrap_long_lines`, lines over 20,000
-  characters, after the patches and before the repairs, never in a frozen file), but only at spaces in
-  code directly inside `(`, `⟨` or `[`, where Lean ignores columns (a `by`, `do`,
-  `match`, `calc`, `have` or `|` blocks only the bracket it stands in). `gen` prints `LONG LINE file:n` for what
-  is still too long; break that one by a post-carve patch (the exact line as `literal_old`, the line-broken text as `literal_new`). A carve on
-  an older snapshot gets the line-breaking only on `--upgrade`, and its non-live bundles and pieces with
-  long lines are re-generated and re-measured. If you publish a line-broken bundle by hand, write its
-  live text into `published/lib/Def_<name>.lean` and `publish/out/lib/Def_<name>.lean` before the publisher
-  adopts it: adoption freezes the generated text, `gen` then refuses patches that hit it, and a stale
-  `publish/out/lib` copy fails the `publish_prep --sync` gate, so nothing is released. Do **not** `--reset` (or delete the run-state
-  record of) a stopped bundle you fix by patch: a terminal state (`give_up`, `stop`) is what thaws it for
-  `gen`, and split_run resends it once its text changes. Reset, it counts as being published, so it stays
-  locked and `gen` fails with "PATCH ON A FROZEN FILE ONLY" (q259, 2026-11-16).
-  **Since 2026-12-16 a long line is caught before it is sent, not after 25 tries** (q841: proofs with
-  161k-542k-character lines, generated on a snapshot from before the in-`by` wrapping, timed out on every
-  try while verdicts called it load). `split_run` refuses an item whose file has a line over
-  `leantext.SCANNER_LINE_LIMIT` (65,000: lines up to 65k went live in q259 and q841, 72k and up failed
-  over and over), so the dry run lists it as unsendable and a live run blocks it with the reason;
-  RUN.json `"allow_long_lines": [ITEM, ...]` sends it anyway. `wrap_long_lines` now reports every line it
-  leaves over 20,000, not only those with a column-sensitive construct (92 carve files kept 20k-43k lines
-  unreported, mostly generated `attribute [-simp] ...` name lists, harmless at that length). For a carve
-  on an older snapshot, `scripts/wrap_carve_lines.py CARVE_DIR [--go]` wraps the long lines of the items
-  not yet live in both copies (publish/out and config `out`), checks them with the carve's own
-  `carve_measure.py --only ... --force`, restores any that fail, and prints the `--reset` a stopped piece
-  needs; a running publisher sends a retried item's new file by itself (q841's five: 6 s each to compile
-  wrapped, against 80 s for the one-line form).
-- **Heartbeat timeouts on the server.** A bundle or piece that compiled in `measure` can still hit the
-  verifier's `maxHeartbeats 200000` (oaiq-055: `rfl` lemmas, instance-heavy statements). split_run adds
-  `set_option maxHeartbeats 1000000` after the imports and resends once (updating the frozen
-  `published/lib` copy, 4b230e3); a second failure waits for a person. See verifier-failures.md, "A
-  heartbeat timeout the local build never shows".
+  ≤ 3.2e6 (q129: 1.9e7 failed, 8.5e6 passed): put every theorem over 1e7 in `config_set.no_promote`.
+- **Platform lexer timeouts** ("Token scanner timed out after 10s", "Import parser timed out after 5s") are
+  usually platform load and retried automatically, **unless the file has very long lines**: the scanner's time
+  grows with line length, not file size (lines up to 65k characters went live; 72k and up failed over and over).
+  `gen` breaks long lines itself where Lean ignores columns and prints `LONG LINE file:n` for what is left: break
+  that one by a post-carve patch (the exact line as `literal_old`, the line-broken text as `literal_new`).
+  `split_run` refuses an item with a line over `leantext.SCANNER_LINE_LIMIT` (RUN.json `"allow_long_lines":
+  [ITEM, ...]` sends it anyway). `scripts/wrap_carve_lines.py CARVE_DIR [--go]` wraps the items of an existing
+  carve that are not yet live, checks them, and prints the `--reset` a stopped piece needs. Do **not** `--reset` a
+  stopped *bundle* you fix by patch: its terminal state is what thaws it for `gen`, and split_run resends it once
+  its text changes.
+- **Heartbeat timeouts on the server.** A bundle or piece that compiled in `measure` can still hit the verifier's
+  `maxHeartbeats 200000`. split_run raises it and resends once by itself; a second failure waits for a person.
+  See verifier-failures.md, "A heartbeat timeout the local build never shows".
 
 ## Publishing
 
-- **Before publishing:** `carve_prep.py publish-prep`, then `carve_prep.py prose-template DIR`, then
-  write by hand only what it lists as "needs written prose", then `carve_prep.py check-text` (the
-  pipeline runs these). check-text checks the explanation rules, that every backticked name exists, and
-  that no stub contains a comment. So write bundle names in full: a backticked prefix such as
-  `` `OAIQ030L…` `` is NOT FOUND; write "OAIQ030L000 to OAIQ030L035" without backticks (q137). Credit
-  OpenAI and the result family in every description and explanation.
+- **The pipeline runs publish-prep, prose-template and check-text**; write by hand only what it lists as "needs
+  written prose". check-text checks the explanation rules, that every backticked name exists, and that no stub
+  contains a comment. So write bundle names in full: a backticked prefix such as `` `OAIQ030L…` `` is NOT FOUND;
+  write "OAIQ030L000 to OAIQ030L035" without backticks. Credit OpenAI and the result family in every
+  description and explanation.
 - **Template prose for intermediate items; written prose only for the goal and the forced named
-  results** (dbenbenn 2026-10-24). `prose-template` makes no model call. From the plan, `publish/out/`,
-  `work/decl_graph.jsonl` and `DIR/oai_meta.json` it writes each statement's prose (the OpenAI credit,
-  the GitHub link to the declaration at the commit, the published Lean, the declarations Lean records it
-  using, which items import it), each bundle's prose (declarations by kind, modules, imports both ways),
-  and each piece's explanation in prove.md's form, with no mathematical claim the Lean does not show. It
-  skips the goal and every `forced` node and lists them as needing written prose. Generated files carry
-  `template:` in their front matter and a sha1 in `.template.json`; a rerun regenerates only unchanged
-  templates and keeps written prose unless `--force`. `bundle-prose` (a hand template) remains for a
-  carve that wants written bundle prose. Fenced code blocks are code to `check-text` and
-  `check_pronouns.py` (a binder `he` is not a pronoun).
-- **Missing prose stops `check_text`**: the "needs written prose" lines name the files to write, and
-  check-text and the dry run fail (MISSING / CANNOT BE SENT) until they exist, in any wave (eafc6da). In
-  overlap mode write the forced statements' prose before starting, and the goal's and forced pieces'
-  explanations while the pieces measure.
-- **A patch `why` lands in the piece's explanation**: write Lean names in it in backticks (oaiq-064: a
-  hypothesis `he` failed the pronoun check), except a lemma our Mathlib lacks (a d13f23b-only
-  `Measure.prod_apply₀`), which check-text looks up and stops on (`mkpatches.py` refuses such a `--why`
-  up front, 07a30df; q243 met it after hours of measuring). Once publishing has started an edited
-  patches file is refused, so fix the text by hand in the generated `publish/explanations/*.md`, which
-  the template keeps (q146).
-- **The `names` step**, right after `gen`, looks every planned bundle and statement up (read-only, a few
-  minutes) and stops on one live with other text, before the hours of measuring (oaiq-068): then a
+  results** (dbenbenn 2026-10-24). The templates (from `DIR/oai_meta.json` and the plan) make no mathematical
+  claim the Lean does not show. A rerun regenerates only unchanged templates and keeps written prose unless
+  `--force`.
+- **Missing prose stops `check_text`** and the dry run, naming the files to write. In overlap mode write the forced
+  statements' prose before starting, and the goal's and forced pieces' explanations while the pieces measure.
+- **A patch `why` lands in the piece's explanation**: write Lean names in it in backticks, except a lemma our
+  Mathlib lacks, which check-text looks up and stops on. Once publishing has started an edited patches file is
+  refused, so fix the text by hand in the generated `publish/explanations/*.md`, which the template keeps.
+- **The `names` step**, right after `gen`, stops on a planned name that is live with other text: then a
   `statement_suffix` and `--from plan`, or extend the earlier carve ("After publishing").
 
 ## After publishing: re-splitting, extending, overlapping carves
 
-- **Overlap-mode carves freeze themselves.** Once `publish_early` ran, config `frozen` and `forced`
-  hold the published plan, bundles and statements (`pipeline_state.json` `auto_config`), and a slow piece
-  is split alone automatically ("Overlap mode"). Only what is published or being published is locked
-  against change (`carvepipeline.locked_files`, 955adf7). The recipes below are what that automates; they
-  remain the way for classic carves, for a piece the automation hands back, and for real verifier
-  timeouts. Statements the early-publish plan wrote into `published/lib` but never sent are locked too, so
-  `gen` keeps their old text: with no publisher running, move the unposted ones out of `published/lib`
-  (keep a backup) before the `gen` that should change them (q151).
-- **Splitting one stopped bundle by hand after publish_early** (q172, 17a5cac):
+- **Overlap-mode carves freeze themselves**, and a slow piece is split alone ("Overlap mode"). The recipes below
+  are for a piece the automation hands back and for real verifier timeouts. Statements the early-publish plan
+  wrote into `published/lib` but never sent are locked too: with no publisher running, move the unposted ones out
+  of `published/lib` (keep a backup) before the `gen` that should change them (q151).
+- **Splitting one stopped bundle by hand after publish_early** (q172):
   1. Let the publisher end, or (on a HOLD from a worker) stop it and the driver: a running publisher
      locks every unsent item of its plan.
   2. `carve.py split config.json work/times.json --limit 55 --only X`. When the parts form a chain, the
      top part keeps the name X and no importer changes; otherwise the tool writes the changed importers
      into `pipeline.json` `thaw`. The old plan is kept as `work/plan.pre_split[.N].json`.
-  3. Copy `out/lib` aside, then run `carve_pipeline.py DIR --upgrade --keep-port --publish --detach` (add
-     `--redo gen` for a carve last generated before 301958e).
+  3. Copy `out/lib` aside, then run `carve_pipeline.py DIR --upgrade --keep-port --publish --detach`.
   4. Diff out/lib against the copy: only X, the new parts and any thawed importers may change. A posted
      importer cannot change, so that case needs a re-plan.
   5. split_run sends X again by itself, since its text changed after it stopped.
@@ -1247,29 +921,13 @@ Profile before forcing or splitting anything.
   needs each frozen bundle in `Definitions/`: `fetch_theorems.py --names Definitions.Def_X` (or the bare
   `X`). `prose-template` skips `forced` nodes; for a mechanical split, generate the prose on a scratch
   copy with `forced` emptied and copy the files back.
-- **A re-plan only reshapes what is not live** (q160, 2f6bb06). The automatic re-plan writes config
-  `no_promote` = the keeps of live pieces less the slow pieces' (plus `config_set.no_promote`, ed0d656).
-  Once publishing has begun, `plan` refuses a plan whose new statement is imported only by live pieces,
-  since split_run never resends a live piece without a comparison note and the statement would stay an
-  Open orphan (remedy: `no_promote`, or a `comparisons/` note to resend that piece). A hand re-plan after
-  publishing: diff the new pieces against `publish/plan.json` first.
-- **Post-carve patches on frozen files.** A frozen item the run state shows stopped (not live) takes
-  post-carve patches (3dc33a3): the driver lists such files in config `frozen.thawed`, gen generates them
-  with the patches, and their `published/lib` copy follows. On older snapshots edit `out/lib`,
-  `publish/out/lib` and `published/lib` identically. A patch whose only match is a live frozen file fails
-  a full gen ("PATCH ON A FROZEN FILE ONLY"). On a snapshot before a3c96b5, patched pieces never reach
-  `publish/out`: resume with `--from measure_pieces --publish --detach` and `rg` the new text in
-  `publish/out` (q131).
-- **Frozen bundles keep their old plan's imports** (20365e5), and `check_plan` no longer reports their
-  inferred needs or cycles unless the frozen carve used another external bundle
-  (`frozen_external_conflicts`). A plan from before 20365e5 recomputes frozen bundles' imports: after
-  `--upgrade`, `--redo plan` (plain `--upgrade` keeps the old plan).
-- **After renaming published items, dry-run split_run first** (q151). Config `statement_suffixes`
-  (f42edbc) renames live statements; an item is sent again when the name it was sent under changed
-  (e4d2383). Still run `split_run.py RUN.json` without `--go` after any rename, check the renamed items
-  appear under "would send now", and stop a publisher running an older snapshot. Platform 5xx answers
-  (Gateway Timeout, "Verification service error") are transient (69c9fd3); pieces stopped that way on an
-  older snapshot need `--go --reset piece:X`.
+- **A re-plan only reshapes what is not live.** `plan` refuses one whose new statement is imported only by live
+  pieces (it would stay an Open orphan): put it in `no_promote`, or write a `comparisons/` note to resend that
+  piece. A hand re-plan after publishing: diff the new pieces against `publish/plan.json` first.
+- **Post-carve patches on frozen files.** A frozen item the run state shows stopped (not live) takes post-carve
+  patches. A patch whose only match is a live frozen file fails a full gen ("PATCH ON A FROZEN FILE ONLY").
+- **After renaming published items** (config `statement_suffixes`), run `split_run.py RUN.json` without `--go` and
+  check the renamed items appear under "would send now" (q151).
 
 ### Extending a carve
 
@@ -1278,26 +936,23 @@ Profile before forcing or splitting anything.
   names) and the live statements under `external_theorems`, then plan, gen, measure and `split_run.py` as
   usual, with a fresh run state.
   - **gen** writes each frozen bundle byte for byte from its published copy (`frozen.lib`, else the
-    workspace's `Definitions/` via `fetch_theorems.py --names`) and refuses when there is no copy. It
-    re-applies `work/repairs.json` to every file. With `frozen.repairs` (the first carve's repairs.json)
-    it prints `FROZEN … differs` on drift.
+    workspace's `Definitions/` via `fetch_theorems.py --names`) and refuses when there is no copy.
   - **split_run** starts every run (and the read-only dry run) by looking up every item of the plan on
     the platform and adopts each one live under its name with our text, without needing its prose. A live
     name with other text stops the whole run before anything is posted.
 - **A later target of an already-carved family** (oaiq-057): extend it with the earlier carve's plan,
-  bundles and lib as `frozen`; the planner takes the frozen plan's `external_defs` as its own (56fd083).
+  bundles and lib as `frozen`; the planner takes the frozen plan's `external_defs` as its own.
   Not handled: a frozen bundle that imports one of the old carve's statements (then use a fresh
   `statement_suffix`).
   - **Clashing `Def_` bundles.** Each comparator file of a family carries its own copy of the shared
-    declarations, so two goals importing different `Def_` bundles usually cannot share a frozen bundle
-    (q228, q236, q240, q245: hours lost each). `config` and `plan` now stop on such a clash (6e16e00;
-    the queue's overlap row names both bundles). Then carve fresh under a `statement_suffix`; or, when
-    the new goal's solution uses only a few results of the old development (read its calls), publish a
-    bridge statement mentioning neither bundle (definitions unfolded into Mathlib terms), prove it in
-    the old bundle's world, and the goal from it (q245: minutes, not a 513-module re-carve).
-  - `defs` must hold every `import Definitions.*` of the targets' stubs (checked at `inputs` and
-    `config`, q238); the `Def_` bundles those import come along by themselves, and a `defs` edit re-runs
-    `config` (6cd9e93, q227).
+    declarations, so two goals importing different `Def_` bundles usually cannot share a frozen bundle (q228,
+    q236, q240, q245: hours lost each). `config` and `plan` stop on such a clash. Then carve fresh under a
+    `statement_suffix`; or, when the new goal's solution uses only a few results of the old development (read
+    its calls), publish a bridge statement mentioning neither bundle (definitions unfolded into Mathlib
+    terms), prove it in the old bundle's world, and the goal from it (q245: minutes, not a 513-module
+    re-carve).
+  - `defs` must hold every `import Definitions.*` of the targets' stubs; the `Def_` bundles those
+    import come along by themselves.
 - **Extending another carve's frozen plan** (oaiq-088): a private node name embeds the old port folder
   (`_private.Solutions.OAIQ038_FA…`): rewrite the frozen plan's folder name to the new one, or a spurious
   import cycle appears. `plan` leaves out `external_theorems` entries outside the new graph, with a note
@@ -1326,37 +981,12 @@ Profile before forcing or splitting anything.
 
 - **Read references for the symptom first.** A blocker an older batch recorded as "untried next steps"
   may have a documented remedy by now (oaiq-118).
-- **A carve from before `carve_pipeline.py`** (a `config.json` and no `pipeline.json`) cannot be resumed
-  by the driver. Do not repair it: start a fresh pipeline carve under a new folder and bundle prefix,
-  carrying over only its hand patches; drop those that now count 0 (oaiq-115).
-- **A carve from before 2026-10-29**: before the first `--detach`, check `pipeline.json` and its meta
-  against the current brief: `defs` (bare `Def_X` normalised since 1e02cec; it must include the goal
-  statement's own import, which `inputs` checks only since q238: q256's carve could never finish), meta `prefixes` (the root's
-  top directory), `overlap`. A driver killed mid-build shows `build: running` and no failure line;
-  resuming replays the built modules in seconds (oaiq-125). Resume with `--upgrade --keep-port` unless the
-  port rules' changes are wanted; on an unpublished carve, `--from plan` picks up carver fixes (oaiq-122).
-  Re-derive every old patch's `old` from the current ported text, not the old notes (oaiq-117). One that
-  never published needs no re-port: fix meta `prefixes` to `openai_prefixes(DIR/src/lean)`, add
-  `"overlap": true` by editing `pipeline.json` (the CLI `--overlap` is refused as a changed parameter),
-  then `--upgrade --keep-port --from plan --stop-after names --detach` and `--publish --detach` (q134).
-- **A new port patch on an old unpublished carve whose port rules have changed since** (q140): editing the
-  patches file makes `filter_patches` stale, and the re-run port uses the *current* rules even under
-  `--keep-port` (which only suppresses re-ports caused by rule changes), rewriting every module under the
-  old hand repairs. Re-port on the carve's own snapshot, `python3 ~/.cache/p2m/skill/<old
-  sha>/prove2me/scripts/carve_pipeline.py DIR --detach --stop-after wsbuild`, then `--upgrade --keep-port
-  --publish --detach` from the current snapshot.
-- **Hand repairs on a `--keep-port` carve start from a stale port** (q136): `--redo filter_patches` with
-  unchanged output does not re-port, so the workspace holds the port of the old rules while the log reads
-  as if the new ones were in force, and `mkpatches.py` diffs against it. Before repairing by hand, `--redo
-  port`.
 - **Repairs left only in the workspace** (q147) are overwritten by any re-port, and a changed
   patches file re-ports even under `--keep-port` (q260: 14 repaired modules lost). Run `mkpatches.py` as
   each wave of repairs is done, before any resume. Start a retry by compiling
   the modules the last build log says failed; if they now pass, compare their mtimes with the log, diff
   against a pristine scratch port (`oai_port_modules.py … --ws SCRATCH`, on the carve's own snapshot), and
-  turn what you find into patches first. A patch from an `mkpatches.py` before 83161d7 can hold an `import
-  Solutions.` line in its `old`, which counts 0 under filter_patches' placeholder folder: check before
-  resuming.
+  turn what you find into patches first.
 - **Before calling a prover part lost, look in the workspace too** (q157: a complete 746-line part sat
   untracked there). `workspace_audit.py --folder FOLDER` (the name in `import Solutions.<FOLDER>.Blueprint`)
   lists each file as `copy … = <repo path>` or `no-copy`; copy every `no-copy` part into the repo's
@@ -1365,32 +995,19 @@ Profile before forcing or splitting anything.
 - **A carve a full disk killed** (q150): the last log lines are an `OSError: [Errno 28]` traceback in
   `save()`, with a 0-byte `*.tmp` beside intact state files. Check that `pipeline_state.json` and
   `publish/run_state.json` parse, then resume on the carve's *own* snapshot with `--publish --detach`: no
-  upgrade, no re-plan. The restarted publisher first looks up every unsent item (2–3 s each; a
-  `reconcile  looking up N items` line in `PROGRESS.log`). A proof stuck PENDING on the platform is sent
-  again after `stale_pending_hours` (default 3).
-- **Leaves left Open by unsent pieces** (q129): before assuming a goal's open leaves are hard, check
-  whether each has a pending or never-sent piece. A `--publish` run that stops at `calibrate_pieces` after
-  publishing began releases the within-budget pieces itself (dc103c1; `publish/release.json` lists them
-  and the `held` slow ones, and the stop message lists what went). On older snapshots send them by hand
-  with `split_run.py` from a copy of the run config (`state` and `log` pointed into the job dir).
+  upgrade, no re-plan. The restarted publisher first looks up every unsent item (2–3 s each).
+- **Leaves left Open by unsent pieces** (q129): before assuming a goal's open leaves are hard, check whether each
+  has a pending, held or never-sent piece (`publish/release.json`, `held`).
 - **A carve published on an old skill with a few broken items**: finish its own `publish/` rather than
   re-planning frozen across many skill versions, since newer graph rules infer needs the published
   bundles never had (oaiq-120). Compile each item against the *published* bundles (`fetch_theorems.py
   --names Definitions.Def_X …`), fix it, and resend with `split_run.py publish/run.json --go --reset
-  statement:NAME` (old run states have no `sha`, so a changed stopped item is not resent without
-  `--reset`).
+  statement:NAME`.
 - **A `SORRY` verdict on a carved piece whose local `#print axioms solution` is clean** usually means the
   server failed to elaborate it (an unknown identifier): compile the submitted source (`GET
   /submissions/:id/solution`) against the published bundles; do not just resubmit (oaiq-120).
 - **A goal Open with no open leaves**: `GET /theorems/:id/open-leaves` does not list a Disproved child;
-  walk `/decompositions` (oaiq-109). Every submission path now refuses a Disproved import
-  (`submit_solution.py` since 9397093, and through it `submit_all.py` and `oai_submit.py`; split_run's
-  pieces for statements of others, 59f4e2a).
-- **Folding on a carve whose snapshot predates `carve.py fold`** (oaiq-118): `carve.py fold CONFIG N…` from
-  a current snapshot; `carve.py gen CONFIG pieces <changed>` from the carve's own snapshot (a newer gen
-  emits different `attribute [-instance]` lines); `carve_measure.py --kinds piece` from the current one (it
-  runs the CoeT check); then `publish-prep --sync`, prose, check-text, and write the `comparisons/<slug>.md`
-  notes *before* resuming, since they are what makes split_run resend the live importers (2442579).
+  walk `/decompositions` (oaiq-109).
 
 ## Using a ported development inside another mission
 
