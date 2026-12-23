@@ -5458,9 +5458,12 @@ def statement_name(plan, node):
     if node in plan.get('external', ()):
         return pubname(node)
     one = (plan.get('statement_suffixes') or {}).get(node, '')
-    if not plan.get('statement_suffix') and not one:
-        return pubname(node)
-    return pubname(node) + one + (plan.get('statement_suffix') or '')
+    name = pubname(node)
+    # the statement's module is named after it, and Lean refuses `?` and `!` in a module name ("not portable",
+    # q888 `absDegree?_flag`); only the last component is renamed (_stmt_renames)
+    head, dot, last = name.rpartition('.')
+    name = head + dot + last.replace('?', 'Q').replace('!', 'E')
+    return name + one + (plan.get('statement_suffix') or '')
 
 
 def _stmt_renames(g, plan, nodes):

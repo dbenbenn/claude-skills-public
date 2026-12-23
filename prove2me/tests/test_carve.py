@@ -2274,6 +2274,16 @@ def test_an_export_goes_where_its_namespace_exists(g):
         assert not re.search(r'^export', txt, re.M)
 
 
+def test_a_published_name_has_no_question_or_exclamation_mark():
+    # q888 (2026-12-23): `theorem absDegree?_flag` became Theorems.Thm_…_absDegree?_flag_q888, "module name …
+    # is not portable: contains character '?'" at the first line of the statement and of every piece importing it
+    p = {'statement_suffix': '_q9'}
+    assert C.statement_name(p, 'A.B.absDegree?_flag') == 'A.B.absDegreeQ_flag_q9'
+    assert C.statement_name({}, 'A.get!_eq') == 'A.getE_eq'
+    assert C._stmt_renames(None, {}, ['A.get!_eq', 'A.b']) == {'A.get!_eq': 'getE_eq'}
+    assert C.statement_name({'external': ['A.get!_eq']}, 'A.get!_eq') == 'A.get!_eq'      # someone else's: as it is
+
+
 def test_an_export_is_judged_by_the_declarations_it_names_not_by_a_namesake_namespace(g):
     # q888 (Yamabe Def_OAIQ888YS031, 2026-12-23): `export Geometry (panelMetric …)` of the class
     # `OAI.Yamabe.Surgery.Pants.Geometry`, carved into a later bundle, stayed because `OAI.Geometry` was a
