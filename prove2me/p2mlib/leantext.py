@@ -492,6 +492,9 @@ def import_names(text):
     return IMPORT_RE.findall(text)
 
 
+_PLAIN = re.compile(r'[^-/"«r\']*')
+
+
 def code_only(text):
     """`text` with every comment and literal (string, char, raw string, «name») blanked to spaces,
     newlines kept, so offsets and line numbers still match the source."""
@@ -537,7 +540,8 @@ def code_only(text):
             j = _CHARLIT.match(text, i).end()
             blank(j); i = j
         else:
-            out.append(text[i]); i += 1
+            j = _PLAIN.match(text, i + 1).end()        # up to the next character that can start one of the above
+            out.append(text[i:j]); i = j
     return ''.join(out)
 
 

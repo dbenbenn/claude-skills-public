@@ -72,7 +72,7 @@ def write_changed(out, files):
 
 def main(argv):
     valued = ('--patches', '--header', '--compat-ns', '--compat', '--ws', '--stdsimplex', '--compat-imports',
-              '--unif-integrable')
+              '--unif-integrable', '--module-privacy')
     skip = {argv.index(o) + 1 for o in valued if o in argv}
     pos = [a for i, a in enumerate(argv) if not a.startswith('--') and i not in skip]
     if len(pos) < 3:
@@ -84,15 +84,25 @@ def main(argv):
     ns = None if '--root-compat' in argv else opt(argv, '--compat-ns', 'OAI')
     ci = opt(argv, '--compat-imports')
     cimp = O.COMPAT_NARROW_IMPORTS if ci == 'narrow' else (ci.split(',') if ci else None)
+    notes = {}
     try:
         files = O.module_files(O.module_sources(lean_root, prefixes), 'Solutions.' + folder, patches,
                                open(opt(argv, '--compat', COMPAT), encoding='utf-8').read(), ns, header,
-                               opt(argv, '--stdsimplex', 'auto'), cimp, opt(argv, '--unif-integrable', 'off'))
+                               opt(argv, '--stdsimplex', 'auto'), cimp, opt(argv, '--unif-integrable', 'off'),
+                               opt(argv, '--module-privacy', 'off'), notes)
     except O.PortError as e:
         sys.exit(str(e))
     out = os.path.join(ws, 'Solutions', folder)
     changed = write_changed(out, files)
     print('%d modules -> %s (%d rewritten)' % (len(files), out, len(changed)))
+    if notes:
+        print('module privacy: %d private declarations an `import all` names made public, %d module-internal ones '
+              'made private' % (len(notes['exposed']), len(notes['hidden'])))
+        for n, ms in sorted(notes['unsettled'].items()):
+            print('PATCH NEEDED: an `import all` importer names the private %s, which stays private because more than '
+                  'one module declares it: %s' % (n, ', '.join(ms)))
+        for n, ms in sorted(notes['clashes'].items()):
+            print('SAME NAME in %d modules (fails only where one module imports both): %s: %s' % (len(ms), n, ', '.join(ms)))
 
 
 if __name__ == '__main__':

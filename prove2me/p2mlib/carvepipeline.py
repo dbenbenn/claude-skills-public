@@ -32,13 +32,13 @@ OVERLAP_ONLY = ('publish_early', 'measure_pieces', 'calibrate_pieces', 'pieces_p
 DEFAULT_LEAN_CAP = '~/claude/claude-private/tools/lean-cap'
 PARAM_KEYS = ['folder', 'root_module', 'targets', 'bundle_prefix', 'defs', 'forced', 'patches', 'compat_imports',
               'stdsimplex', 'budget', 'lean_src', 'commit', 'fetch', 'config_set', 'measure_flags', 'meta', 'tags',
-              'overlap', 'unif_integrable', 'stream_bundles', 'stream_pieces', 'accept_orphans',
+              'overlap', 'unif_integrable', 'module_privacy', 'stream_bundles', 'stream_pieces', 'accept_orphans',
               'try_over_memory', 'piece_rss_limit', 'try_unsplit_rss', 'foreign', 'native', 'proves', 'times']
 # Native mode (pipeline.json `native`; carve_pipeline.py --native): the development is our own and already built
 # in WORKSPACE/Solutions/FOLDER, so nothing is fetched, ported or built; `config` and `extdefs` do a native
 # tree's own preparation (p2mlib.nativecarve) and the steps from `graph` on are the port's.
 NATIVE_SKIP = ('fetch', 'inputs', 'filter_patches', 'port', 'build', 'wsbuild')
-NATIVE_REFUSED = ('patches', 'compat_imports', 'stdsimplex', 'unif_integrable', 'lean_src', 'commit', 'fetch',
+NATIVE_REFUSED = ('patches', 'compat_imports', 'stdsimplex', 'unif_integrable', 'module_privacy', 'lean_src', 'commit', 'fetch',
                   'foreign', 'defs')      # parameters of the port: they mean nothing for a native tree
 
 
@@ -869,8 +869,8 @@ FILTER_PATCHES_CODE = ('cmd_filter_patches', 'port_filter_patches', 'filter_patc
                        'COMPAT', 'positional', 'opt')
 SNAPSHOT_RULES = {
     'filter_patches': ('filter rules', ['scripts/carve_prep.py::' + ','.join(FILTER_PATCHES_CODE),
-                                        'p2mlib/oaiport.py'] + _COMPAT),
-    'port': ('port rules', ['scripts/oai_port_modules.py', 'p2mlib/oaiport.py'] + _COMPAT),
+                                        'p2mlib/oaiport.py', 'p2mlib/portprivacy.py'] + _COMPAT),
+    'port': ('port rules', ['scripts/oai_port_modules.py', 'p2mlib/oaiport.py', 'p2mlib/portprivacy.py'] + _COMPAT),
     'graph': ('LeanInfo tool', ['lean/LeanInfo.lean', 'lean/DeclGraph.lean']),
     # q145 (2026-11-01): a carver fix reached the staged files only with `--redo gen`; leantext holds the
     # guard rules gen stops on. Kept like the port once publishing has started
@@ -1528,6 +1528,8 @@ class Pipeline:
             a += ['--stdsimplex', self.p['stdsimplex']]
         if self.p.get('unif_integrable'):
             a += ['--unif-integrable', self.p['unif_integrable']]
+        if self.p.get('module_privacy'):
+            a += ['--module-privacy', self.p['module_privacy']]
         if self.p.get('hide_instances'):
             a += ['--header', self.port_header()]
         return a

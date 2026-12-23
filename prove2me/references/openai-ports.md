@@ -220,9 +220,9 @@ and how to repair it.
 - **`import all`.** OpenAI reaches Mathlib's *private* declarations with `import all`
   (`…IsGaussianProcess` for `Finset.orderEmbOfFinWithBot`), which a non-`module` file cannot use. Copy
   the private declarations into the module (root names; the private ones are mangled, so nothing
-  clashes). For an `import all` of OpenAI's own module, drop `private` by port patch from the declarations
-  the importer names, before the first build (`openai-ports/q845-vojtaunb/tools/unprivate.py`; 7-17 modules
-  a port, else found one round at a time: q845, q857, q876).
+  clashes). An `import all` of OpenAI's own module needs nothing in a carve started since 2026-12-23
+  (pipeline.json `module_privacy: on`: the port makes the names public, and prints `PATCH NEEDED` for one
+  it cannot). An older carve keeps its port: drop `private` by port patch there.
 
 ### Foreign packages
 

@@ -3774,3 +3774,19 @@ def test_detached_argv_carries_the_absolute_times_path(tmp_path, monkeypatch):
     assert cp.absolute_args(argv, a) == ['carve-se', '--native', '--times', want, '--detach']
     argv2 = ['carve-se', '--times=carve-se/times.jsonl']
     assert cp.absolute_args(argv2, cp.parse(argv2)) == ['carve-se', '--times=' + want]
+
+
+def test_module_privacy_is_on_for_a_new_port_and_never_changes_an_existing_one(env):
+    # 2026-12-23: a port rule added overnight reached TateDivisors when its agent took a new snapshot: a patch no
+    # longer matched, and 3,589 modules were ported and built again (~5 h). A rule that changes a port's text is a
+    # parameter, stored when the carve starts
+    assert run(env, *ARGS_NEW, '--stop-after', 'config').returncode == 0
+    assert json.load(open(env.dir / 'pipeline.json'))['module_privacy'] == 'on'
+    port = [c['argv'] for c in calls(env) if c.get('tool') == 'oai_port_modules'][-1]
+    assert port[port.index('--module-privacy') + 1] == 'on'
+    p = json.load(open(env.dir / 'pipeline.json'))
+    del p['module_privacy']                                              # a carve started before the rule
+    (env.dir / 'pipeline.json').write_text(json.dumps(p))
+    assert run(env, '--upgrade', '--redo', 'port', '--stop-after', 'config').returncode == 0
+    port = [c['argv'] for c in calls(env) if c.get('tool') == 'oai_port_modules'][-1]
+    assert '--module-privacy' not in port and 'module_privacy' not in json.load(open(env.dir / 'pipeline.json'))
