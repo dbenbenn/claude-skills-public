@@ -18,6 +18,7 @@ import time
 import section as S
 
 TAIL_BYTES, TAIL_LINES, LINE_CHARS = 65536, 12, 300
+FAILED = 'The job failed: '
 START_GRACE = 60          # a section is written just before its unit starts
 UNIT_PROPS = 'Id,LoadState,ActiveState,MainPID,ControlGroup,CPUUsageNSec'
 ANSI = re.compile(r'\x1b\[[0-9;?]*[A-Za-z]')
@@ -174,7 +175,7 @@ def _finish(sid, sec, state, result, words, now, home):
     sec['job'].update(ended=now, result=result, words=words)
     sec.update(state=state, updated=now)
     if state == 'failed':
-        sec['alerts'] = sec.get('alerts', []) + ['The job failed: ' + words]
+        sec['alerts'] = sec.get('alerts', []) + [FAILED + words]
     S.write(sid, sec, home)
     return sec
 
@@ -270,8 +271,10 @@ def refresh(secs, mem, hist, now, home=None, ask=query):
     for sid in list(mem):
         if sid not in {s['id'] for s in js}:
             del mem[sid]
-    units = ask([s['job']['unit'] for s in js if not s['job'].get('ended')])
+    units = ask([s['job']['unit'] for s in js])
     for s in js:
+        if s['job'].get('ended') and (units or {}).get(s['job']['unit'], {}).get('ActiveState') == 'active':
+            _restarted(s, now, home)
         m = mem.get(s['id'], {})
         if m.get('started') != s['job']['started']:             # a new run under the same id starts afresh
             m = {'started': s['job']['started'], 'counts': {}}
@@ -302,6 +305,27 @@ def refresh(secs, mem, hist, now, home=None, ask=query):
             v = m['counts'].get(c['name'])
             s['phases'].append({'name': c['name'], 'done': v or 0, 'total': c['total'], 'estimated': c['estimated'],
                                 'state': s['state'], 'note': 'not in the log yet' if v is None else ''})
+
+
+def _restarted(s, now, home):
+    """The unit runs although its end is recorded: `systemctl restart` ran ExecStopPost, then started it again without
+    `launch` (2026-12-23: a restarted watchdog showed as failed for an hour). Back to running, as a new run."""
+    with S.locked(home):
+        try:
+            sec = json.load(open(S.path_of(s['id'], home)))
+        except (OSError, ValueError):
+            return
+        job = sec.get('job')
+        if not job or job.get('ended') != s['job']['ended']:
+            return                              # replaced meanwhile: the next sample shows it
+        for k in ('ended', 'result', 'words', 'cpu_secs', 'stop_requested'):
+            job.pop(k, None)
+        job['started'] = now
+        sec.update(state='running', updated=now, alerts=[a for a in sec.get('alerts', []) if not a.startswith(FAILED)])
+        S.write(s['id'], sec, home)
+    s.update({k: sec[k] for k in ('state', 'updated', 'alerts', 'job')}, age_secs=0)
+    if s.pop('handled_by', None):
+        s['note'] = sec.get('note', '')
 
 
 def _reading(u, m, now):

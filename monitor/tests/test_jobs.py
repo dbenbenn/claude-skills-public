@@ -259,3 +259,30 @@ def test_count_counts_this_runs_lines_across_samples(tmp_path):
             f.write(x)
         return shown(tmp_path, mem, {}, is_(UP))['phases'][0]['done']
     assert [add(''), add('ok [2/3] Built b\nok [1/3] Bu'), add('ilt a\nbad [3/3] FAIL c\n'), add('')] == [0, 1, 2, 2]
+
+
+FAIL = {'SERVICE_RESULT': 'success', 'EXIT_CODE': 'killed', 'EXIT_STATUS': 'TERM'}
+
+
+def test_a_unit_restarted_through_systemctl_is_running_again(tmp_path):
+    launch(tmp_path)
+    J.ended('j', FAIL, str(tmp_path), ask=is_(UP))
+    assert shown(tmp_path, {}, {}, is_(dict(UP, ActiveState='deactivating')))['state'] == 'failed'     # its ExecStopPost still runs
+    now = int(time.time()) + 100
+    s = shown(tmp_path, {}, {}, is_(UP), now)
+    assert s['state'] == 'running' and not s['alerts'] and 'ended' not in s['job'] and s['job']['started'] == now
+    assert read(tmp_path)['state'] == 'running'
+    J.ended('j', FAIL, str(tmp_path), ask=is_(UP))                              # a later failure is recorded again
+    assert len(read(tmp_path)['alerts']) == 1
+
+
+@pytest.mark.parametrize('agent_state,later,state,alert', [
+    ('running', 0, 'waiting', False), ('done', 50, 'failed', False), ('done', -50, 'failed', True), ('failed', 50, 'failed', True)])
+def test_a_failed_job_is_its_running_agents_business(tmp_path, agent_state, later, state, alert):
+    launch(tmp_path)
+    J.ended('j', FAIL, str(tmp_path), ask=is_(UP))
+    end = read(tmp_path)['updated']
+    ag = {'name': 'a', 'state': agent_state, 'ended': end + later if agent_state != 'running' else None}
+    s = M.load_sections(str(tmp_path / 'sections'), end + 60, agent_of=lambda sec: ag)[0][0]
+    assert s['state'] == state and bool(s['alerts']) == alert
+    assert s.get('handled_by') == ('a' if agent_state == 'running' else None)

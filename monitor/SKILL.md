@@ -86,6 +86,11 @@ python3 $S stop disk13-0p45
 - **Its state is systemd's**, checked every 30 s; no heartbeat, no STALE. The unit's ExecStopPost records the end: done
   (exit 0), STOPPED (`section.py stop`), or failed with the exit code or signal plus an alert. A unit gone without
   that record (power cut) shows as failed, "left no exit record". UNCONFIRMED = systemd could not be asked.
+  A unit restarted with `systemctl restart` goes back to running (2026-12-23); prefer `stop` then `run`.
+- **Whose failure it is** (dbenbenn 2026-12-23): a failed job started by a headless agent shows as WAITING, without an alert, while
+  that agent runs (it reads its own jobs); once the agent ends `done` the alert is kept as superseded; it goes to Needs you only if the agent
+  failed, or had already ended when the job failed. So a job alert there always means nobody is on it. systemd does not tell the
+  agent that a job failed: an agent has to check its jobs itself.
 - The card shows start and running time, cores, memory, the command, who launched it, and the end of the log, so
   **no secrets in the command line or the log**. `--counter` charts a number from the log (last match of group 1, so anchor it:
   a bare `lp (\d+)` also matches `avg lp 823`); a

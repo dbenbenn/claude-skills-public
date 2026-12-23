@@ -567,7 +567,9 @@ def load_sections(d, now, worker_alive=None, superseded=None, agent_of=None):
     A carve section gets `agent` ({name, state, ended}: agent_of(sec), the headless agent whose dir holds the
     carve); a failed one whose agent then finished `done` is superseded the same way (2026-12-02: q610's first
     carve failed at check_text at 03:05, the agent proved its goals by other carves and ended at 04:15, and the
-    alert sat in Needs you for a day)."""
+    alert sat in Needs you for a day). A job's `agent` is the one that started it, so its failure goes the same way:
+    waiting while that agent runs, set aside once it ended `done`, an alert if the agent failed or had already ended
+    (dbenbenn 2026-12-23: could not tell whether the parent would fix it or needed a nudge)."""
     secs, problems = [], []
     for f in sorted(os.listdir(d)) if os.path.isdir(d) else []:
         if not f.endswith('.json'):
@@ -593,8 +595,9 @@ def load_sections(d, now, worker_alive=None, superseded=None, agent_of=None):
         w = worker_on_it(sec, worker_alive) or (
             ag['name'] if ag and ag.get('state') == 'running' and sec['state'] == 'failed' else None)
         if w:
-            sec.update(state='waiting', stale=False, alerts=[], handled_by=w,
-                       note='worker %s is repairing it; %s' % (w, sec.get('note') or 'stopped'))
+            what = ('failed (%s); left to its agent %s, still running. ' % (sec['job'].get('words', 'no record'), w) + sec.get('note', '')
+                    if sec.get('job') else 'worker %s is repairing it; %s' % (w, sec.get('note') or 'stopped'))
+            sec.update(state='waiting', stale=False, alerts=[], handled_by=w, note=what.strip())
         b = queue_batch(sec, superseded or {}) if not w and (sec.get('alerts') or sec['state'] == 'failed') else None
         if b:
             sec.update(warnings=sec.get('alerts') or [], alerts=[], superseded=dict(superseded[b], batch=b))
@@ -603,7 +606,7 @@ def load_sections(d, now, worker_alive=None, superseded=None, agent_of=None):
             if (not w and not b and ag.get('state') == 'done' and (ag.get('ended') or 0) > sec['updated']
                     and (sec.get('alerts') or sec['state'] == 'failed')):
                 sec.update(warnings=sec.get('alerts') or [], alerts=[],
-                           superseded={'why': 'agent %s finished after this carve stopped' % ag['name'], 'agent': ag['name']})
+                           superseded={'why': 'agent %s finished after this %s stopped' % (ag['name'], 'job' if sec.get('job') else 'carve'), 'agent': ag['name']})
         secs.append(sec)
     rank = lambda s: (0 if s.get('alerts') or (s['state'] == 'failed' and not s.get('superseded')) else 1 if s['state'] != 'done' else 2, s['title'].lower())
     return sorted(secs, key=rank), problems
@@ -805,7 +808,7 @@ def step(home, now=None):
     ov = load_json(os.path.join(AG.AGENTS_DIR, 'queue', 'overview.json'), {})
     reg = load_json(os.path.join(AG.AGENTS_DIR, 'queue', 'registry.json'), None)
     def agent_of(sec):
-        name = AG.carve_agent(AG.carve_dir(sec), registry=reg)
+        name = (sec['job'].get('by') or {}).get('agent') if sec.get('job') else AG.carve_agent(AG.carve_dir(sec), registry=reg)
         if not name:
             return None
         st = load_json(os.path.join(AG.AGENTS_DIR, name, 'state.json'), {})
