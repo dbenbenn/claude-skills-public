@@ -1369,6 +1369,15 @@ def test_a_file_over_the_size_cap_loses_its_comments(g, plan, tmp_path):
     assert small                                  # files under the cap keep their comments
 
 
+def test_a_file_over_the_cap_is_said_when_it_is_written(g, plan, tmp_path, capsys):
+    # q857: 1 MiB files were listed only when gen ended, ~7 h after the first was written
+    big = 'theorem big : True := by\n' + '  have : True := trivial\n' * (C.SIZE_CAP // 25 + 10) + '  trivial\n'
+    res = C.generate(g, plan, str(tmp_path), patches=[{'literal_old': 'theorem double_succ',
+                                                       'literal_new': big + 'theorem double_succ'}])
+    out = capsys.readouterr().out
+    assert res['over_cap'] and all('OVER 1 MiB' in out and f in out for f in res['over_cap'])
+
+
 def test_a_recursive_declarations_self_calls_take_its_rename():
     # q151 (2026-11-02): `lemma compact_lie_virtually_abelian … termination_by …` calls itself; the piece
     # renamed the declaration `compact_lie_virtually_abelian_oai` and kept the calls, which Lean had
@@ -4741,6 +4750,24 @@ def test_split_ifs_with_names_are_binders_not_references():
     assert not C._tactic_binder_name(*at('  split_ifs with H\n  · rw [H]\n', 'H', 1))
     assert not C._tactic_binder_name(*at('  split_ifs\n  exact H\n', 'H'))
     assert not C._tactic_binder_name(*at('  split_ifs with a <;> exact H\n', 'H'))
+
+
+def test_a_modules_commands_are_scanned_once_not_per_kept_declaration(monkeypatch):
+    # 2026-12-23: gen took 6.5 h on q855: for each kept declaration it asked every dropped command of the module
+    # whether it was a `local instance`, and for each identifier it decoded its line up to there (900 KB terms)
+    class Info:
+        text_bytes = b'x' * 3000 + b' split_ifs with H y'
+        commands = [type('C', (), {'index': i})() for i in range(50)]
+
+    asked = []
+    monkeypatch.setattr(C, '_local_instance', lambda info, c: (asked.append(c.index) or c.index % 7 == 3, None))
+    info = Info()
+    assert C._local_instances(info) == C._local_instances(info) == [3, 10, 17, 24, 31, 38, 45] and len(asked) == 50
+    assert C._split_ifs_at(info) is C._split_ifs_at(info) and C._split_ifs_at(info) == [3001]
+    info.text_bytes = b'other text'                      # a changed module is read again
+    assert C._split_ifs_at(info) == [] and len(C._local_instances(info)) == 7 and len(asked) == 100
+    at = {'start': 100, 'end': 101, 'name': 'x'}
+    assert not C._tactic_binder_name(Info(), at)
 
 
 # Batteries' `open private x from Solutions.F.M` copied into a carved file names a port module

@@ -386,6 +386,48 @@ def _local_instance(info, c):
     return True, (mt.end() if nxt in ':([{⦃' else None)
 
 
+def _once_per_module(name):
+    """Memoize f(info) -> list on the module's info: gen asked these of every command, for every kept declaration
+    (q855, 2026-12-23: de-meta'd modules have thousands of commands and few local instances; gen took 6.5 h)."""
+    def deco(f):
+        def g(info):
+            got = info.__dict__.get(name)
+            if got is None or got[0] is not info.text_bytes:
+                got = info.__dict__[name] = (info.text_bytes, f(info))
+            return got[1]
+        return g
+    return deco
+
+
+@_once_per_module('_carve_local_instances')
+def _local_instances(info):
+    """The indices of the module's `local instance` commands, in order."""
+    return [c.index for c in info.commands if _local_instance(info, c)[0]]
+
+
+@_once_per_module('_carve_local_attrs')
+def _local_attr_commands(info):
+    """[(index, local attributes)] of the module's declarations with a `@[local X]` attribute, in order."""
+    out = []
+    for c in info.commands:
+        locs = [a.split(None, 1)[1].strip() for a in c.attrs or ()
+                if a.split() and a.split()[0] == 'local' and len(a.split()) > 1]
+        if not locs or not _is_decl_command(c) or c.short_kind == 'attribute':
+            continue
+        # LeanInfo's attrs of `attribute [local instance] X in lemma Y` hold the head's attribute, which
+        # is X's: Y was re-activated as an instance ("should not be an instance"; q841, q844, q857)
+        stop = c.value_start.byte if c.value_start else c.end.byte
+        if re.search(r'@\[[^\]]*\blocal\b', strip(info.text_bytes[c.start.byte:stop].decode('utf-8', 'replace'))):
+            out.append((c.index, locs))
+    return out
+
+
+@_once_per_module('_carve_split_ifs')
+def _split_ifs_at(info):
+    """The byte offsets of `split_ifs` in the module's text, in order."""
+    return [x.start() for x in re.finditer(rb'split_ifs', info.text_bytes)]
+
+
 ANY_INSTANCE = re.compile(rb'(?:/--.*?-/\s*)?(?:@\[[^\]]*\]\s*)?' + MODIFIERS +
                           rb'(?:(?:local|scoped)\s+)?instance(?:\s*\(priority\s*:=[^)]*\))?', re.S)
 
@@ -414,9 +456,8 @@ def _in_scope(info, vi, c):
     its enclosing scopes all still open there?"""
     if vi >= c.index:
         return False
-    a = [o for o, _ in info.commands[vi].context]
-    b = [o for o, _ in c.context]
-    return b[:len(a)] == a
+    a, b = info.commands[vi].context, c.context
+    return len(a) <= len(b) and all(x[0] == y[0] for x, y in zip(a, b))
 
 
 # the characters Lean reads inside an identifier (Lean.isIdRest: ASCII letters and digits, `_ ' ! ?`,
@@ -536,7 +577,12 @@ def _match_pattern_head(info, idn):
 def _tactic_binder_name(info, idn):
     """Is identifier idn a name `split_ifs … with a b c` binds? It is no reference, and Lean accepts
     no qualified name there (q535: `split_ifs with H` under `open Law` was pinned to `Law.H`)."""
+    at = _split_ifs_at(info)
+    k = bisect.bisect_left(at, idn['start'])
     t = info.text_bytes
+    # only a line with a `split_ifs` before it is read: a de-meta'd term is one line of up to 900 KB (q840)
+    if not k or t.find(b'\n', at[k - 1], idn['start']) >= 0:
+        return False
     line = t[t.rfind(b'\n', 0, idn['start']) + 1:idn['start']].decode('utf-8', 'replace')
     return re.search(r"(?<![\w.])split_ifs(?:\s+at(?:\s+[\w'⊢]+)+)?\s+with(?:\s+[\w'_]+)*\s+$", line) is not None
 
@@ -560,6 +606,7 @@ class Graph:
         self.modules = sorted(infos)
         self._closure_cache = {}
         self._readings = {}
+        self._inst_problems = {}
         # local instances a kept declaration used that a carved file could not put back in force
         # (they name a declaration the file lacks): (module, instance line, declaration line)
         self.lost_instances = []
@@ -1453,11 +1500,11 @@ class Graph:
     def inst_problems(self, k):
         """[(class, {argument heads})]: what instance search solved in node k's elaboration
         (LeanInfo `inst_keys`); None without a record."""
-        nd = self.nodes[k]
-        keys = self.infos[nd.module].commands[nd.cmd].inst_keys
-        if keys is None:
-            return None
-        return [(x.split()[0], set(x.split()[1:])) for x in keys]
+        if k not in self._inst_problems:
+            nd = self.nodes[k]
+            keys = self.infos[nd.module].commands[nd.cmd].inst_keys
+            self._inst_problems[k] = None if keys is None else [(x.split()[0], set(x.split()[1:])) for x in keys]
+        return self._inst_problems[k]
 
     def instance_class(self, k):
         """(class, [argument heads]) of instance node k's conclusion (LeanInfo `declares`), or None."""
@@ -4029,12 +4076,12 @@ class Carver:
             nd = g.nodes[i]
             if nd.module == m or g.sees(m, nd.module):
                 continue
-            if not any(_could_match(g, k, i) for k in mine):
-                continue
             if i in self.keep:
                 if i not in earlier:
                     continue
             elif not instance_imported(i, have, rename):
+                continue
+            if not any(_could_match(g, k, i) for k in mine):      # last: by far the dearest of these tests
                 continue
             if i in names:
                 full = names[i]
@@ -4559,14 +4606,17 @@ class Carver:
         lose to it (`_overtakes`). `chain`: the scope the emitted text lands in (c's, or the kept
         command's when re-emitting what a re-emitted instance needs)."""
         g = self.g
+        cand = [vi for vi in _local_instances(info) if vi < c.index and vi in drop and _in_scope(info, vi, c)]
+        if not cand:
+            return ''
         if chain is None:
             chain = tuple(o for o, _ in c.context)
         out = []
         used = self._used_instances(info, c, m, sorried)
         if used is not None:
             used = used | self._foreign_local_keys(used, m)
-        for vi in sorted(drop):
-            if vi >= c.index or (vi, chain) in done or not _in_scope(info, vi, c):
+        for vi in cand:
+            if (vi, chain) in done:
                 continue
             vc = info.commands[vi]
             is_inst, anon_at = _local_instance(info, vc)
@@ -4718,23 +4768,17 @@ class Carver:
         `@[local gcongr] theorem norm_lt_norm_of_nonneg` in a bundle, `gcongr` in the piece "did not
         make progress"). Only when c's text uses the attribute (`simp` by a default simp call, any
         other by its name; `instance` always)."""
+        cand = [(vi, locs) for vi, locs in _local_attr_commands(info)
+                if vi < c.index and vi in drop and _in_scope(info, vi, c)]
+        if not cand:
+            return ''
         g = self.g
         chain = tuple(o for o, _ in c.context)
         end = c.value_start.byte if sorried and c.value_start else c.end.byte
         text = strip(info.text_bytes[c.start.byte:end].decode('utf-8', 'replace'))
         out = []
-        for vi in sorted(drop):
-            if vi >= c.index or (vi, chain) in done or not _in_scope(info, vi, c):
-                continue
-            vc = info.commands[vi]
-            locs = [a.split(None, 1)[1].strip() for a in vc.attrs or ()
-                    if a.split() and a.split()[0] == 'local' and len(a.split()) > 1]
-            if not locs or not _is_decl_command(vc) or vc.short_kind == 'attribute':
-                continue
-            # LeanInfo's attrs of `attribute [local instance] X in lemma Y` hold the head's attribute, which
-            # is X's: Y was re-activated as an instance ("should not be an instance"; q841, q844, q857)
-            stop = vc.value_start.byte if vc.value_start else vc.end.byte
-            if not re.search(r'@\[[^\]]*\blocal\b', strip(info.text_bytes[vc.start.byte:stop].decode('utf-8', 'replace'))):
+        for vi, locs in cand:
+            if (vi, chain) in done:
                 continue
             k = g.cmd_node.get((m, vi))
             if not k or k in self.keep or not instance_imported(k, have, self.rename):
@@ -4782,9 +4826,11 @@ class Carver:
             return False
         heads = {h for x in vc.declares or () if x[1] for h in x[2]}
         mine = self._carriers(info, heads)
-        for c2 in info.commands[:c.index]:
-            if c2.index == vc.index or not _in_scope(info, c2.index, c) or \
-                    not _local_instance(info, c2)[0]:
+        for i in _local_instances(info):
+            if i >= c.index:
+                break
+            c2 = info.commands[i]
+            if i == vc.index or not _in_scope(info, i, c):
                 continue
             for x in c2.declares or ():
                 if not x[1]:
@@ -5011,7 +5057,7 @@ class Carver:
     def _command_uses(self, m, c):
         """The project declarations the compiled declarations of command c use (with their own
         names), or None when c declares nothing (a context line)."""
-        cache = self.__dict__.setdefault('_uses_cache', {})
+        cache = self.g.__dict__.setdefault('_uses_cache', {})     # for every file, not each file's own
         if m not in cache:
             by_cmd = collections.defaultdict(set)
             for k, nd in self.g.nodes.items():
@@ -5060,8 +5106,11 @@ class Carver:
         with `foo` also used inside the token: both renamed)."""
         if r.binder:
             return []
-        ents = [tuple(x[:3]) for x in c.resolved if len(x) > 3 and x[3] == 'b']
-        return [x for x in ents if i['start'] - 1 <= x[0] and x[1] <= i['end'] and x[1] > i['start']]
+        got = c.__dict__.get('_carve_binders')     # once per command: a de-meta'd one resolves thousands of names
+        if got is None or got[0] is not c.resolved:
+            got = c.__dict__['_carve_binders'] = (
+                c.resolved, [tuple(x[:3]) for x in c.resolved if len(x) > 3 and x[3] == 'b'])
+        return [x for x in got[1] if i['start'] - 1 <= x[0] and x[1] <= i['end'] and x[1] > i['start']]
 
     def _rename_text(self, info, c, m, opens, rename, idents):
         """The text-based rename of identifiers the elaborated port has no record of (the fallback;
@@ -5791,6 +5840,8 @@ def generate(g, plan, out, what=('bundles', 'stubs', 'pieces'), names=None, exte
                              '(oaiport.guard_renames) or by a carve patch' % (path, guard_message(bad)))
         with open(path, 'w', encoding='utf-8') as f:
             f.write(txt)
+        if len(txt.encode('utf-8')) > SIZE_CAP:          # said at once, not only when gen ends (q857: ~7 h later)
+            print('OVER 1 MiB (gen goes on, and will fail): %s, %d bytes' % (path, os.path.getsize(path)), flush=True)
         files.append(path)
         return txt
     # what each bundle's text really declares: a later file activates only those local instances

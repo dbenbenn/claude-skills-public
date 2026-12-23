@@ -42,6 +42,7 @@ usage: oai_port_modules.py LEAN_ROOT FOLDER PREFIX [PREFIX ...] [--patches P.jso
 
 Files are rewritten only when their text changes, so oai_build_modules.py rebuilds only those.
 """
+import collections
 import json
 import os
 import sys
@@ -96,13 +97,13 @@ def main(argv):
     changed = write_changed(out, files)
     print('%d modules -> %s (%d rewritten)' % (len(files), out, len(changed)))
     if 'aux' in notes:
-        left = notes['aux']['left']
-        print('auxiliary proofs: %d references to the port\'s own `X._proof_N` proved in place, %d left'
+        left = collections.Counter(name for _, _, name in notes['aux']['left'])
+        where = {name: '%s:%d' % (m, line) for m, line, name in reversed(notes['aux']['left'])}
+        print('auxiliary proofs: %d references to the port\'s own `X._proof_N` now inferInstance; %d proofs left'
               % (notes['aux']['rewritten'], len(left)))
-        for m, line, name in left[:40]:
-            print('PATCH before the carve (a merged bundle may not have this name): %s:%d %s' % (m, line, name))
-        if len(left) > 40:
-            print('  ... and %d more' % (len(left) - 40))
+        for name, k in sorted(left.items()):
+            print('PATCH before the carve (a merged bundle may not have this name): %s, %d uses, first %s'
+                  % (name, k, where[name]))
     if 'exposed' in notes:
         print('module privacy: %d private declarations an `import all` names made public, %d module-internal ones '
               'made private' % (len(notes['exposed']), len(notes['hidden'])))
