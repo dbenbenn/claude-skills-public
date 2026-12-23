@@ -3577,6 +3577,20 @@ def _global_instance(g, k):
                         r'(?:local|scoped)\b', head, re.S)
 
 
+def _attribute_command(attr, names, width=1000):
+    """`attribute [attr] names…` as one command, broken between names so that no line passes about
+    `width` characters: a large carve hides hundreds of names per section, and a line over 65,000
+    characters times out prove2.me's token scanner (q876: 69k)."""
+    lines, cur = [], 'attribute [%s]' % attr
+    for n in names:
+        if len(cur) + 1 + len(n) > width and cur != 'attribute [%s]' % attr:
+            lines.append(cur)
+            cur = ' '
+        cur += ' ' + n
+    lines.append(cur)
+    return '\n'.join(lines) + '\n'
+
+
 def instance_leaks(g, plan):
     """[(item, declaration, instance)]: a file of the plan (`bundle:B`, `statement:N`, `piece:N`)
     makes a global instance visible to a declaration it carves that the declaration's own module
@@ -3986,8 +4000,8 @@ class Carver:
             libs = self._seen_library_simps(m, have)
             if hide or simps or libs:
                 head = 'section\n-- module %s\n' % m
-                sec = head + ('attribute [-instance] %s\n' % ' '.join(hide) if hide else '') + \
-                    ('attribute [-simp] %s\n' % ' '.join(simps) if simps else '') + \
+                sec = head + (_attribute_command('-instance', hide) if hide else '') + \
+                    (_attribute_command('-simp', simps) if simps else '') + \
                     ''.join(libs) + sec[len(head):]
             out.append(sec)
             earlier |= {k for k in keep if g.nodes[k].module == m}

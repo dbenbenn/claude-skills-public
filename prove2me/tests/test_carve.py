@@ -4912,3 +4912,14 @@ def test_an_in_heads_local_attribute_is_not_the_declarations_own(g):
     keep = {'CD.AS.later'}
     txt = C.Carver(g).carve(keep, g.have_names(g.closure(keep)))
     assert 'theorem later' in txt and 'useHead\n' not in txt.replace('useHead.symm', ''), txt
+
+
+def test_long_attribute_commands_are_broken_between_names():
+    # q876: one `attribute [-instance]` line reached 69k characters, over the scanner's 65k line limit
+    names = ['_root_.A.very.long.instance_name_%d' % i for i in range(400)]
+    cmd = C._attribute_command('-instance', names)
+    assert cmd.startswith('attribute [-instance] _root_.A.very.long.instance_name_0 ')
+    assert cmd.endswith('\n') and max(map(len, cmd.split('\n'))) <= 1100
+    assert all(l.startswith('  _root_') for l in cmd.rstrip('\n').split('\n')[1:])
+    assert cmd.split()[2:] == names
+    assert C._attribute_command('-simp', ['a', 'b']) == 'attribute [-simp] a b\n'
