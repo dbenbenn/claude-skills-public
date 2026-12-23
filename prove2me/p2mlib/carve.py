@@ -5072,7 +5072,9 @@ class Carver:
             return None
         gone = []
         for i in refs[1:]:
-            proj = [n for x in now for n in g.pub.get(join(x, i['name']), ())]
+            # over every namespace X can mean, not only those the file has: with the class `Pants.Geometry` in a
+            # later bundle and `OAI.Geometry` here, `export Geometry (panelMetric)` stayed (q888 Def_OAIQ888YS031)
+            proj = [n for x in cands for n in g.pub.get(join(x, i['name']), ())]
             if proj and all(pubname(n) not in have for n in proj):
                 gone.append(i)
         if gone and len(gone) == len(refs) - 1:

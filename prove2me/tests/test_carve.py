@@ -2274,6 +2274,23 @@ def test_an_export_goes_where_its_namespace_exists(g):
         assert not re.search(r'^export', txt, re.M)
 
 
+def test_an_export_is_judged_by_the_declarations_it_names_not_by_a_namesake_namespace(g):
+    # q888 (Yamabe Def_OAIQ888YS031, 2026-12-23): `export Geometry (panelMetric …)` of the class
+    # `OAI.Yamabe.Surgery.Pants.Geometry`, carved into a later bundle, stayed because `OAI.Geometry` was a
+    # namespace of the file: "Unknown constant `OAI.Geometry.panelMetric`".
+    m = 'CarveDev.InstBase'
+    info = g.infos[m]
+    c = next(c for c in info.commands if c.short_kind == 'export')
+    code = next(n for x in C.prefixes(c.namespace) for n in g.pub.get(C.join(x, 'Coding.code'), ()))
+    namesake = c.namespace.split('.')[0] + '.Coding'
+    assert namesake + '.code' != C.pubname(code)
+    opens = g.scope_opens(info, c, m)
+    cv = C.Carver(g)
+    assert cv._export(info, c, m, set(), {namesake}, opens) is None
+    real = C.pubname(code).rsplit('.', 1)[0]
+    assert cv._export(info, c, m, {C.pubname(code)}, {namesake, real}, opens) == []
+
+
 @pytest.mark.lean
 def test_exports_compile(g, tmp_path):
     _compile_in_publish_order(g, _export_plan(), tmp_path)
