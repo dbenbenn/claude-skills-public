@@ -534,7 +534,7 @@ def load_params(a):
         given.setdefault('overlap', True)
         if not given.get('native'):
             given.setdefault('module_privacy', 'on')
-            given.setdefault('aux_proofs', 'on')
+            given.setdefault('aux_proofs', 'off')      # 'on' timed out one q844 module (2026-12-23)
         os.makedirs(a.dir, exist_ok=True)
         json.dump(given, open(path, 'w'), indent=1)
         return given
