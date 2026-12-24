@@ -186,7 +186,7 @@ function drawQueue(Q){
     (c.parked ? tile(c.parked, 'parked after first pass', 'Attempted, still Open, under park_failed: a cheap first-pass campaign whose failures wait for you to pick which get a retry (queue.py retry M --more 1)') : '') +
     (c.idle_waiting ? tile(c.idle_waiting, `idle fill waiting · ${(Q.idle_slots || [0, 0])[0]}/${(Q.idle_slots || [0, 0])[1]} slots`, 'Low-priority background retries (config idle_only): each launches only when the box is quiet and runs its Lean at low priority, yielding to real work') : '') +
     list(Q.retry_waiting, 'Retries waiting') + list(Q.waiting, 'New groups waiting') +
-    list(Q.idle_waiting, 'Idle fill waiting') + list(Q.parked, 'Parked after first pass') +
+    list(Q.waiting_work, 'Waiting on our other work') + list(Q.idle_waiting, 'Idle fill waiting') + list(Q.parked, 'Parked after first pass') +
     `<p class="hint" style="grid-column:1/-1;margin:0">${queueLine(Q)} · as of ${esc(fmtAt(Q.updated))}</p>`;
 }
 
