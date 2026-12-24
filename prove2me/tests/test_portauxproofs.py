@@ -27,3 +27,16 @@ def test_an_applied_one_or_a_whole_body_is_reported():
 def test_mathlibs_and_commented_ones_are_left_alone():
     b = 'def a := f Fin.addCases._proof_1 -- g OAI.L.two._proof_1\n/- g OAI.L.two._proof_1 -/\ndef c := OAI.L.two\n'
     assert go(b) == (b, {'rewritten': 0, 'left': []})
+
+
+def test_a_declared_one_gets_an_ordinary_name():
+    # family 386 (oai-demeta): `theorem X._proof_1` written out before X. The carve graph skips internal names, and a
+    # reference is a real one, not to be proved in place
+    a = ('namespace OAI.L\ntheorem _root_.OAI.L.two._proof_1 : 1 < 2 := by decide\ndef two : Nat := 2\n'
+         'def b := f two._proof_1 (@L.two._proof_1) xtwo._proof_1\nend OAI.L\n')
+    b = 'def a := f OAI.L.two._proof_1 (L.two._proof_12) OAI.L.two._proof_2 Fin.addCases._proof_1\n'
+    out, notes = A.apply({'OAI.A': ('A', a), 'OAI.B': ('B', b)})
+    assert out['OAI.A'][1] == a.replace('._proof_1', '.auxProof_1').replace('xtwo.auxProof_1', 'xtwo._proof_1')
+    assert out['OAI.B'][1] == ('def a := f OAI.L.two.auxProof_1 (L.two._proof_12) inferInstance '
+                               'Fin.addCases._proof_1\n')
+    assert notes == {'rewritten': 1, 'left': [], 'renamed': 1}

@@ -3960,3 +3960,19 @@ def test_a_narrow_port_gets_a_narrow_stdsimplex_shim():
     assert whole == O.stdsimplex_shim() and whole.startswith('import Mathlib\n')
     assert 'import Mathlib\n' not in narrow and 'import Mathlib.Geometry.Convex.ConvexSpace.Defs\n' in narrow
     assert narrow.split('\n\n', 1)[1] == whole.split('\n\n', 1)[1]
+
+
+def test_a_big_port_is_rewritten_in_parallel_and_kept(monkeypatch, tmp_path):
+    # family 386, 657 MB: 10 minutes of rewriting, twice for every patch round
+    srcs = {'OAI.A': ('A', 'import Mathlib\nlemma a : f = g := by norm_num\n'),
+            'OAI.B': ('B', 'import OAI.A\ndef x := OAI.A.b._proof_1\n')}
+    plain, p0, n0 = O.module_texts(srcs, 'Solutions.X', pre=(p0 := {}), notes=(n0 := {}), aux='on'), p0, n0
+    monkeypatch.setenv('HOME', str(tmp_path))
+    monkeypatch.setattr(O, 'BIG_PORT', 1)
+    p1, n1 = {}, {}
+    assert O.module_texts(srcs, 'Solutions.X', pre=p1, notes=n1, aux='on') == plain and (p1, n1) == (p0, n0)
+    monkeypatch.setattr(O, '_module_texts', None)                               # the second call reads the kept result
+    p2, n2 = {}, {}
+    assert O.module_texts(srcs, 'Solutions.X', pre=p2, notes=n2, aux='on') == plain and (p2, n2) == (p0, n0)
+    with pytest.raises(TypeError):
+        O.module_texts(srcs, 'Solutions.Y', aux='on')                           # other arguments: not that one

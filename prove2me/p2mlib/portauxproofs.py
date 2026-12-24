@@ -9,7 +9,11 @@ qbar`: all of them in q840, q844 and q855), so `apply` writes `inferInstance`. N
 block runs last, so Lean unified a 900 KB term with 85 such holes still open and timed out (q844,
 EquationsOnAffinePatches). One applied to arguments (`X._proof_1 a b`) can be an equation: it stays and is reported,
 for a port patch naming it as a theorem of its own (openai-ports/q855-schanuel/tools-q857wrap/alias_aux.py).
-References to Mathlib's and core's auxiliary proofs are left alone: those exist in every file."""
+References to Mathlib's and core's auxiliary proofs are left alone: those exist in every file.
+
+A source that declares one itself (`theorem X._proof_1`, written before X by oai-demeta, family 386) gets it renamed
+`X.auxProof_1`, with every reference, shortened or not: LeanInfo's graph skips internal names, so the carve would
+neither publish the theorem nor see who uses it."""
 import re
 
 from .leantext import code_only
@@ -37,8 +41,28 @@ def owned(sources):
     return {d.full for _, t in sources.values() for d in declarations(t) if d.full}
 
 
+_DECLARED = re.compile(r"\b(?:theorem|lemma)[ \t\n]+(?:_root_\.)?(\S+?\._proof_\d+)(?![\w'.])")
+_ANY = re.compile(r"(?<![\w.'])(?P<name>[^\s()\[\]{},⟨⟩@.]+(?:\.[^\s()\[\]{},⟨⟩@.]+)*)\._proof_(?P<n>\d+)(?![\w'.])")
+
+
+def rename_declared(sources):
+    """(sources, count): each `X._proof_N` the sources declare by its full name, renamed `X.auxProof_N` everywhere. A
+    reference may leave out leading components (the namespace it stands in)."""
+    names = {n for _, t in sources.values() if '._proof_' in t for n in _DECLARED.findall(code_only(t))}
+    if not names:
+        return sources, 0
+    tails = {'.'.join(n.split('.')[k:]) for n in names for k in range(n.count('.'))}
+
+    def rep(m):
+        full = '%s._proof_%s' % (m.group('name'), m.group('n'))
+        return m.group('name') + '.auxProof_' + m.group('n') if full.removeprefix('_root_.') in tails else m.group()
+    return {m: (s, _ANY.sub(rep, t) if '._proof_' in t else t) for m, (s, t) in sources.items()}, len(names)
+
+
 def apply(sources):
-    """(sources rewritten, {'rewritten': count, 'left': [(module, line, reference)]})."""
+    """(sources rewritten, {'rewritten': count, 'left': [(module, line, reference)]}, and 'renamed': count when the
+    sources declare some themselves)."""
+    sources, renamed = rename_declared(sources)
     out, count, left, own = {}, 0, [], None
     for m, (short, t) in sources.items():
         if '._proof_' in t:
@@ -55,4 +79,4 @@ def apply(sources):
                 t = t[:a] + 'inferInstance' + t[b:]
             count += len(edits)
         out[m] = (short, t)
-    return out, {'rewritten': count, 'left': left}
+    return out, {'rewritten': count, 'left': left, **({'renamed': renamed} if renamed else {})}

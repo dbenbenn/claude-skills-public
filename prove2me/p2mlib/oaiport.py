@@ -2482,8 +2482,85 @@ def comm_cstar_line(text, compat_ns='OAI'):
     return 'attribute [local instance] %sstarSubalgebraCommCStarAlgebra\n' % (compat_ns + '.' if compat_ns else '')
 
 
+BIG_PORT = 50_000_000       # characters of source from which module_texts works in parallel and keeps its result
+PORT_JOBS = 8
+_REWRITE_JOB = None          # what the forked workers of _core_all read
+
+
+def _core_one(name):
+    texts, ns, known, rewrites = _REWRITE_JOB
+    return name, guard_renames(apply_rewrites(core_rewrites(texts[name], ns, known), rewrites))
+
+
+def _core_all(texts, ns, known, rewrites, big=None):
+    """{name: text} after the core and compat rewrites, one process per PORT_JOBS share of a big port (family 386's
+    657 MB took over 10 minutes, twice per run: filter-patches and port)."""
+    global _REWRITE_JOB
+    _REWRITE_JOB = (texts, ns, known, rewrites)
+    try:
+        if sum(map(len, texts.values())) < (BIG_PORT if big is None else big):
+            return dict(map(_core_one, texts))
+        import multiprocessing
+        order = sorted(texts, key=lambda n: -len(texts[n]))
+        with multiprocessing.get_context('fork').Pool(PORT_JOBS) as pool:
+            done = dict(pool.imap_unordered(_core_one, order))
+        return {n: done[n] for n in texts}
+    finally:
+        _REWRITE_JOB = None
+
+
+def _texts_key(sources, args):
+    """The hash of everything module_texts' result depends on: the sources, its arguments, the rules' own code."""
+    import hashlib
+    h = hashlib.sha256(repr(args).encode())
+    here = os.path.dirname(os.path.abspath(__file__))
+    for f in ('oaiport', 'portauxproofs', 'portprivacy', 'leantext', 'litre'):
+        with open(os.path.join(here, f + '.py'), 'rb') as fh:
+            h.update(fh.read())
+    h.update((os.environ.get('P2M_WORKSPACE') or '').encode())
+    for m in sorted(sources):
+        h.update(('\0%s\0%s\0' % (m, sources[m][0])).encode())
+        h.update(sources[m][1].encode())
+    return h.hexdigest()
+
+
 def module_texts(sources, mod, compat_text='', compat_ns='OAI', header='', stdsimplex='auto',
                  matrix_default_instance=False, pre=None, unifint='off', privacy='off', notes=None, aux='off'):
+    """_module_texts (below), its result kept in ~/.cache/p2m/porttexts (the newest two) for a big port, since each
+    patch round asks for it twice."""
+    args = (mod, compat_text, compat_ns, header, stdsimplex, matrix_default_instance, unifint, privacy, aux)
+    if sum(len(t) for _, t in sources.values()) < BIG_PORT:
+        return _module_texts(sources, mod, compat_text, compat_ns, header, stdsimplex, matrix_default_instance, pre,
+                             unifint, privacy, notes, aux)
+    import pickle
+    folder = os.path.expanduser('~/.cache/p2m/porttexts')
+    path = os.path.join(folder, _texts_key(sources, args) + '.pickle')
+    try:
+        with open(path, 'rb') as fh:
+            files, p, n = pickle.load(fh)
+        os.utime(path)
+    except (OSError, EOFError, pickle.UnpicklingError):
+        p, n = {}, {}
+        files = _module_texts(sources, mod, compat_text, compat_ns, header, stdsimplex, matrix_default_instance, p,
+                              unifint, privacy, n, aux)
+        os.makedirs(folder, exist_ok=True)
+        tmp = '%s.%d.tmp' % (path, os.getpid())
+        with open(tmp, 'wb') as fh:
+            pickle.dump((files, p, n), fh, pickle.HIGHEST_PROTOCOL)
+        os.replace(tmp, path)
+        kept = sorted((os.path.join(folder, f) for f in os.listdir(folder) if f.endswith('.pickle')),
+                      key=os.path.getmtime)
+        for f in kept[:-2]:
+            os.remove(f)
+    if pre is not None:
+        pre.update(p)
+    if notes is not None:
+        notes.update(n)
+    return files
+
+
+def _module_texts(sources, mod, compat_text='', compat_ns='OAI', header='', stdsimplex='auto',
+                  matrix_default_instance=False, pre=None, unifint='off', privacy='off', notes=None, aux='off'):
     """The workspace modules of a module-route port before the patches: {file name: text} under
     Lean prefix `mod` (e.g. Solutions.OAIQW_X), Compat.lean not included. `sources` as
     module_sources returns. Each module's OAI imports are rewritten to the ported copies (an import
@@ -2567,10 +2644,10 @@ def module_texts(sources, mod, compat_text='', compat_ns='OAI', header='', stdsi
         t = '\n'.join(ls[:k] + [''] + (LINT + mx + header).rstrip().split('\n') + ls[k:])
         if pre is not None:
             pre[short + '.lean'] = t
-        files[short + '.lean'] = guard_renames(apply_rewrites(core_rewrites(t, compat_ns, known), rewrites))
+        files[short + '.lean'] = t
     if missing:
         raise PortError('imports of OpenAI modules that are not ported:\n  ' + '\n  '.join(sorted(missing)))
-    return files
+    return _core_all(files, compat_ns, known, rewrites)
 
 
 # the core rewrites that are functions of the text alone, by name: patch_drop_note tries each on its own
