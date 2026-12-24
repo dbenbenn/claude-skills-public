@@ -415,3 +415,34 @@ def test_build_jobs_compiles_independent_modules_together_and_imports_first(monk
     ok, lines = B.build(str(ws), 'F', 'Main', jobs=2)
     assert ok and sorted(done) == ['A', 'B', 'C', 'Main']
     assert len([l for l in lines if l.startswith('✔')]) == 4
+
+
+def test_hold_compiles_every_module_in_one_slot_and_replaces_a_lost_one(monkeypatch, tmp_path):
+    from p2mlib import leaninfo, leanslot
+    ws = _port(tmp_path)
+    made, seen = [], []
+
+    class Slot:
+        used = 0
+
+        def __init__(self, ws):
+            made.append(self)
+            self.closed = False
+
+        def run(self, *a, **k):
+            pass
+
+        def close(self):
+            self.closed = True
+
+    def fake(path, module, olean, ilean, ws=None, run=None):
+        seen.append((module, run.__self__))
+        if len(seen) == 1:
+            raise leanslot.SlotLost('gone')
+        open(olean, 'w').close()
+        return True, 1.0, []
+    monkeypatch.setattr(leanslot, 'Slot', Slot)
+    monkeypatch.setattr(leaninfo, 'build_module', fake)
+    ok, _ = B.build(ws, 'F', 'Main', hold=True)
+    assert ok and [m for m, _ in seen] == ['Solutions.F.A', 'Solutions.F.A', 'Solutions.F.Main']
+    assert len(made) == 1 and made[0].closed and all(s is made[0] for _, s in seen)

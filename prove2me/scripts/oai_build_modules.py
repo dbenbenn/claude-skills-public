@@ -4,13 +4,16 @@ workspace build tree, printing one `lake build`-format line per module with its 
 carve.parse_build_log reads); then write the elaboration log the carve cost model wants.
 
 usage: oai_build_modules.py FOLDER ROOT [--force] [--log BUILD.log] [--elab-log OUT.log]
-                            [--overhead 3.0] [--ws WORKSPACE] [--jobs 1]
+                            [--overhead 3.0] [--ws WORKSPACE] [--jobs 1] [--hold]
        oai_build_modules.py --elab-only BUILD.log OUT.log [--overhead 3.0]
 
   ROOT        the root module's short name (Main for Solutions.FOLDER.Main); dotted names allowed
               for nested folders
   --jobs      modules compiled at once, imports first (default 1; the box's lean-cap still decides
               how many of them run)
+  --hold      each job keeps its lean-cap slot from module to module (p2mlib.leanslot; one compile at a time in
+              it, as `lake build` does; back to the queue every hour and when idle). Without it every module queues
+              for a slot of its own, which on a full box took 11 min a module (q895). Keep --jobs small with it
   --force     rebuild every module (default: a module whose source is newer than its .olean, or
               one of whose imports was rebuilt or has a newer .olean)
   --log       also write the build lines to this file (what --elab-log reads)
@@ -49,10 +52,11 @@ import subprocess
 import sys
 import tempfile
 import threading
+import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(HERE))
-from p2mlib import leaninfo  # noqa: E402
+from p2mlib import leaninfo, leanslot  # noqa: E402
 sys.path.insert(0, HERE)
 import try_module  # noqa: E402
 
@@ -190,7 +194,7 @@ def build_with_option(ws, src, mod, out):
     return True, cpu, []
 
 
-def build(ws, folder, root, force=False, log=None, jobs=1):
+def build(ws, folder, root, force=False, log=None, jobs=1, hold=False):
     pre = 'Solutions.' + folder
     d = os.path.join(ws, 'Solutions', folder)
     out_root = os.path.join(ws, '.lake', 'build', 'lib', 'lean')
@@ -204,6 +208,29 @@ def build(ws, folder, root, force=False, log=None, jobs=1):
         return os.path.join(out_root, *(pre + '.' + m).split('.')) + '.olean'
 
     lock = threading.RLock()
+    idle = []                         # --hold: slots no module is using now
+
+    def compiled(*a):
+        """leaninfo.build_module, inside a held slot with --hold; a lost slot is replaced once."""
+        if not hold:
+            return leaninfo.build_module(*a, ws=ws)
+        with lock:
+            slot = idle.pop() if idle else leanslot.Slot(ws)
+        try:
+            try:
+                return leaninfo.build_module(*a, ws=ws, run=slot.run)
+            except leanslot.SlotLost:
+                return leaninfo.build_module(*a, ws=ws, run=slot.run)
+        finally:
+            with lock:
+                idle.append(slot)
+
+    def release(older=0):
+        with lock:
+            out = [s for s in idle if time.monotonic() - s.used >= older]
+            idle[:] = [s for s in idle if s not in out]
+        for s in out:
+            s.close()
 
     def say(s):
         with lock:
@@ -247,7 +274,7 @@ def build(ws, folder, root, force=False, log=None, jobs=1):
             return
         if os.path.exists(out + STAND_IN):
             drop_outputs(out)          # the real compile's outcome alone decides what is left
-        res = leaninfo.build_module(src, mod, out + '.olean', out + '.ilean', ws=ws)
+        res = compiled(src, mod, out + '.olean', out + '.ilean')
         if res is not None:
             ok, cpu, errs = res
             total += cpu
@@ -295,7 +322,9 @@ def build(ws, folder, root, force=False, log=None, jobs=1):
                 while ready and len(running) < jobs:
                     m = ready.pop(0)
                     running[pool.submit(one, index[m], m)] = m
-                finished, _ = concurrent.futures.wait(running, return_when=concurrent.futures.FIRST_COMPLETED)
+                finished, _ = concurrent.futures.wait(running, timeout=60,
+                                                      return_when=concurrent.futures.FIRST_COMPLETED)
+                release(older=60)
                 for f in finished:
                     m = running.pop(f)
                     f.result()
@@ -304,6 +333,7 @@ def build(ws, folder, root, force=False, log=None, jobs=1):
                         if not waiting[u]:
                             ready.append(u)
                 ready.sort(key=index.get)
+    release()
     print('total CPU %.1f s over %d modules' % (total, len(order)))
     if failed:
         print('%d modules failed: %s; %d skipped because they import one' % (
@@ -335,7 +365,7 @@ def main(argv):
     runlock.hold(runlock.build_key(ws, pos[0]), 'oai_build_modules.py ' + ' '.join(argv))
     prev = previous_times(opt(argv, '--log'), opt(argv, '--elab-log'), oh)
     ok, lines = build(ws, pos[0], pos[1], '--force' in argv,
-                      opt(argv, '--log'), int(opt(argv, '--jobs', 1)))
+                      opt(argv, '--log'), int(opt(argv, '--jobs', 1)), '--hold' in argv)
     if '--elab-log' in argv:          # a failed round too: the next one replays what this one built
         open(opt(argv, '--elab-log'), 'w', encoding='utf-8').write(
             merged_elab_lines(lines, prev, oh, cached_build_secs(ws, pos[0])))

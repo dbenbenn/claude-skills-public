@@ -1608,7 +1608,7 @@ class Pipeline:
 
     def step_build(self):
         self.run_cmds('build', [self.tool('oai_build_modules', self.p['folder'], self.root(), '--log', 'build.log',
-                                          '--elab-log', 'build_elab.log')])
+                                          '--elab-log', 'build_elab.log', '--hold')])
 
     def step_wsbuild(self):
         mods = self.defs() + [wslib.statement_module(t)[0] for t in self.p['targets']]

@@ -434,12 +434,14 @@ def module_timeout(path):
     return max(3000, size // 800)
 
 
-def build_module(path, module, olean, ilean, options=BUILD_OPTIONS, ws=None, timeout=None):
+def build_module(path, module, olean, ilean, options=BUILD_OPTIONS, ws=None, timeout=None, run=None):
     """Compile `path` as `module` into olean/ilean with the compiled LeanInfo, and cache the reading
     `carve.module_info` asks for (idents, no decls, these options) from the same elaboration, so
     `carve.py graph` does not elaborate the module again (2026-10-27). Returns (ok, build seconds,
     errors as `lean` prints them: FILE:LINE:COL: error: TEXT), or None without the compiled tool
-    (then compile with `lean -o`). Nothing is written or cached when Lean reported an error."""
+    (then compile with `lean -o`). `run` stands in for subprocess.run (leanslot.Slot.run: many modules in one
+    lean-cap slot). Nothing is written or cached when Lean reported an error."""
+    run = run or subprocess.run
     path = os.path.abspath(path)
     ws = ws or workspace()
     exe = native_tool(ws)
@@ -464,7 +466,7 @@ def build_module(path, module, olean, ilean, options=BUILD_OPTIONS, ws=None, tim
         timed_out = ['%s:1:0: error: LeanInfo timed out after %d s (module source %.1f MB)'
                      % (path, bound, os.path.getsize(path) / 1e6 if os.path.exists(path) else 0)]
         try:
-            r = subprocess.run(args, cwd=ws, capture_output=True, text=True, timeout=bound + 120, env=env)
+            r = run(args, cwd=ws, capture_output=True, text=True, timeout=bound + 120, env=env)
         except subprocess.TimeoutExpired:
             return None, 0.0, timed_out
         out = r.stdout.strip().split('\n')[-1] if r.stdout.strip() else ''
@@ -496,7 +498,7 @@ def build_module(path, module, olean, ilean, options=BUILD_OPTIONS, ws=None, tim
         # `lean` does, then take the reading with the limit lifted (written to scratch outputs, then dropped).
         t0 = time.monotonic()
         try:
-            r = subprocess.run(['lake', 'env', 'lean', '-o', olean, '-i', ilean] + ['-D' + o for o in options] +
+            r = run(['lake', 'env', 'lean', '-o', olean, '-i', ilean] + ['-D' + o for o in options] +
                                [path], cwd=ws, capture_output=True, text=True, timeout=timeout, env=env)
         except subprocess.TimeoutExpired:
             drop(olean, ilean)
