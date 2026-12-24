@@ -8,6 +8,7 @@ usage: carve_measure.py CONFIG.json [--force] [--keep-going] [--dir D] [--no-rep
                          [--no-edge-check] [--drop-false-edges] [--allow-false-edges]
                          [--kinds bundle,statement|piece] [--only ITEM,...]
        carve_measure.py CONFIG.json --profile bundle:NAME[,statement:NAME ...] [--dir D]
+       carve_measure.py CONFIG.json --take-oleans OLEANS SOURCES [--dir D]
   -> <work>/times.json, the input of `carve.py split CONFIG.json TIMES.json`,
      <work>/edges.json and <work>/false_edges.json (the edge check)
 
@@ -68,7 +69,15 @@ Each record also holds rss_mib, the run's own peak memory (os.wait4; run_lean): 
 PIECE_RSS_LIMIT back and splits it (q153 2026-11-08: the verifier's workers kill files peaking over ~7 GiB, and
 `import Mathlib` alone takes 6.5). A cached piece record without it, of RSS_REMEASURE_SECS or more, is measured
 again unless the verifier accepted the piece (publish/run_state.json). --jobs N measures the pieces of each wave N
-at a time (nothing imports a piece; the lean-cap wrapper queues the Lean runs); everything else stays in order.
+at a time (nothing imports a piece; the lean-cap wrapper queues the Lean runs); everything else stays in order,
+but for the bundles and statements whose imports --take-oleans supplied.
+
+--take-oleans OLEANS SOURCES (once, with no measure running) takes .olean files compiled elsewhere with the same
+toolchain and Mathlib (OLEANS/Definitions, OLEANS/Theorems; another machine's error sweep) from the sources in
+SOURCES/Definitions, SOURCES/Theorems: each bundle and statement whose text there, with everything it imports, is the
+generated one gets its .olean in D/olean and its key in D/ahead.json. They stand in for imports only: every item is
+still compiled and timed here. A chain of bundles is then measured AHEAD_JOBS at a time instead of one after another,
+each waiting in the Lean queue (q888, 2026-12-24: 70 bundles in a chain, six an hour).
 
 The JSON state files (times.json, repairs.json, edges.json, false_edges.json, profiles.json) are
 written atomically (write_json). One found cut off mid-entry (q149: a disk-full crash) keeps its
@@ -98,6 +107,7 @@ CLI = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(CLI)
 
 
+AHEAD_JOBS = 5            # bundles and statements measured at once while their imports are taken .olean files
 RSS_REMEASURE_SECS = 15   # a piece measured before peak memory was recorded (rss_mib) is measured again from this
                           # many seconds: q153 (2026-11-08) pieces under 20 s peaked under 7,000 MiB, all of them
 
@@ -295,6 +305,7 @@ class Measure:
         self.edges = load_json(self.edges_path, {})
         self.bundle_names = [b['name'] for b in self.plan.get('bundles', [])]
         self.edge_dir = os.path.join(self.d, 'edge')
+        self.ahead = load_json(os.path.join(self.d, 'ahead.json'), {})
         self.allow_false = False
 
     def env(self):
@@ -309,16 +320,27 @@ class Measure:
             os.makedirs(os.path.dirname(out), exist_ok=True)
             # a failed compile must not leave an earlier plan's module of this name behind for later
             # files to import (oaiq-065: a re-plan's Sa010 failed, the old Sa010 .olean stayed)
+            # (a taken one of this very text stays until the new one replaces it: others may be reading it)
+            keep = self.ahead_ok(module)
             for ext in ('.olean', '.ilean'):
-                if os.path.exists(out + ext):
+                if os.path.exists(out + ext) and not keep:
                     os.remove(out + ext)
             sp = os.path.join(self.stage, *module.split('.')) + '.lean'
             os.makedirs(os.path.dirname(sp), exist_ok=True)
             shutil.copy(path, sp)
             path = sp
-            args += ['-R', self.stage, '-o', out + '.olean', '-i', out + '.ilean']
+            new = out + '.new' if keep else out
+            args += ['-R', self.stage, '-o', new + '.olean', '-i', new + '.ilean']
         with self.unlocked():
             rc, o, cpu, rss = run_lean(args + [path], self.lean_ws, env)
+        if module and keep:
+            for ext in ('.olean', '.ilean'):
+                if rc == 0 and os.path.exists(new + ext):
+                    os.replace(new + ext, out + ext)
+                else:
+                    for x in (new + ext, out + ext):
+                        if os.path.exists(x):
+                            os.remove(x)
         errs = [l for l in o.split('\n') if ': error' in l] or ([o[-1500:]] if rc else [])
         return {'secs': round(cpu, 1), 'rss_mib': rss, 'ok': rc == 0 and not errs, 'errors': errs[:8],
                 'axioms': [l for l in o.split('\n') if 'depends on axioms' in l]}, o
@@ -481,6 +503,64 @@ class Measure:
         while it is a whole .olean (leaninfo.olean_ok): q172's power cut left zero-byte ones, and the importers
         of the cached statements failed "invalid header"."""
         return module is None or leaninfo.olean_ok(self.olean_path(module))
+
+    ahead = {}                                  # {module: text_key} of the .olean files --take-oleans brought
+
+    def ahead_ok(self, module, keys=None):
+        """Is module's .olean in D/olean one --take-oleans brought for the text it has now?"""
+        return module in self.ahead and self.has_olean(module) and \
+            self.ahead[module] == self.text_key(self.module_file(module), keys)
+
+    def take_oleans(self, oleans, sources):
+        """--take-oleans (see the top): returns the modules taken."""
+        mods = [m for m in (self.item_files(*i.split(':', 1))[1] for i in sorted(self.scope(['bundle', 'statement']))) if m]
+        same, memo = {}, {}
+
+        def ok(m):                              # the text, and that of every carve module it imports, is the same there
+            if m not in same:
+                same[m] = False
+                here, there = self.module_file(m), os.path.join(sources, *m.split('.')) + '.lean'
+                if not here.startswith(self.lib + os.sep):
+                    same[m] = True              # a published module: the workspace's own
+                elif os.path.exists(here) and os.path.exists(there):
+                    same[m] = open(here, 'rb').read() == open(there, 'rb').read() and \
+                        all([ok(x) for x in self.module_imports(m) if x.startswith(('Definitions.', 'Theorems.'))])
+            return same[m]
+        taken, self.ahead = [], dict(self.ahead)
+        for m in mods:
+            src = os.path.join(oleans, *m.split('.')) + '.olean'
+            if not ok(m) or not leaninfo.olean_ok(src):
+                continue
+            dst = self.olean_path(m)
+            k = self.text_key(self.module_file(m), memo)
+            old = next((r for i, r in self.times.items() if r.get('ok') and not i.startswith('piece:') and
+                        self.item_files(*i.split(':', 1))[1] == m), None) if self.has_olean(m) else None
+            if not (old and old.get('key') == self.cache_key(self.module_file(m))):        # not measured here yet
+                os.makedirs(os.path.dirname(dst), exist_ok=True)
+                shutil.copy(src, dst + '.tmp')
+                os.replace(dst + '.tmp', dst)
+            self.ahead[m] = k
+            taken.append(m)
+        write_json(os.path.join(self.d, 'ahead.json'), self.ahead, indent=1)
+        return taken
+
+    def early(self, waves, scope):
+        """The bundles and statements in scope that can be measured now, in any order: every carve module they
+        import, directly or not, is a taken .olean of its present text."""
+        memo, keys = {}, {}
+
+        def ready(m):
+            if m not in memo:
+                memo[m] = not self.module_file(m).startswith(self.lib + os.sep) or \
+                    (self.ahead_ok(m, keys) and all([ready(x) for x in self.module_imports(m)
+                                               if x.startswith(('Definitions.', 'Theorems.'))]))
+            return memo[m]
+        if not self.ahead or self.jobs <= 1:
+            return []
+        items = [i for w in waves for i in w if i in scope and not i.startswith('piece:')]
+        mods = {i: self.item_files(*i.split(':', 1))[1] for i in items}
+        return [i for i in items if os.path.exists(self.module_file(mods[i])) and
+                all(ready(x) for x in self.module_imports(mods[i]) if x.startswith(('Definitions.', 'Theorems.')))]
 
     def measure(self, item, env, force=False, repair=True):
         """The item's record (compiled, or cached), with its import closure (import_closure)."""
@@ -696,8 +776,19 @@ class Measure:
         env = self.env()
         ok = True
         scope = self.scope(kinds, only)
-        for wave in C.publish_order(self.plan, self.ext)['waves']:
-            todo = [item for item in wave if item in scope]
+        waves = C.publish_order(self.plan, self.ext)['waves']
+
+        def work(item):
+            with self.locked():
+                return self.one(item, env, force, repair, edges, drop)
+        early = self.early(waves, scope)
+        done = set()
+        if early:
+            with ThreadPoolExecutor(min(self.jobs, AHEAD_JOBS)) as ex:
+                # one that failed is tried again in its turn, against imports compiled here
+                done = {i for i, r in zip(early, ex.map(work, early)) if r['ok']}
+        for wave in waves:
+            todo = [item for item in wave if item in scope and item not in done]
             # a piece `carve.py gen pieces NAME` did not write (one generated for the target only,
             # GRHLean level 2b 2026-11-27) is reported and skipped, not a crash in apply_recorded
             gone = [i for i in todo if i.startswith('piece:') and
@@ -713,9 +804,6 @@ class Measure:
                     if not keep_going:
                         return False
             if par:
-                def work(item):
-                    with self.locked():
-                        return self.one(item, env, force, repair, edges, drop)
                 with ThreadPoolExecutor(self.jobs) as ex:
                     res = list(ex.map(work, par))
                 if not all(r['ok'] for r in res):
@@ -918,12 +1006,20 @@ def print_edge_report(rep):
 
 
 def main(argv):
+    take = None
+    if '--take-oleans' in argv:
+        i = argv.index('--take-oleans')
+        take, argv = [os.path.abspath(x) for x in argv[i + 1:i + 3]], argv[:i] + argv[i + 3:]
     pos = [a for i, a in enumerate(argv) if not a.startswith('--') and (i == 0 or argv[i - 1] not in ('--dir', '--kinds', '--profile', '--only', '--jobs'))]
     if len(pos) != 1:
         sys.exit(__doc__)
     from p2mlib import runlock
     runlock.hold(runlock.dir_key('measure', pos[0]), 'carve_measure.py ' + ' '.join(argv))
     m = Measure(pos[0], opt(argv, '--dir'))
+    if take:
+        got = m.take_oleans(*take)
+        print('%d of %d bundle and statement .olean files taken' % (len(got), len(m.scope(['bundle', 'statement']))))
+        return
     if '--profile' in argv:
         for item in opt(argv, '--profile').split(','):
             m.profile(item, m.env())

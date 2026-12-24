@@ -287,6 +287,79 @@ def test_pieces_of_a_wave_are_measured_in_parallel_and_the_rest_in_order(tmp_pat
     assert set(json.load(open(m.times_path))) == {'bundle:A'} | {'piece:%s' % n for n in 'PQRS'}
 
 
+def _chain(tmp_path, monkeypatch):
+    """Bundles A <- B <- C <- D with sources, and .olean files compiled elsewhere from the same sources."""
+    names = 'ABCD'
+    plan = {'bundles': [{'name': n, 'imports': [names[i - 1]] if i else [], 'nodes': [n.lower()]} for i, n in enumerate(names)],
+            'stubs': {}, 'pieces': {}, 'external': []}
+    M, m = _obj(tmp_path, plan)
+    monkeypatch.setattr(M, 'copy_published', lambda *a: None)
+    monkeypatch.setattr(M.leaninfo, 'olean_ok', os.path.exists)
+    far = tmp_path / 'far'
+    for d in ('ol', 'src'):
+        (far / d / 'Definitions').mkdir(parents=True)
+    for i, n in enumerate(names):
+        txt = ('import Definitions.Def_%s\n' % names[i - 1] if i else '') + 'def %s := 1\n' % n.lower()
+        open(m.item_files('bundle', n)[0], 'w').write(txt)
+        (far / 'src' / 'Definitions' / ('Def_%s.lean' % n)).write_text(txt)
+        (far / 'ol' / 'Definitions' / ('Def_%s.olean' % n)).write_text('far ' + n)
+    m.jobs = 3
+    m.edge_check = lambda item, env, force: {'imports': {}, 'false': [], 'restore': {}, 'file': 'f'}
+    return M, m, str(far / 'ol'), str(far / 'src')
+
+
+def test_a_chain_of_bundles_is_measured_side_by_side_on_oleans_taken_from_another_machine(tmp_path, monkeypatch):
+    # q888 (2026-12-24): 70 bundles in one import chain, each waiting ~10 minutes in the Lean queue: six an hour,
+    # while an error sweep on the other machine had already compiled them all
+    import threading
+    import time
+    M, m, ol, src = _chain(tmp_path, monkeypatch)
+    live, peak, seen, gate = [0], [0], [], threading.Lock()
+
+    def lean(args, cwd, env):
+        out, name = args[args.index('-o') + 1], os.path.basename(args[-1])[4:-5]
+        for x in M.EC.imports(open(args[-1]).read()):
+            assert os.path.exists(m.olean_path(x)), (name, x)         # never missing while an importer compiles
+        with gate:
+            live[0] += 1
+            peak[0] = max(peak[0], live[0])
+            seen.append(name)
+        time.sleep(0.2)
+        with gate:
+            live[0] -= 1
+        open(out, 'w').write('here ' + name)
+        return 0, '', 1.0, 100
+    monkeypatch.setattr(M, 'run_lean', lean)
+    assert sorted(m.take_oleans(ol, src)) == ['Definitions.Def_%s' % n for n in 'ABCD']
+    assert m.run_all(kinds=['bundle'])
+    assert sorted(seen) == list('ABCD') and peak[0] == 3               # each timed here once, three at a time
+    for n in 'ABCD':
+        assert open(m.olean_path('Definitions.Def_' + n)).read() == 'here ' + n
+        assert m.times['bundle:' + n]['ok']
+    seen.clear()
+    assert m.run_all(kinds=['bundle']) and seen == []                  # all cached
+
+
+def test_taken_oleans_of_another_text_are_not_used(tmp_path, monkeypatch):
+    M, m, ol, src = _chain(tmp_path, monkeypatch)
+    open(os.path.join(src, 'Definitions', 'Def_B.lean'), 'a').write('-- another text\n')
+    assert m.take_oleans(ol, src) == ['Definitions.Def_A']             # C and D rest on B
+    assert not os.path.exists(m.olean_path('Definitions.Def_C'))
+    waves = M.C.publish_order(m.plan, m.ext)['waves']
+    scope = m.scope(['bundle'])
+    assert m.early(waves, scope) == ['bundle:A', 'bundle:B']
+    open(m.item_files('bundle', 'A')[0], 'a').write('-- generated again\n')
+    assert m.early(waves, scope) == ['bundle:A']                       # A's taken .olean is out of date
+
+
+def test_a_failed_compile_removes_the_taken_olean(tmp_path, monkeypatch):
+    M, m, ol, src = _chain(tmp_path, monkeypatch)
+    m.take_oleans(ol, src)
+    monkeypatch.setattr(M, 'run_lean', lambda *a: (1, 'x.lean:1:1: error: no', 1.0, 100))
+    assert not m.run_all(kinds=['bundle'], repair=False, keep_going=True)
+    assert not any(os.path.exists(m.olean_path('Definitions.Def_' + n)) for n in 'ABCD')
+
+
 def test_a_piece_that_was_not_generated_is_skipped_not_a_crash(tmp_path, monkeypatch, capsys):
     # GRHLean level 2b (2026-11-27): `gen pieces TARGET` writes the target's piece only; the forced
     # statements' pieces have no file, and apply_recorded crashed on the first of them
