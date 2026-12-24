@@ -322,6 +322,15 @@ def test_guard_problems_find_metaprogramming_monads():
     assert got == [(2, 'TermElabM'), (3, 'TacticM'), (4, 'MetaM')]
 
 
+def test_guard_problems_find_a_name_glued_to_a_string():
+    # q888 (2026-12-24): OpenAI's `local notation:3 x" ⇶ "y => ...` was refused at publish as an "interpolated
+    # string literal", though the local measure passed; a space before the quote is enough. `s!"…"` is refused too.
+    from p2mlib import leantext as L
+    text = ('/- x"a" in a comment -/\nlocal notation:3 x" ⇶ "y => f x y\nlocal notation:3 x " ⇶ " y => f x y\n'
+            'def a := s!"n = {n}"\ndef b := ("x"++"y")\ndef c := r"raw"\ndef d := "s!\\"q\\""\n')
+    assert [(n, tok) for n, tok, _ in L.guard_problems(text)] == [(2, 'x"'), (4, 's!"')]
+
+
 def test_guard_problems_find_run_tac():
     # q227 (2026-11): OpenAI's BoundaryBridge proved four goals `by run_tac do ...`; the platform refused the bundle
     # at publish ("`run_tac` -- arbitrary elaboration-time code execution") after the local measure passed

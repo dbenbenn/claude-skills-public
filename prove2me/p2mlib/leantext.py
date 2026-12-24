@@ -566,11 +566,31 @@ GUARD_TOKENS['run_tac'] = 'arbitrary elaboration-time code execution'
 _TOKEN = r"(?<![\w'!?₀-ₜ])%s(?![\w'!?₀-ₜ])"
 
 
+# `s!"…"`, and any name glued to a string: the scanner took OpenAI's `local notation:3 x" ⇶ "y` for an interpolated
+# string (q888, 2026-12-24); a space before the quote passes
+_GLUED = re.compile(r"[\w'!?₀-ₜ]+$")
+
+
+def _glued_strings(line, code):
+    """The names of `line` that touch a string literal's opening quote (`code`: the line as code_only gives it)."""
+    out = []
+    for i in range(1, len(line)):
+        if line[i] == '"' and code[i] == ' ' and code[i - 1] == line[i - 1]:
+            m = _GLUED.search(code[:i])
+            if m:
+                out.append(m.group() + '"')
+    return out
+
+
 def guard_problems(text):
     """[(line, token, why)] of what the soundness guard refuses, read outside comments and
-    literals: a metaprogramming command at the start of a line, a refused token anywhere."""
+    literals: a metaprogramming command at the start of a line, a refused token anywhere, a name
+    glued to a string literal."""
     out = []
+    raw = text.split('\n')
     for k, l in enumerate(code_only(text).split('\n'), 1):
+        for tok in _glued_strings(raw[k - 1], l) if '"' in raw[k - 1] else ():
+            out.append((k, tok, 'read as an interpolated string literal; put a space before the quote'))
         m = GUARD_COMMAND.match(l)
         if m:
             out.append((k, m.group(1), 'metaprogramming is not supported in submissions'))
