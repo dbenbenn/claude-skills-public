@@ -137,7 +137,10 @@ def check(text, cands, uses, compile_ok, imports_of):
 TOOL = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'lean', 'EdgeUses.lean')
 
 
-def scan(module, roots, env, cwd, timeout=1200):
+SCAN_TIMEOUT = 6 * 3600   # s of wall time, the wait in the machine's Lean queue included (q888: over 40 min)
+
+
+def scan(module, roots, env, cwd, timeout=SCAN_TIMEOUT):
     """EdgeUses on a compiled module (LEAN_PATH in `env` finds it), or None when it fails."""
     args = ['lean', '--run', TOOL, module] + list(roots)
     there = remotelean.try_run(args, cwd, env)            # the second machine, when one is configured

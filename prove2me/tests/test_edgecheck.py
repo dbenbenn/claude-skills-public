@@ -312,3 +312,17 @@ def test_the_scan_takes_the_second_machines_answer_and_falls_back_here(monkeypat
     assert E.scan('Definitions.Def_A', ['r'], {}, '/') == {'live': ['here']} and len(here) == 1
     monkeypatch.setattr(E.remotelean, 'try_run', lambda args, cwd, env: None)
     assert E.scan('Definitions.Def_A', ['r'], {}, '/') == {'live': ['here']}
+
+
+def test_a_scan_waits_out_a_long_lean_queue(monkeypatch):
+    # q888 (2026-12-24): with the machine's Lean queue over 40 min long, the scan's 20 min limit ran out before it
+    # started, and the TimeoutExpired ended a whole measure batch
+    from p2mlib import edgecheck as E
+    seen = []
+
+    class R:
+        returncode, stdout = 0, '{"live": []}'
+    monkeypatch.setattr(E.remotelean, 'try_run', lambda *a, **k: None)
+    monkeypatch.setattr(E.subprocess, 'run', lambda *a, **k: seen.append(k['timeout']) or R)
+    assert E.scan('Definitions.Def_A', ['r'], {}, '/') == {'live': []}
+    assert seen[0] >= 4 * 3600
