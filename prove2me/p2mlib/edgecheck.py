@@ -34,6 +34,8 @@ import os
 import re
 import subprocess
 
+from p2mlib import remotelean
+
 
 IMPORT_LINE = re.compile(r'^import\s+(\S+)[ \t]*$', re.M)
 
@@ -137,11 +139,20 @@ TOOL = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
 
 def scan(module, roots, env, cwd, timeout=1200):
     """EdgeUses on a compiled module (LEAN_PATH in `env` finds it), or None when it fails."""
-    r = subprocess.run(['lean', '--run', TOOL, module] + list(roots), cwd=cwd, env=env,
-                       capture_output=True, text=True, timeout=timeout)
-    out = r.stdout.strip().split('\n')[-1] if r.stdout.strip() else ''
+    args = ['lean', '--run', TOOL, module] + list(roots)
+    there = remotelean.try_run(args, cwd, env)            # the second machine, when one is configured
+    if there:
+        data = _scan_json(there[1])
+        if data is not None:
+            return data
+    r = subprocess.run(args, cwd=cwd, env=env, capture_output=True, text=True, timeout=timeout)
+    return _scan_json(r.stdout) if r.returncode == 0 else None
+
+
+def _scan_json(text):
+    out = text.strip().split('\n')[-1] if text.strip() else ''
     try:
         data = json.loads(out)
     except ValueError:
         return None
-    return data if r.returncode == 0 and 'live' in data else None
+    return data if 'live' in data else None

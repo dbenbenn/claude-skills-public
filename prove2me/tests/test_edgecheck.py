@@ -299,3 +299,16 @@ def test_measure_finds_a_false_import_edge(tmp_path):
     gen_and_inject()
     code, out = run('carve_measure.py', str(cfg))
     assert code == 0 and 'Thm_CD_double_zero' not in sol.read_text(), out
+
+
+def test_the_scan_takes_the_second_machines_answer_and_falls_back_here(monkeypatch):
+    import types
+    here = []
+    monkeypatch.setattr(E.subprocess, 'run', lambda args, **kw: here.append(args) or types.SimpleNamespace(
+        returncode=0, stdout='{"live": ["here"]}\n'))
+    monkeypatch.setattr(E.remotelean, 'try_run', lambda args, cwd, env: (0, 'note\n{"live": ["there"]}\n', 2.0, 100))
+    assert E.scan('Definitions.Def_A', ['r'], {}, '/') == {'live': ['there']} and not here
+    monkeypatch.setattr(E.remotelean, 'try_run', lambda args, cwd, env: (0, 'garbled', 2.0, 100))
+    assert E.scan('Definitions.Def_A', ['r'], {}, '/') == {'live': ['here']} and len(here) == 1
+    monkeypatch.setattr(E.remotelean, 'try_run', lambda args, cwd, env: None)
+    assert E.scan('Definitions.Def_A', ['r'], {}, '/') == {'live': ['here']}

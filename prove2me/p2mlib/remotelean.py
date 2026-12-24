@@ -226,19 +226,24 @@ def _workspace(lean_path):
 
 
 def request(args, cwd, env, cfg):
-    """The worker's request for `lean FLAGS... FILE`; raises NotRemote for a call it cannot make over there."""
-    if args[0] != 'lean' or not args[-1].endswith('.lean'):
+    """The worker's request for `lean FLAGS... FILE`, or for `lean --run TOOL.lean MODULE ARGS...` (a tool reading a
+    compiled module, as the edge check does); raises NotRemote for a call it cannot make over there."""
+    tool = args[0] == 'lean' and args[1] == '--run' and len(args) > 3 and args[2].endswith('.lean')
+    if args[0] != 'lean' or not (tool or args[-1].endswith('.lean')):
         raise NotRemote('not a plain lean call')
     lean_path = [os.path.abspath(os.path.join(cwd, d)) for d in (env.get('LEAN_PATH') or '').split(':') if d]
     ws, home = _workspace(lean_path), os.path.expanduser('~')
-    args = list(args[:-1]) + [os.path.abspath(os.path.join(cwd, args[-1]))]
-    outs = [args[i + 1] for i, a in enumerate(args[:-1]) if a in ('-o', '-i')]
+    k = 2 if tool else len(args) - 1                                 # where the source file is
+    args = list(args[:k]) + [os.path.abspath(os.path.join(cwd, args[k]))] + list(args[k + 1:])
+    outs = [] if tool else [args[i + 1] for i, a in enumerate(args[:-1]) if a in ('-o', '-i')]
     if not all(os.path.isabs(o) for o in outs):
         raise NotRemote('relative output path')
-    with open(args[-1], encoding='utf-8') as f:
+    with open(args[k], encoding='utf-8') as f:
         text = f.read()
-    st = os.stat(args[-1])
-    files = closure_files(text, lean_path) + [[args[-1], st.st_size, st.st_mtime_ns]]
+    st = os.stat(args[k])
+    files = closure_files('import %s\n' % args[3] if tool else text, lean_path) + [[args[k], st.st_size, st.st_mtime_ns]]
+    if tool and len(files) < 2:
+        raise NotRemote('no .olean of ' + args[3])
     if not all(p.startswith(home + '/') for p, _, _ in files):
         raise NotRemote('a file outside the home directory')
     man = os.path.join(ws, 'lake-manifest.json')

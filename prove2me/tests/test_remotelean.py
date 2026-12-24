@@ -13,6 +13,9 @@ from p2mlib import remotelean as R
 LEAN = r'''#!%s
 import os, sys, time
 if os.environ.get('REMOTE_ROOT_MARK') is None and os.environ.get('ELAN_TOOLCHAIN') is None: print('ran here')
+if sys.argv[1] == '--run':               # lean --run TOOL MODULE ROOT...
+    p = [os.path.join(d, *sys.argv[3].split('.')) + '.olean' for d in os.environ['LEAN_PATH'].split(':')]
+    print(open(sys.argv[2]).read().strip(), [open(x).read() for x in p if os.path.exists(x)], sys.argv[4:]); sys.exit(0)
 src = open(sys.argv[-1]).read()
 if 'SLOW' in src:
     while True: pass
@@ -82,6 +85,18 @@ def test_a_clean_compile_comes_from_the_other_machine_with_its_closure_sent_once
     first = r['log']['sent']
     r = rig('import Definitions.Def_B\nok 2')
     assert not r['here'] and r['log']['sent'] == len('import Definitions.Def_B\nok 2') < first
+
+
+def test_a_tool_run_on_a_compiled_module_goes_there_too(rig):
+    # q888 (2026-12-24): carve_measure's edge check (`lean --run EdgeUses.lean MODULE`, a few seconds) follows every
+    # compile; it ran here only, so each item timed over there still waited an hour in this machine's Lean queue
+    tool = rig.carve / 'Tool.lean'
+    tool.write_text('the tool')
+    env = dict(os.environ, LEAN_PATH='%s:%s' % (rig.carve / 'olean', rig.ws / '.lake/packages/mathlib/.lake/build/lib/lean'))
+    r = R.try_run(['lean', '--run', str(tool), 'Definitions.Def_B', 'root1'], str(rig.ws), env)
+    assert r and r[0] == 0 and r[1].strip() == "the tool ['B1'] ['root1']"
+    assert (rig.other / str(rig.carve)[1:] / 'olean/Definitions/Def_A.olean').exists()      # with its closure
+    assert R.try_run(['lean', '--run', str(tool), 'Definitions.Def_None'], str(rig.ws), env) is None
 
 
 def test_a_changed_module_is_sent_again(rig):

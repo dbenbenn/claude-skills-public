@@ -331,6 +331,8 @@ def test_a_chain_of_bundles_is_measured_side_by_side_on_oleans_taken_from_anothe
         return 0, '', 1.0, 100
     monkeypatch.setattr(M, 'run_lean', lean)
     assert sorted(m.take_oleans(ol, src)) == ['Definitions.Def_%s' % n for n in 'ABCD']
+    from p2mlib import remotelean                      # an importer can be sent to the second machine as well
+    assert remotelean._direct_imports(m.olean_path('Definitions.Def_B')) == ['Definitions.Def_A']
     assert m.run_all(kinds=['bundle'])
     assert sorted(seen) == list('ABCD') and peak[0] == 3               # each timed here once, three at a time
     for n in 'ABCD':

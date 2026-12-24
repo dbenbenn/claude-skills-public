@@ -539,6 +539,9 @@ class Measure:
                 os.makedirs(os.path.dirname(dst), exist_ok=True)
                 shutil.copy(src, dst + '.tmp')
                 os.replace(dst + '.tmp', dst)
+                # remotelean reads a module's imports from its .ilean; replaced when the module is compiled here
+                write_json(dst[:-6] + '.ilean', {'decls': {}, 'directImports': [
+                    [x, False, False, False] for x in self.module_imports(m)], 'module': m}, separators=(',', ':'))
             self.ahead[m] = k
             taken.append(m)
         write_json(os.path.join(self.d, 'ahead.json'), self.ahead, indent=1)
