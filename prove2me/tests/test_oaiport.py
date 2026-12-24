@@ -1886,6 +1886,8 @@ def test_top_shim_module_and_bundle_texts():
     assert bundle.startswith('import Mathlib\nimport %s\n' % O.STDSIMPLEX_BUNDLE) and '@MOD@' not in bundle
 
 
+# needs the workspace, which only the Lean run has
+@pytest.mark.lean
 def test_published_shim_bundles_match_the_shim_files():
     # a published bundle is frozen: the shim text the tools generate must stay byte-identical to it, or a
     # carve that makes the bundle's declarations external would refer to declarations it does not have
