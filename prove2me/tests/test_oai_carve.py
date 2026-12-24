@@ -1150,3 +1150,22 @@ def test_listing_a_bundles_constants_leaves_the_lean_cap_to_the_wrapper(tmp_path
     monkeypatch.setattr(CP.time, 'sleep', no_wait)
     assert CP.lean_constants(str(tmp_path), 'Definitions.Def_A') == ['X.f']
     assert ran == ['lake']
+
+
+def test_a_bundles_constants_are_asked_of_lean_once_per_compiled_module(tmp_path, monkeypatch):
+    monkeypatch.setenv('HOME', str(tmp_path / 'home'))
+    olean = tmp_path / '.lake/build/lib/lean/Definitions/Def_A.olean'
+    olean.parent.mkdir(parents=True)
+    olean.write_bytes(b'one')
+    ran = []
+
+    def fake_run(cmd, **kw):
+        ran.append(cmd)
+        return CP.subprocess.CompletedProcess(cmd, 0, stdout='X.f%d\n' % len(ran), stderr='')
+    monkeypatch.setattr(CP.subprocess, 'run', fake_run)
+    ask = lambda: CP.lean_constants(str(tmp_path), 'Definitions.Def_A')
+    assert ask() == ask() == ['X.f1'] and len(ran) == 1
+    olean.write_bytes(b'two')                                # rebuilt with other content
+    assert ask() == ['X.f2']
+    olean.unlink()                                           # not compiled where we look: never cached
+    assert ask() == ['X.f3'] and ask() == ['X.f4']

@@ -1,0 +1,113 @@
+"""The compact forms behind a carve's speed and memory (2026-12-24) give what the plain ones gave."""
+import random
+from types import SimpleNamespace as NS
+
+from p2mlib import carve as C
+from p2mlib import leaninfo as L
+from p2mlib import leantext as T
+
+
+def _graph(rng):
+    """Modules M0..M5, each importing some earlier ones, with random declarations."""
+    mods = ['M%d' % i for i in range(6)]
+    mask = {}
+    for i, m in enumerate(mods):
+        mask[m] = 1 << i
+        for d in mods[:i]:
+            if rng.random() < .5:
+                mask[m] |= mask[d]
+    nodes = {}
+    for i, m in enumerate(mods):
+        for c in range(rng.randint(1, 8)):
+            seen = [k for k, nd in nodes.items() if mask[m] >> mods.index(nd.module) & 1]
+            deps = set(rng.sample(seen, min(len(seen), rng.randint(0, 3))))
+            nodes['%s.d%d' % (m, c)] = NS(module=m, cmd=c, deps=deps, sig={d for d in deps if rng.random() < .7},
+                                          attributed=rng.random() < .6, instance=rng.random() < .2, size=1)
+    if rng.random() < .5:                       # a repaired or stated graph may point forward
+        a, b = rng.choice(list(nodes)), rng.choice(list(nodes))
+        nodes[a].deps = nodes[a].deps | {b}
+    return NS(nodes=nodes, closure_mask=mask, mod_index={m: i for i, m in enumerate(mods)})
+
+
+def _plain(g, keys, B):
+    def needs(a):
+        seen, todo = set(), [a]
+        while todo:
+            for d in g.nodes[todo.pop()].deps:
+                if d in B and d not in seen:
+                    seen.add(d)
+                    todo.append(d)
+        return seen
+    out = {}
+    for k in keys:
+        nd = g.nodes[k]
+        got = set()
+        for a in B:
+            x = g.nodes[a]
+            if (a == k or not x.attributed or x.instance or a in nd.deps or not x.sig & (nd.deps | nd.sig)
+                    or not g.closure_mask[nd.module] >> g.mod_index[x.module] & 1
+                    or x.module == nd.module and x.cmd >= nd.cmd or k in needs(a)):
+                continue
+            got.add(a)
+        if got:
+            out[k] = got
+    return out
+
+
+def test_implicit_deps_is_the_plain_definition():
+    rng, pairs = random.Random(1), 0
+    for _ in range(400):
+        g = _graph(rng)
+        B = set(rng.sample(sorted(g.nodes), rng.randint(1, len(g.nodes))))
+        for keys in (B, rng.sample(sorted(g.nodes), min(3, len(g.nodes)))):
+            got, want = C.implicit_deps(g, keys, B), _plain(g, keys, B)
+            assert dict(got) == want
+            assert list(got) == list(want)                    # in the order of keys
+            pairs += sum(map(len, want.values()))
+    assert pairs > 1000
+
+
+def test_implicit_answer_can_drop_a_key_and_hands_out_its_own_sets():
+    x = C._Implicit(['a', 'b', 'c'], {'k': 0b101, 'l': 0b010})
+    assert x['k'] == {'a', 'c'} and x.get('none', set()) == set() and len(x) == 2
+    x['k'].add('z')
+    assert x['k'] == {'a', 'c'}
+    x.drop('k')
+    x.drop('k')
+    assert dict(x) == {'l': {'b'}}
+
+
+def test_packed_deps_reads_as_the_sorted_list():
+    g = NS(nodes={'a': NS(deps={'c', 'b', 'a', 'out'}), 'b': NS(deps=set()), 'c': NS(deps={'b'})})
+    read = C._packed_deps(g, ['a', 'c'], {'a', 'b', 'c'}, {'c': {'a'}})
+    assert read('a') == ['b', 'c'] and read('c') == ['a', 'b'] and read('elsewhere') == []
+
+
+def test_packed_command_fields(monkeypatch):
+    def cmd(i, **kw):
+        c = L.Command.__new__(L.Command)
+        c.idents, c.resolved = kw.get('idents'), kw.get('resolved')
+        return c
+    ids = [{'name': 'x', 'start': 0, 'end': 1, 'role': 'ref'}] * 3
+    c = cmd(0, idents=ids, resolved=[[0, 1, 'X.x'], [2, 3, 'X.y', 'b']])
+    assert c.idents == ids and c.resolved == [[0, 1, 'X.x'], [2, 3, 'X.y', 'b']]
+    assert cmd(1).idents is None and cmd(1, idents=[]).idents == []        # `not recorded` is not `none`
+    c.idents = ids[:1]                                                     # replaced: the old one is not served
+    assert c.idents == ids[:1]
+    monkeypatch.setattr(L._Packed, 'KEEP', 5)
+    many = [cmd(i, idents=[dict(ids[0], start=i)] * 3) for i in range(50)]
+    assert [m.idents[0]['start'] for m in many] == list(range(50))
+    assert [m.idents[0]['start'] for m in many] == list(range(50))         # unpacked again after leaving the memory
+    assert len(L._Packed.live) <= 3
+
+
+def test_strip_skips_ahead_without_changing_what_it_reads():
+    assert T.strip("a-b -- c\nx' '-' r\"--\" /- a /- b -/ c -/ «--» \"-- \\\" /-\" d") == \
+        "a-b \nx' '-' r\"--\"  «--» \"-- \\\" /-\" d\n"
+    assert T.strip('for r in xs/2\n') == 'for r in xs/2\n'
+    try:
+        T.strip('a\n/- /- -/')
+    except ValueError as e:
+        assert 'line 2' in str(e)
+    else:
+        raise AssertionError('an unclosed comment passed')

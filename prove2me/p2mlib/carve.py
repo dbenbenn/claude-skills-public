@@ -24,8 +24,11 @@ the cut affects (`variable` groups, `include`/`omit`, `attribute`, `open`, notat
 namespace blocks). `generate` writes lib/Def_*.lean, lib/Thm_*.lean and solutions/Sol_*.lean;
 `publish_order` gives the import DAG as waves of items that may publish concurrently.
 """
+import array
 import bisect
 import collections
+import collections.abc
+import gc
 import json
 import os
 import re
@@ -596,6 +599,9 @@ def last_component(text_bytes, a, b):
     return a + i + 1, b
 
 
+READINGS_KEPT = 400000       # entries of Graph._readings
+
+
 class Graph:
     """The declaration graph of a development: nodes (declaration commands), module DAG, name
     resolution. `Graph.load(decl_graph.jsonl, src_root)` reads the module infos (recorded
@@ -605,7 +611,7 @@ class Graph:
         self.consts, self.imports, self.ext_ns, self.infos = consts, imports, ext_ns, infos
         self.modules = sorted(infos)
         self._closure_cache = {}
-        self._readings = {}
+        self._readings, self._reading_size = {}, 0
         self._inst_problems = {}
         # local instances a kept declaration used that a carved file could not put back in force
         # (they name a declaration the file lacks): (module, instance line, declaration line)
@@ -622,6 +628,19 @@ class Graph:
 
     @classmethod
     def load(cls, decl_graph, src_root, ws=None):
+        # The collector scans the growing graph again and again and finds nothing to free: a third of the
+        # load's CPU (q840: 83 s with it, 56 s without, same memory). Frozen, the graph is not scanned later.
+        on = gc.isenabled()
+        gc.disable()
+        try:
+            return cls._load(decl_graph, src_root, ws)
+        finally:
+            if on:
+                gc.freeze()
+                gc.enable()
+
+    @classmethod
+    def _load(cls, decl_graph, src_root, ws):
         dups = []
         consts, imports, ext = load_decl_graph(decl_graph, dups)
         infos = {}
@@ -1030,6 +1049,10 @@ class Graph:
         if idx is None:
             # [a, b, name] for a term, + 'f' for a structure-instance field, 'b' for a binder
             ents = sorted((x[0], x[1], x[2], x[3] if len(x) > 3 else '') for x in c.resolved)
+            self._reading_size += len(ents)
+            if self._reading_size > READINGS_KEPT:      # read again when needed: all of q840's took 236 MB
+                self._readings.clear()
+                self._reading_size = len(ents)
             idx = self._readings[key] = ([(a, b, n) for a, b, n, _ in ents], [a for a, _, _, _ in ents],
                                          {(a, b): k for a, b, _, k in ents if k})
         ents, starts, kinds = idx
@@ -1135,11 +1158,14 @@ class Graph:
                 out.add(o)
         return out
 
-    def _source_refs(self, info, c, m, me, before=None):
-        """Owners of the project names command c's source refers to (role `ref`), restricted to
+    def _source_refs(self, info, c, m, me):
+        return self._source_and_sig_refs(info, c, m, me)[0]
+
+    def _source_and_sig_refs(self, info, c, m, me, before=None):
+        """(all, those written before byte `before`; None: all): owners of the project names command c's source refers to (role `ref`), restricted to
         what module m could see: imported modules, or earlier commands of m."""
         opens = self.scope_opens(info, c, m)
-        out = set()
+        out, sig = set(), set()
         used = None
         if me in self.nodes:
             used = set()
@@ -1149,8 +1175,9 @@ class Graph:
                     used.update(x['t'])
                     used.update(x['v'])
         for idn in c.idents or []:
-            if idn['role'] not in ('ref', 'dot') or (before is not None and idn['start'] >= before):
+            if idn['role'] not in ('ref', 'dot'):
                 continue
+            in_sig = before is None or idn['start'] < before
             r = self.reading(info, c, idn)
             if r is not None:
                 names = sorted(r.consts)
@@ -1169,7 +1196,9 @@ class Graph:
                 if on.module == m and on.cmd >= c.index:
                     continue
                 out.add(o)
-        return out
+                if in_sig:
+                    sig.add(o)
+        return out, sig
 
     def _build_deps(self):
         self._variable_insts = {m: [(c.index, c.insts) for c in info.commands
@@ -1189,9 +1218,9 @@ class Graph:
                 nd.term |= self._owners(x['t'] + x['v'], k)
                 if n == k or pubname(n) in declared:
                     nd.tdeps |= self._owners(x['t'], k)
-            nd.sdeps = self._source_refs(info, c, nd.module, k)
-            vs = c.value_start.byte if c.value_start else None
-            nd.sig = set(nd.tdeps) | self._source_refs(info, c, nd.module, k, before=vs)
+            nd.sdeps, sig = self._source_and_sig_refs(info, c, nd.module, k,
+                                                      before=c.value_start.byte if c.value_start else None)
+            nd.sig = nd.tdeps | sig
             # the instances instance search used (a Prop instance such as `Fact`/`NeZero` is a
             # theorem whose use need not show anywhere else)
             nd.ideps = self.inst_owners(c.insts or (), k, nd.module, c.index)
@@ -1896,18 +1925,87 @@ def chunk_bundles(g, B, cost, bundle_budget, bundle_size, band_width=4.0, frozen
     return _order_chunks(g, chunks, len(frozen))
 
 
+def _bits(mask):
+    """The numbers of the bits set in mask, in order."""
+    bits = bin(mask)[:1:-1]
+    i = bits.find('1')
+    while i >= 0:
+        yield i
+        i = bits.find('1', i + 1)
+
+
+class _Implicit(collections.abc.Mapping):
+    """implicit_deps' answer: {declaration: set of declarations}, each set held as a bit mask over the
+    attributed declarations and unpacked when read. q840's plan has 18 million pairs, and as sets they took
+    more memory than the graph. Every read returns a new set."""
+    def __init__(self, names, masks):
+        self.names, self.masks = names, masks
+
+    def __getitem__(self, k):
+        return {self.names[i] for i in _bits(self.masks[k])}
+
+    def __iter__(self):
+        return iter(self.masks)
+
+    def __len__(self):
+        return len(self.masks)
+
+    def __contains__(self, k):
+        return k in self.masks
+
+    def drop(self, k):
+        self.masks.pop(k, None)
+
+
+def _implicit_index(g):
+    """What implicit_deps asks of the whole graph, once per graph (plan calls it for every piece, and indexed all
+    bundle material each time: 69% of q840's plan, 2026-12-23). With the attributed declarations numbered, and
+    every set of them a bit mask: their names; {name: number}; {declaration: those whose statement mentions it};
+    {module: its own}; and those from which a dependency path can lead to a later declaration (a later module, or
+    later in the same one): one outside that set cannot need a declaration that comes after it. Last, a memo of
+    {module: those of the modules it imports}, filled as asked."""
+    got = g.__dict__.get('_implicit')
+    if got is None:
+        # by module and command: `the module's own, before command c` is then one range of bits
+        names = sorted((a for a, nd in g.nodes.items() if nd.attributed and not nd.instance),
+                       key=lambda a: (g.nodes[a].module, g.nodes[a].cmd))
+        num = {a: i for i, a in enumerate(names)}
+        about, attributed = collections.defaultdict(int), collections.defaultdict(int)
+        for a, i in num.items():
+            attributed[g.nodes[a].module] |= 1 << i
+            for x in g.nodes[a].sig:
+                about[x] |= 1 << i
+        ahead = 0
+        if names:
+            depth = {m: x.bit_count() for m, x in g.closure_mask.items()}   # an importer sees strictly more
+            at = {k: (depth[nd.module], nd.module, nd.cmd) for k, nd in g.nodes.items()}
+            users, todo = collections.defaultdict(list), []
+            for c, nd in g.nodes.items():
+                for d in nd.deps:
+                    if d in at:
+                        users[d].append(c)
+                        if d != c and at[d] >= at[c]:
+                            todo.append(c)
+            later = set(todo)
+            while todo:
+                for u in users.get(todo.pop(), ()):
+                    if u not in later:
+                        later.add(u)
+                        todo.append(u)
+            for a in later & num.keys():
+                ahead |= 1 << num[a]
+        got = g._implicit = (names, num, dict(about), dict(attributed), ahead, {})
+    return got
+
+
 def implicit_deps(g, keys, B):
     """{k: attributed bundle declarations k may use with no trace in its term}: those of B visible
     from k's module (an imported module, or earlier in its own) whose statement mentions a constant
     k uses, and that do not themselves need k. `simp`/`dsimp` use rfl lemmas and `@[simps]` lemmas
     silently, so list scheduling by recorded dependencies alone could put such a lemma where k's
     bundle cannot see it (Erdős 3 v2: six bundles failed with "simp made no progress")."""
-    B = set(B)
-    attr = [a for a in B if g.nodes[a].attributed and not g.nodes[a].instance]
-    about = collections.defaultdict(set)
-    for a in attr:
-        for x in g.nodes[a].sig:
-            about[x].add(a)
+    B = B if isinstance(B, (set, frozenset)) else set(B)
+    names, num, about, attributed, ahead, visible = _implicit_index(g)
     needs = {}
 
     def closure_in_b(a):
@@ -1921,29 +2019,67 @@ def implicit_deps(g, keys, B):
                         todo.append(d)
             needs[a] = seen
         return needs[a]
-    out = {}
+    if not names:
+        return _Implicit(names, {})
+    cands, every = {}, 0
     for k in keys:
         nd = g.nodes[k]
-        mask = g.closure_mask[nd.module]
-        cand = set()
+        cand = 0
         for x in nd.deps | nd.sig:
-            cand |= about.get(x, set())
-        got = set()
-        for a in cand:
-            if a == k or a in nd.deps:
-                continue
-            an = g.nodes[a]
-            if an.module == nd.module:
-                if an.cmd >= nd.cmd:
-                    continue
-            elif not (mask >> g.mod_index[an.module] & 1):
-                continue
-            if k in closure_in_b(a):
-                continue
-            got.add(a)
+            cand |= about.get(x, 0)
+        if cand:
+            cands[k] = cand
+            every |= cand
+    inb = bytearray(len(names) // 8 + 1)
+    for i in _bits(every):
+        if names[i] in B:
+            inb[i >> 3] |= 1 << (i & 7)
+    inb = int.from_bytes(inb, 'little')
+    found = {}
+    for k, cand in cands.items():
+        cand &= inb
+        if not cand:
+            continue
+        nd = g.nodes[k]
+        m = nd.module
+        if m not in visible:
+            mask, v = g.closure_mask[m], 0
+            for d, x in attributed.items():
+                if d != m and mask >> g.mod_index[d] & 1:
+                    v |= x
+            visible[m] = v
+        got = cand & visible[m]
+        own = cand & attributed.get(m, 0)
+        if own:
+            first = bisect.bisect_left(names, (m, nd.cmd), key=lambda a: (g.nodes[a].module, g.nodes[a].cmd))
+            got |= own & ((1 << first) - 1)
+        used = 0
+        for d in nd.deps:
+            if d in num:
+                used |= 1 << num[d]
+        if k in num:
+            used |= 1 << num[k]
+        got &= ~used
+        back = got & ahead                        # a comes before k and still needs it: rarely any
+        while back:
+            low = back & -back
+            back ^= low
+            if k in closure_in_b(names[low.bit_length() - 1]):
+                got ^= low
         if got:
-            out[k] = got
-    return out
+            found[k] = got
+    return _Implicit(names, found)
+
+
+def _packed_deps(g, over, within, extra):
+    """A function: read(k) lists the dependencies in `within` of k (one of `over`), recorded and implicit,
+    without k itself, sorted. Kept as arrays of numbers: there are tens of millions of them."""
+    names = sorted(within)
+    num = {k: i for i, k in enumerate(names)}
+    packed = {}
+    for k in over:
+        packed[k] = array.array('I', sorted(num[d] for d in g.nodes[k].deps | extra.get(k, set()) if d in num and d != k))
+    return lambda k: [names[i] for i in packed[k]] if k in packed else []
 
 
 def chunk_bundles_schedule(g, B, cost, bundle_budget, bundle_size, frozen=(), extra=None):
@@ -1960,13 +2096,13 @@ def chunk_bundles_schedule(g, B, cost, bundle_budget, bundle_size, frozen=(), ex
     done = {k for f in frozen for k in f}
     rest = set(B) - done
     extra = extra or {}
-    deps = {k: sorted(d for d in g.nodes[k].deps | extra.get(k, set()) if d in rest and d != k) for k in rest}
+    deps = _packed_deps(g, rest, rest, extra)
     order, seen = [], set()
     for r in sorted(rest):
         if r in seen:
             continue
         seen.add(r)
-        stack = [(r, iter(deps[r]))]
+        stack = [(r, iter(deps(r)))]
         while stack:
             n, it = stack[-1]
             nx = next(it, None)
@@ -1975,13 +2111,13 @@ def chunk_bundles_schedule(g, B, cost, bundle_budget, bundle_size, frozen=(), ex
                 stack.pop()
             elif nx not in seen:
                 seen.add(nx)
-                stack.append((nx, iter(deps[nx])))
+                stack.append((nx, iter(deps(nx))))
     level, bcost, bsize, members = [], [], [], []
     where = {}
     room = collections.defaultdict(list)          # level -> bundles that may still take more
     for k in order:
         c, sz = cost.get(k, 0.0), g.nodes[k].size
-        ds = {where[d] for d in deps[k] if d in where}
+        ds = {where[d] for d in deps(k) if d in where}
         top = max((level[b] for b in ds), default=0)
         tops = [b for b in ds if level[b] == top]
         b = None
@@ -2021,10 +2157,10 @@ def chunk_bundles_closure(g, B, cost, bundle_budget, bundle_size, frozen=(), ext
     chunks = [list(f) for f in frozen]
     where = {k: i for i, ch in enumerate(chunks) for k in ch}
     rest = set(B) - set(where)
-    deps = {k: sorted(d for d in g.nodes[k].deps | extra.get(k, set()) if d in B and d != k) for k in B}
+    deps = _packed_deps(g, B, B, extra)
     bcost = [sum(cost.get(k, 0.0) for k in ch) for ch in chunks]
     bsize = [sum(g.nodes[k].size for k in ch) for ch in chunks]
-    imports = [{where[d] for k in ch for d in deps.get(k, ()) if d in where and where[d] != i}
+    imports = [{where[d] for k in ch for d in deps(k) if d in where and where[d] != i}
                for i, ch in enumerate(chunks)]
     nfz = len(chunks)
     clos = []
@@ -2063,7 +2199,7 @@ def chunk_bundles_closure(g, B, cost, bundle_budget, bundle_size, frozen=(), ext
         if r in seen:
             continue
         seen.add(r)
-        stack = [(r, iter([d for d in deps[r] if d in rest]))]
+        stack = [(r, iter([d for d in deps(r) if d in rest]))]
         while stack:
             n, it = stack[-1]
             nx = next(it, None)
@@ -2072,10 +2208,10 @@ def chunk_bundles_closure(g, B, cost, bundle_budget, bundle_size, frozen=(), ext
                 stack.pop()
             elif nx not in seen:
                 seen.add(nx)
-                stack.append((nx, iter([d for d in deps[nx] if d in rest])))
+                stack.append((nx, iter([d for d in deps(nx) if d in rest])))
     for k in order:
         c, sz = cost.get(k, 0.0), g.nodes[k].size
-        ds = {where[d] for d in deps[k] if d in where}
+        ds = {where[d] for d in deps(k) if d in where}
         need = 0
         for d in ds:
             need |= clos[d]
@@ -2509,12 +2645,12 @@ def make_plan(g, targets, forced=(), budget=60.0, piece_size=700_000, bundle_bud
         B = g.closure(seeds, stop=stmts) | {k for ch in fz_chunks for k in ch}
         B |= g.extra_roots(B, set())
         B -= set(ext) | stmts
-    extra = implicit_deps(g, B, B) if chunker in ('schedule', 'closure') else {}
+    extra = implicit_deps(g, B, B) if chunker in ('schedule', 'closure') else _Implicit([], {})
     for ch in fz_chunks:
         # a published bundle's imports are fixed: implicit dependencies are for new material only
         # (oaiq-088: a frozen member 'used' a lemma of a new bundle that needs the frozen bundle)
         for k in ch:
-            extra.pop(k, None)
+            extra.drop(k)
     pin_chunks = _pin_chunks(g, pinned, B, {k for ch in fz_chunks for k in ch}, extra)
     if stmts:
         taken = {k for ch in fz_chunks + pin_chunks for k in ch}
@@ -5185,10 +5321,9 @@ class Carver:
         if r.binder:
             return []
         got = c.__dict__.get('_carve_binders')     # once per command: a de-meta'd one resolves thousands of names
-        if got is None or got[0] is not c.resolved:
-            got = c.__dict__['_carve_binders'] = (
-                c.resolved, [tuple(x[:3]) for x in c.resolved if len(x) > 3 and x[3] == 'b'])
-        return [x for x in got[1] if i['start'] - 1 <= x[0] and x[1] <= i['end'] and x[1] > i['start']]
+        if got is None:                            # (resolved changes only while the graph loads)
+            got = c.__dict__['_carve_binders'] = [tuple(x[:3]) for x in c.resolved if len(x) > 3 and x[3] == 'b']
+        return [x for x in got if i['start'] - 1 <= x[0] and x[1] <= i['end'] and x[1] > i['start']]
 
     def _rename_text(self, info, c, m, opens, rename, idents):
         """The text-based rename of identifiers the elaborated port has no record of (the fallback;
@@ -5418,6 +5553,7 @@ def mark_stated(g, names):
         nd = g.nodes[k]
         if not nd.theorem:
             raise CarveError('stated declaration %s is not a theorem' % n)
+        g.__dict__.pop('_implicit', None)
         nd.deps = (set(nd.sig) | set(nd.ndeps)) - {k}
         nd.stated = True   # make_plan gives it a statement and no piece (q552: its proof may be `sorry`)
         nd.term = set(nd.tdeps)
@@ -5437,6 +5573,7 @@ def mark_repaired(g, names):
         if k not in g.nodes:
             raise CarveError('unknown repaired declaration %s' % n)
         g.nodes[k].sorry = False
+        g.__dict__.pop('_implicit', None)
         for d in deps or ():
             o = g.owner.get(d)
             if o is None:

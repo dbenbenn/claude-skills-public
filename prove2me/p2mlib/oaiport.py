@@ -21,7 +21,7 @@ Every function here pins a behaviour that went wrong on a live port (2026-10-18)
 import collections
 import difflib
 import os
-import re
+from . import litre as re           # `re`, without the scans that cannot match
 
 from .leantext import header_end
 
@@ -323,6 +323,8 @@ def split_partial_namespaces(text):
 def _drop_positional_arg(text, name):
     """Drop the first positional argument after `name` (a balanced `( ... )` group or a plain term),
     skipping named arguments `(x := ...)`. A use with no argument is left alone."""
+    if name not in text:
+        return text
     out, i = [], 0
     pat = re.compile(r"(?<![\w.'])" + re.escape(name) + r"(?![\w'])")
     while True:
@@ -1276,6 +1278,8 @@ def _memlp_mul_swap(text):
     MemLp fact (_is_memlp), the call stands at the head of its term (after `(`, `,`, `:=`, `exact`,
     `using`, … or alone on a line after such a line), and it has exactly one positional argument.
     `MemLp.smul` is swapped the same way (`smul hφ hf` there, `smul hf hφ` here; q231)."""
+    if 'emLp' not in text:              # _is_memlp needs a `MemLp` or `memLp` somewhere
+        return text
     out, i = [], 0
     for m in re.finditer(r"((?<![\w'.])MemLp\.(?:mul|fun_mul|mul'|smul)|(?<=[\w')])\.(?:mul|fun_mul|mul'|smul))(?![\w'])",
                          text):

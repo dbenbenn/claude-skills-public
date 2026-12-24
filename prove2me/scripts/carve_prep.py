@@ -279,7 +279,18 @@ open Lean in
 
 
 def lean_constants(ws, m):
-    """Every non-internal constant module `m` declares (one Lean run)."""
+    """Every non-internal constant module `m` declares: one Lean run, waiting its turn in the machine's Lean
+    queue, whose answer is kept by the hash of the compiled module (a published bundle's never changes, and
+    every carve that extends one asked again)."""
+    kept = None
+    olean = os.path.join(ws, '.lake', 'build', 'lib', 'lean', *m.split('.')) + '.olean'
+    if os.path.exists(olean):
+        h = hashlib.sha256((LEAN_NAMES + m + '\n').encode())
+        with open(olean, 'rb') as f:
+            h.update(f.read())
+        kept = os.path.join(os.path.expanduser('~/.cache/p2m/lean_constants'), h.hexdigest() + '.json')
+        if os.path.exists(kept):
+            return json.load(open(kept, encoding='utf-8'))
     with tempfile.NamedTemporaryFile('w', suffix='.lean', delete=False) as f:
         f.write(LEAN_NAMES.format(m=m))
     try:
@@ -288,7 +299,11 @@ def lean_constants(ws, m):
         os.remove(f.name)
     if r.returncode:
         sys.exit('listing %s failed:\n%s' % (m, (r.stdout + r.stderr)[-1500:]))
-    return [l.strip() for l in r.stdout.split('\n') if l.strip() and 'lean-cap' not in l]
+    names = [l.strip() for l in r.stdout.split('\n') if l.strip() and 'lean-cap' not in l]
+    if kept and names:
+        os.makedirs(os.path.dirname(kept), exist_ok=True)
+        _atomic_write(kept, json.dumps(names, ensure_ascii=False))
+    return names
 
 
 def graph_external_defs(names, owner, nodes):

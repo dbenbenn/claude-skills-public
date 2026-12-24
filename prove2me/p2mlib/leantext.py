@@ -8,6 +8,7 @@ import re
 _IDCHAR = re.compile(r"[\w'.!?\u2080-\u209c]")
 _CHARLIT = re.compile(r"'(?:\\(?:x[0-9a-fA-F]{2}|u[0-9a-fA-F]{4}|.)|[^\\'\n])'")
 _RAW = re.compile(r'r(#*)"')
+_COMMENT_MARK = re.compile(r'/-|-/')
 
 
 def strip(text):
@@ -34,14 +35,14 @@ def strip(text):
         if text.startswith('/-', i):
             depth, j = 0, i
             while j < n:
-                if text.startswith('/-', j):
-                    depth += 1; j += 2
-                elif text.startswith('-/', j):
-                    depth -= 1; j += 2
-                    if depth == 0:
-                        break
-                else:
-                    j += 1
+                mark = _COMMENT_MARK.search(text, j)
+                if mark is None:
+                    j = n
+                    break
+                j = mark.end()
+                depth += 1 if mark.group() == '/-' else -1
+                if depth == 0:
+                    break
             if depth:
                 line = text.count('\n', 0, i) + 1
                 raise ValueError('unclosed block comment starting at line %d' % line)
@@ -67,7 +68,8 @@ def strip(text):
             j = _CHARLIT.match(text, i).end()
             lit(j); i = j
         else:
-            code_acc.append(text[i]); i += 1
+            j = _PLAIN.match(text, i + 1).end()        # up to the next character that can start one of the above
+            code_acc.append(text[i:j]); i = j
     buf.append(('c', ''.join(code_acc)))
     out = ''.join(re.sub(r'\n{3,}', '\n\n', t) if k == 'c' else t for k, t in buf)
     return out.strip() + '\n'
@@ -133,14 +135,14 @@ def header_end(text):
         elif text.startswith('/-', i) and not text.startswith(('/--', '/-!'), i):
             depth, j = 0, i
             while j < n:
-                if text.startswith('/-', j):
-                    depth += 1; j += 2
-                elif text.startswith('-/', j):
-                    depth -= 1; j += 2
-                    if depth == 0:
-                        break
-                else:
-                    j += 1
+                mark = _COMMENT_MARK.search(text, j)
+                if mark is None:
+                    j = n
+                    break
+                j = mark.end()
+                depth += 1 if mark.group() == '/-' else -1
+                if depth == 0:
+                    break
             i = j
         else:
             m = _HEADER_LINE.match(text, i)
@@ -508,14 +510,14 @@ def code_only(text):
         if text.startswith('/-', i):
             depth, j = 0, i
             while j < n:
-                if text.startswith('/-', j):
-                    depth += 1; j += 2
-                elif text.startswith('-/', j):
-                    depth -= 1; j += 2
-                    if depth == 0:
-                        break
-                else:
-                    j += 1
+                mark = _COMMENT_MARK.search(text, j)
+                if mark is None:
+                    j = n
+                    break
+                j = mark.end()
+                depth += 1 if mark.group() == '/-' else -1
+                if depth == 0:
+                    break
             blank(j); i = j
         elif text.startswith('--', i):
             j = text.find('\n', i)

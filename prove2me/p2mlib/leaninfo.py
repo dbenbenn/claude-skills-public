@@ -21,9 +21,11 @@ re-elaborating and interpreting the tool on every call (2026-10-27: 3.0 s instea
 small module, 17 s instead of 21 s on a large one, 6.8 instead of 8.7 GB). A failed build is
 recorded there (FAILED) and the interpreted tool used instead; P2M_LEANINFO_INTERPRETED=1 forces it.
 """
+import collections
 import fcntl
 import hashlib
 import json
+import marshal
 import os
 import re
 import shutil
@@ -79,11 +81,54 @@ def workspace():
     raise SystemExit('prove2.me workspace not found; set P2M_WORKSPACE')
 
 
-@dataclass
+@dataclass(slots=True)
 class Pos:
     line: int
     col: int
     byte: int
+
+
+class _Packed:
+    """A Command field of many small records (`idents`, `resolved`), kept marshalled and unpacked on use. As dicts
+    and lists they were most of a loaded graph (2.8 million identifiers: q840 took 2.7 GB, q844 13.9 GB of a 124 GB
+    machine shared by a dozen jobs, 2026-12-23). A reader gets a fresh or a recently unpacked list: replace a field
+    whole, never change a record in place. The records unpacked last stay, up to KEEP of them."""
+    KEEP = 300000
+    live, held = collections.OrderedDict(), 0
+
+    def __init__(self, name):
+        self.name, self.slot = name, '_packed_' + name
+
+    def __get__(self, c, cls=None):
+        if c is None:
+            return None                       # the dataclass default
+        got = _Packed.live.get((id(c), self.name))
+        if got is not None:
+            _Packed.live.move_to_end((id(c), self.name))
+            return got[1]
+        blob = c.__dict__.get(self.slot)
+        if not isinstance(blob, bytes):
+            return blob
+        v = marshal.loads(blob)
+        _Packed.live[id(c), self.name] = (c, v)      # c with it: its id is not reused while it is here
+        _Packed.held += len(v)
+        while _Packed.held > self.KEEP and len(_Packed.live) > 1:
+            _Packed.held -= len(_Packed.live.popitem(last=False)[1][1])
+        return v
+
+    def __set__(self, c, v):
+        old = _Packed.live.pop((id(c), self.name), None)
+        if old is not None:
+            _Packed.held -= len(old[1])
+        # equal strings once: a de-meta'd term writes the same long names thousands of times
+        c.__dict__[self.slot] = v if not v else marshal.dumps(_shared(v))
+
+
+def _shared(v):
+    one = {}
+    if isinstance(v[0], dict):
+        return [{k: one.setdefault(x, x) if type(x) is str else x for k, x in d.items()} for d in v]
+    return [[one.setdefault(x, x) if type(x) is str else x for x in r] for r in v]
 
 
 @dataclass
@@ -132,6 +177,10 @@ class Command:
     @property
     def short_kind(self):
         return self.kind.rsplit('.', 1)[-1]
+
+
+Command.idents = _Packed('idents')
+Command.resolved = _Packed('resolved')
 
 
 @dataclass
