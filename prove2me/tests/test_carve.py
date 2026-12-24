@@ -5056,3 +5056,49 @@ def test_piece_modules_splits_a_piece_that_spans_too_many_modules(g):
     assert len(after['nodes']) > len(before['nodes'])
     assert span(after, 'CD.main') < span(before, 'CD.main')
     assert 'CD.main' not in after['over']
+
+
+# `end OAI.X.Base.V` closes `namespace Base.V` and the `namespace OAI.X` around it at once. With the
+# inner block gone the carver dropped that `end` with it and left the outer namespace open: "Missing
+# name after `end`: Expected the current scope name `FunctionFieldBSD`" (q876 bundle 008).
+
+def test_an_end_shared_with_a_dropped_inner_block_still_closes_the_kept_outer_one():
+    from p2mlib.leaninfo import Command, Pos
+    lines = ['namespace A', 'def x : Nat := 0', 'namespace B.C', 'def y : Nat := 0', 'end A.B.C']
+    contexts = [[None], [None, 0], [None, 0], [None, 0, 2], [None, 0, 2]]
+    kinds = ['namespace', 'declaration', 'namespace', 'declaration', 'end']
+    cmds, at = [], 0
+    for i, (line, ctx, kind) in enumerate(zip(lines, contexts, kinds)):
+        cmds.append(Command(index=i, kind='Lean.Parser.Command.' + kind, start=Pos(i + 1, 0, at),
+                            end=Pos(i + 1, len(line), at + len(line)), namespace='', opens=[], attrs=[],
+                            names=[], context=[(o, []) for o in ctx]))
+        at += len(line) + 1
+    text = '\n'.join(lines).encode()
+    info = type('I', (), {'commands': cmds, 'slice': lambda self, a, b: text[a:b].decode()})()
+    assert C.shared_ends(info, {2, 3, 4}) == {4: 'end A'}
+    assert C.shared_ends(info, {0, 1, 2, 3, 4}) == {}     # everything gone: the `end` goes too
+    assert C.shared_ends(info, set()) == {}
+
+
+# `initialize_simps_projections BanachRing` copied into a bundle that does not hold BanachRing:
+# "Unknown constant" (q876 bundle 011). It goes with its structure.
+
+def test_initialize_simps_projections_of_a_gone_structure_is_dropped():
+    from p2mlib.leaninfo import Command, Pos
+    p = Pos(1, 0, 0)
+    def cmd(i, kind, decl_kind=None, names=(), refs=()):
+        return Command(index=i, kind=kind, start=p, end=p, namespace='', opens=[], attrs=[],
+                       names=list(names), decl_kind=decl_kind, context=[(None, [])],
+                       idents=[{'role': 'ref', 'name': n, 'start': 0, 'end': 1} for n in refs])
+    kind = 'Lean.Parser.Command.initialize_simps_projections'
+    cmds = [cmd(0, 'Lean.Parser.Command.declaration', 'definition', ['keep']),
+            cmd(1, kind, refs=('gone', 'x')),
+            cmd(2, kind, refs=('keep', 'x'))]
+    info = type('I', (), {'commands': cmds})()
+    g = type('G', (), {'infos': {'M': info}, '_scoped_cmds': set(),
+                       'scope_opens': staticmethod(lambda *a: [])})()
+    carver = C.Carver.__new__(C.Carver)
+    carver.g = g
+    carver._gone = lambda tok, *a, **k: tok in ('gone', 'x')
+    drop = carver._drops('M', {0}, {'keep'})
+    assert 1 in drop and 2 not in drop

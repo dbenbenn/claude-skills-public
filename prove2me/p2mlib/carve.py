@@ -3770,6 +3770,28 @@ def _global_instance(g, k):
                         r'(?:local|scoped)\b', head, re.S)
 
 
+def shared_ends(info, drop):
+    """{index of a dropped `end`: its replacement} for each one that also closes a namespace or
+    section that stays (`end A.B.C` after `namespace A` … `namespace B.C`, the inner block gone)."""
+    out = {}
+    for c in info.commands:
+        if c.short_kind != 'end' or c.index not in drop:
+            continue
+        words = leanedit.text(info, c.index).split()
+        parts = len(words[1].split('.')) if len(words) > 1 else 1
+        kept = []
+        for o, _ in reversed(c.context):          # innermost first
+            if o is None or parts <= 0:
+                break
+            closing = leanedit.closer(info, o)
+            parts -= len(closing.split()[1].split('.')) if ' ' in closing else 1
+            if o not in drop:
+                kept.append(closing)
+        if kept:
+            out[c.index] = '\n'.join(kept)
+    return out
+
+
 def _attribute_command(attr, names, width=1000):
     """`attribute [attr] names…` as one command, broken between names so that no line passes about
     `width` characters: a large carve hides hundreds of names per section, and a line over 65,000
@@ -4445,7 +4467,8 @@ class Carver:
                 opens = g.scope_opens(info, c, m)
                 if refs and all(self._gone(i['name'], c, m, have, opens, idn=i) for i in refs):
                     drop.add(c.index)
-            elif c.short_kind == 'grindPattern':
+            elif c.short_kind in ('grindPattern', 'initialize_simps_projections'):
+                # (`initialize_simps_projections S` likewise goes with its structure, q876)
                 # `grind_pattern thm => …` with thm carved elsewhere: "Unknown constant" (GRHLean
                 # level-2b bundle T006, 2026-11-27: twoRho_lt_twoRho); it goes with its theorem
                 refs = [i for i in c.idents or [] if i['role'] == 'ref']
@@ -4731,8 +4754,10 @@ class Carver:
                 edits += _notation_name_edits(t, c)
             if edits or pre:
                 reps[c.index] = pre + _cmd_text(info, c, edits)
+        ends = shared_ends(info, drop)
+        reps.update(ends)
         first = info.commands[0].start.byte if info.commands else 0
-        body = leanedit.remove_commands(info, drop, a=first, reps=reps)
+        body = leanedit.remove_commands(info, set(drop) - set(ends), a=first, reps=reps)
         closers = []
         last = info.commands[-1] if info.commands else None
         if last is not None:
