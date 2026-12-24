@@ -173,7 +173,7 @@ and how to repair it.
   (pipeline.json `module_privacy: on`: the port makes the names public, and prints `PATCH NEEDED` for one
   it cannot). An older carve keeps its port: drop `private` by port patch there.
 - **`X._proof_N` of the port's own X** may not exist in a merged bundle (Lean reuses an earlier identical
-  proof). `aux_proofs: on` (pipeline.json, off by default while its Lean check runs) writes
+  proof). `aux_proofs: on` (pipeline.json; the default for a carve started since 2026-12-24) writes
   `inferInstance` where one is a bare argument and lists the proofs applied to arguments: patch those
   before the first build, as a theorem of its own (`openai-ports/q855-schanuel/tools-q857wrap/alias_aux.py`).
   Never `by infer_instance` in a huge term: 85 open tactic holes timed out a q844 module.

@@ -535,7 +535,7 @@ def load_params(a):
         given.setdefault('overlap', True)
         if not given.get('native'):
             given.setdefault('module_privacy', 'on')
-            given.setdefault('aux_proofs', 'off')      # until every q844 file it touches has compiled
+            given.setdefault('aux_proofs', 'on')       # all 28 q844 files it touches compile (2026-12-24)
         os.makedirs(a.dir, exist_ok=True)
         json.dump(given, open(path, 'w'), indent=1)
         return given

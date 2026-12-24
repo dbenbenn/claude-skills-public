@@ -3798,9 +3798,9 @@ def test_module_privacy_is_on_for_a_new_port_and_never_changes_an_existing_one(e
     # parameter, stored when the carve starts
     assert run(env, *ARGS_NEW, '--stop-after', 'config').returncode == 0
     assert json.load(open(env.dir / 'pipeline.json'))['module_privacy'] == 'on'
-    assert json.load(open(env.dir / 'pipeline.json'))['aux_proofs'] == 'off'
+    assert json.load(open(env.dir / 'pipeline.json'))['aux_proofs'] == 'on'
     port = [c['argv'] for c in calls(env) if c.get('tool') == 'oai_port_modules'][-1]
-    assert port[port.index('--module-privacy') + 1] == 'on' and port[port.index('--aux-proofs') + 1] == 'off'
+    assert port[port.index('--module-privacy') + 1] == 'on' and port[port.index('--aux-proofs') + 1] == 'on'
     p = json.load(open(env.dir / 'pipeline.json'))
     del p['module_privacy'], p['aux_proofs']                                              # a carve started before the rule
     (env.dir / 'pipeline.json').write_text(json.dumps(p))
