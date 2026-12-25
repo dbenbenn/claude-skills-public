@@ -588,6 +588,13 @@ def test_moved_mathlib_basic_module_maps_to_its_data_home(tmp_path):
     assert O.mathlib_moved('Mathlib.CategoryTheory.Sites.Sieves.Basic', root=str(tmp_path)) == \
         'Mathlib.CategoryTheory.Sites.Sieves'
     assert O.mathlib_moved('Mathlib.CategoryTheory.Gone.Basic', root=str(tmp_path)) is None
+    # q895: the ordered-group limits were cut out of Group.Basic; one module importing them gave 265 generated
+    # files all of Mathlib
+    (tmp_path / 'Mathlib' / 'Topology' / 'Algebra' / 'Group').mkdir(parents=True)
+    (tmp_path / 'Mathlib' / 'Topology' / 'Algebra' / 'Group' / 'Basic.lean').write_text('')
+    for m in ('ContinuousDiv', 'Order'):
+        assert O.mathlib_moved('Mathlib.Topology.Algebra.Group.' + m, root=str(tmp_path)) == \
+            'Mathlib.Topology.Algebra.Group.Basic'
 
 
 def test_bare_over_is_quoted():

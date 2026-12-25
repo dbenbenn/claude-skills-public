@@ -2436,7 +2436,8 @@ def mathlib_moved(module, root=None):
                                 os.path.expanduser('~/claude/prove2me_workspace'),
                                 '.lake', 'packages', 'mathlib')
     cands = [module.rsplit('.', 1)[0]] if module.count('.') > 2 else []
-    if module == 'Mathlib.Topology.Algebra.Group.ContinuousDiv':        # `Filter.Tendsto.div_const'` (q852)
+    if module in ('Mathlib.Topology.Algebra.Group.ContinuousDiv',       # `Filter.Tendsto.div_const'` (q852)
+                  'Mathlib.Topology.Algebra.Group.Order'):              # `Filter.map_mul_left_nhdsGT` (q895)
         cands = ['Mathlib.Topology.Algebra.Group.Basic']
     if module.startswith('Mathlib.Basic.'):
         cands = [h + module[len('Mathlib.Basic.'):] for h in ('Mathlib.Data.', 'Mathlib.Logic.')]
