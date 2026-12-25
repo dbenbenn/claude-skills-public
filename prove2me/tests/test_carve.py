@@ -4921,6 +4921,28 @@ def test_open_lists_take_the_rename_of_a_promoted_name():
         'open NS renaming sSt_q837l → sSt, a -> b\n'
 
 
+def test_a_renaming_open_keeps_its_aliases_when_the_declaration_is_renamed():
+    # q897 (2026-12-25): generated text under `open NS renaming A.x → xₒ in`. The promoted `NS.A.x` lost its
+    # prefix in the open list (`x_q → xₒ`), and its uses, written by the alias, became `x_q`, which nothing opens.
+    from types import SimpleNamespace as S
+    text = 'open NS renaming A.x → xₒ in\ntheorem t : xₒ = NS.A.x := rfl\n'.encode()
+    cv, info, c = _open_list_fixture(text, ['A.x'])
+    rename, have = {'NS.A.x': 'x_q'}, {'NS.A.x'}
+    al = text.index('xₒ in'.encode())
+    c.idents.append({'role': 'hiding', 'name': 'xₒ', 'start': al, 'end': al + len('xₒ'.encode())})
+    c.heads = [{'kind': 'Lean.Parser.Command.open', 'start': 0, 'end': text.index(b'in\n') + 2}]
+    u, w = text.index('xₒ ='.encode()), text.index(b'NS.A.x :=')
+    c.idents += [{'role': 'ref', 'name': 'xₒ', 'start': u, 'end': u + len('xₒ'.encode())},
+                 {'role': 'ref', 'name': 'NS.A.x', 'start': w, 'end': w + 6}]
+    cv.g.reading = lambda info, c, i: S(entries=[(i['start'], i['end'], 'NS.A.x')], binder=True)
+    cv._rename_text = lambda *a: []
+    cv._open = lambda *args: []
+    cv._pin_edits = lambda *args: []
+    edits = cv._decl_edits(info, c, 'M', have, set(), [], set(), False, False, rename)
+    edits += [] if any(e[0] >= u for e in edits) else cv._rename_edits(info, c, 'M', [], rename)
+    assert _apply_edits(text, edits) == 'open NS renaming A.x_q → xₒ in\ntheorem t : xₒ = NS.A.x_q := rfl\n'
+
+
 def test_open_in_head_lists_take_the_rename_of_a_promoted_name():
     # the same for an `open NS (…) in` head of a kept declaration
     have = {'NS.a', 'NS.sSt'}

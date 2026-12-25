@@ -5350,8 +5350,8 @@ class Carver:
             full = [join(x, i['name']) for x in targets]
             proj = [n for f in full for n in g.pub.get(f, ())]
             new = [x for x in (rename.get(n) or rename.get(pubname(n)) for n in proj) if x]
-            if new:
-                edits.append((i['start'], i['end'], new[0]))
+            if new:                    # `rename` gives the new last component: `renaming A.x → y` keeps its `A.` (q897)
+                edits.append((*last_component(t, i['start'], i['end']), new[0]))
             elif drop_gone and proj and all(pubname(n) not in have for n in proj):
                 edits.append((i['start'], _skip_ws(t, i['end']), ''))
         return edits
@@ -5370,6 +5370,23 @@ class Carver:
             cache[m] = by_cmd
         return cache[m].get(c.index)
 
+    @staticmethod
+    def _open_aliases(info, c):
+        """The names `b` that an `open X renaming a → b` in force in command c gives (its own `open … in` heads, and
+        the opens before it): a use written `b` still means the declaration when that is renamed, since the open
+        list names it by its new name (q897: `xₒ` became `x_q855`, which nothing opened)."""
+        t, prev, out = info.text_bytes, None, set()
+        for i in c.idents or []:
+            if i['role'] == 'hiding':
+                if prev is not None and t[prev:i['start']].strip() in ('\u2192'.encode(), b'->'):
+                    out.add(i['name'])
+                prev = i['end']
+        for o in getattr(c, 'opens', None) or []:
+            if isinstance(o, dict) and o.get('id') and o.get('decl') and \
+                    not ('.' + o['decl']).endswith('.' + o['id']):
+                out.add(o['id'])
+        return out
+
     def _rename_edits(self, info, c, m, opens, rename):
         """Rename references Lean resolved to a renamed declaration, and its declId: in every
         identifier token, each part the elaborated port recorded as a renamed constant gets the new
@@ -5380,6 +5397,7 @@ class Carver:
             return edits
         done, rest = set(), []
         own = {}                  # a renamed declaration of this command, by its name as written
+        aliases = self._open_aliases(info, c)
         for i in c.idents or []:
             if i['role'] not in ('decl', 'ref', 'dot'):
                 continue
@@ -5397,6 +5415,8 @@ class Carver:
                 if n in rename:
                     if i['role'] == 'decl':
                         own[i['name']] = n
+                    elif aliases and info.text_bytes[a:b].decode('utf-8', 'replace') in aliases:
+                        continue
                     span = last_component(info.text_bytes, a, b)
                     if span not in done:
                         done.add(span)
