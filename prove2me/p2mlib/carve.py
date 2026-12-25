@@ -125,6 +125,14 @@ class CarveError(Exception):
     pass
 
 
+class Unpublishable(CarveError):
+    """Statements whose own bundles wait for their proofs (`names`): `plan` leaves them out and plans again."""
+
+    def __init__(self, msg, names):
+        super().__init__(msg)
+        self.names = names
+
+
 def pubname(n):
     """`_private.M.0.A.b` -> `A.b`; other names unchanged."""
     return n.split('.0.', 1)[1] if n.startswith('_private.') else n
@@ -3230,7 +3238,7 @@ def resolve_piece_cycles(g, plan):
     not wait for it, and keeps everything else its proof needs, bundle material included
     (ZeroTemperatureSK 2026-10-18, done by hand there with selfcontained_pieces.py). Edits `plan`
     in place; returns the nodes changed. A statement whose own bundles wait for its proof cannot
-    be published at all: CarveError."""
+    be published at all: Unpublishable, naming every one still so once the others are resolved."""
     pos, bimp, _ = _plan_index(plan)
     names = [b['name'] for b in plan['bundles']]
     ext = set(plan.get('external_defs') or {})
@@ -3248,10 +3256,25 @@ def resolve_piece_cycles(g, plan):
         rounds += 1
         if rounds > 50:
             raise CarveError('resolve_piece_cycles: still cycles after 50 rounds: %s' % ', '.join(todo[:10]))
+        stuck = []
         for n in todo:
-            _resolve_piece(g, plan, n, pos, bimp, names, ext, nodes, cl)
+            try:
+                _resolve_piece(g, plan, n, pos, bimp, names, ext, nodes, cl)
+            except Unpublishable:
+                stuck.append(n)
+                continue
             if n not in changed:
                 changed.append(n)
+        why = {}
+        for n in stuck:
+            waits = cl(plan['stubs'].get(n, {}).get('bundles', [])) & _needs_piece(plan, bimp, n)
+            if waits:
+                why[n] = waits
+        if why:
+            n = min(why)
+            raise Unpublishable('%s cannot be published: its statement needs bundles that wait for its proof (%s)%s' % (
+                n, ', '.join(names[j] for j in sorted(why[n])),
+                '; so are %d more' % (len(why) - 1) if len(why) > 1 else ''), sorted(why))
         todo = sorted({c[0] for c in piece_cycles(plan)})
     return changed
 
@@ -3262,8 +3285,7 @@ def _resolve_piece(g, plan, n, pos, bimp, names, ext, nodes, cl):
         tainted = _needs_piece(plan, bimp, n)
         own = plan['stubs'].get(n, {}).get('bundles', [])
         if cl(own) & tainted:
-            raise CarveError('%s cannot be published: its statement needs bundles that wait for '
-                             'its proof (%s)' % (n, ', '.join(names[j] for j in sorted(cl(own) & tainted))))
+            raise Unpublishable('%s cannot be published: its statement needs bundles that wait for its proof' % n, [n])
         safe = {x for x in nodes if x != n and not (cl(plan['stubs'][x]['bundles']) & tainted)}
         have_b = set(cl(own))
         for x in safe:

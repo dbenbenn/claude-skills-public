@@ -486,6 +486,33 @@ def test_a_cycle_through_another_piece_and_its_bundle_is_a_piece_cycle():
     assert {plan['bundles'][i]['name'] for i in C._needs_piece(plan, bimp, 't')} == {'B1', 'B2'}
 
 
+def test_every_statement_that_cannot_be_published_is_named_at_once():
+    # q895 (2026-12-25): `plan` left them out one at a time, a whole make_plan for each. Here the
+    # statements of t and u use bundles importing t and u; v's piece only needs resolving.
+    from types import SimpleNamespace as NS
+    nodes = {k: NS(deps=set(), sorry=False, size=1) for k in ['a', 'b', 'c', 'd', 't', 'u', 'v']}
+
+    class G:
+        def __init__(self):
+            self.nodes = nodes
+
+        def closure(self, roots, stop=()):
+            return set(roots)
+
+        def extra_roots(self, keep, stop, skip=()):
+            return set()
+    B = lambda n, k, *st: {'name': n, 'nodes': [k], 'imports': [], 'statements': list(st)}
+    piece = lambda n, b: {'keep': [n], 'imports': [], 'bundles': [b], 'size': 1}
+    plan = {'bundles': [B('B0', 'a'), B('B1', 'b', 't'), B('B2', 'c', 'u'), B('B3', 'd', 'v')],
+            'nodes': ['t', 'u', 'v'],
+            'stubs': {'t': {'bundles': ['B1']}, 'u': {'bundles': ['B2']}, 'v': {'bundles': ['B0']}},
+            'pieces': {'t': piece('t', 'B1'), 'u': piece('u', 'B2'), 'v': piece('v', 'B3')}}
+    with pytest.raises(C.Unpublishable, match='t cannot be published: its statement needs bundles that wait') as e:
+        C.resolve_piece_cycles(G(), plan)
+    assert e.value.names == ['t', 'u']
+    assert plan['pieces']['v']['bundles'] == ['B0']
+
+
 def test_an_external_attributed_declaration_is_never_kept_by_a_piece(g):
     # DiamondDistortion (2026-10-19): the published bundle's `@[reducible] def Edge` was an
     # external definition, yet the extra roots (instances and attributed declarations whose

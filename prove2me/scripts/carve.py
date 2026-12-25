@@ -668,19 +668,19 @@ def main(argv):
             try:
                 P = _make_plan_once(cfg, g, cost, frozen, folded, forced_now, demoted)
                 break
-            except C.CarveError as e:
-                m = re.match(r'(\S+) cannot be published: its statement needs bundles that wait', str(e))
-                if not m or len(demoted) + len(unforced) >= 200:
+            except C.Unpublishable as e:
+                new = [n for n in e.names if n not in demoted]
+                if not new or set(new) & set(cfg['targets']) or len(demoted) + len(unforced) >= 2000:
                     raise
-                n = m.group(1)
-                if n in forced_now:
-                    forced_now.remove(n)
-                    unforced.append(n)
-                    print('WARNING: forced %s cannot be a statement (its own bundles wait for its proof): '
-                          'not forced' % n, flush=True)
-                else:
-                    demoted.append(n)
-                    print('not promoted: %s (its own bundles wait for its proof)' % n, flush=True)
+                for n in new:
+                    if n in forced_now:
+                        forced_now.remove(n)
+                        unforced.append(n)
+                        print('WARNING: forced %s cannot be a statement (its own bundles wait for its proof): '
+                              'not forced' % n, flush=True)
+                    else:
+                        demoted.append(n)
+                        print('not promoted: %s (its own bundles wait for its proof)' % n, flush=True)
         if demoted or unforced:
             P['auto_no_promote'] = sorted(demoted)
             P['auto_unforced'] = sorted(unforced)
