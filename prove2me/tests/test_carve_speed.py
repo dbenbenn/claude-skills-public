@@ -128,3 +128,40 @@ def test_a_statement_the_piece_does_not_import_supports_no_extra_root():
     kit = C._PieceKit(g, plan, {}, chunker='budget')
     assert kit.record('use')['keep'] == ['free', 'use']
     assert kit.record('use2')['keep'] == ['free', 'pair_warp', 'use2'] and kit.record('use2')['imports'] == ['size_warp']
+
+
+def test_a_big_graph_reads_its_source_references_once(tmp_path, monkeypatch):
+    # q895 (5,642 modules): 17 of the 24 minutes of every load went into reading them again, in each pipeline step
+    import os
+    import shutil
+    fix = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'lean_fixtures', 'carve')
+    dev = tmp_path / 'dev'
+    shutil.copytree(fix, dev)
+    monkeypatch.setattr(C, 'REFS_FOLDER', str(tmp_path / 'refs'))
+    asked = []
+    plain = C.Graph._source_and_sig_refs
+    monkeypatch.setattr(C.Graph, '_source_and_sig_refs',
+                        lambda self, info, c, m, me, before=None: (asked.append(me), plain(self, info, c, m, me, before))[1])
+
+    def load():
+        asked.clear()
+        g = C.Graph.load(str(dev / 'decl_graph.jsonl'), str(dev))
+        return g, len([k for k in asked if k])
+    small, n = load()
+    assert n and not os.path.exists(tmp_path / 'refs')                      # a small graph is read directly
+    monkeypatch.setattr(C, 'REFS_MODULES', 1)
+    first, n1 = load()
+    second, n2 = load()
+    assert n1 == n and n2 == len(small.scoped) < 5                          # a notation's few names are not kept
+    for g in (first, second):
+        assert {k: (nd.deps, nd.sig, nd.sdeps) for k, nd in g.nodes.items()} == \
+            {k: (nd.deps, nd.sig, nd.sdeps) for k, nd in small.nodes.items()}
+        assert g.fallbacks == small.fallbacks
+    rec = next((dev / 'CarveDev').glob('*.info.json'))                      # a changed record is read again
+    rec.write_text(rec.read_text() + ' ')
+    assert load()[1] == n
+    with open(next((tmp_path / 'refs').iterdir()), 'wb') as f:              # and so is a damaged cache file
+        f.write(b'x')
+    for x in (tmp_path / 'refs').iterdir():
+        x.write_bytes(b'x')
+    assert load()[1] == n
