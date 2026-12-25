@@ -1257,6 +1257,25 @@ def test_decl_graph_command_passes_also_modules(monkeypatch, tmp_path):
                                              str(tmp_path / 'g.jsonl'), 'P', 'P.Main']
 
 
+@pytest.mark.lean
+def test_decl_graph_takes_several_prefixes(monkeypatch, tmp_path):
+    # q900 (elliptic RH): an extension's new modules lie in a folder of their own and import the parent port's
+    for m, text in (('PA.M', 'theorem PA.one : 1 = 1 := rfl\n'),
+                    ('PB.N', 'import PA.M\ntheorem PB.two : 1 = 1 := PA.one\n')):
+        p = tmp_path / 'src' / (m.replace('.', '/') + '.lean')
+        p.parent.mkdir(parents=True)
+        p.write_text(text)
+        C.compile_file(str(p), m, str(tmp_path / 'olean'))
+    monkeypatch.setenv('LEAN_PATH', str(tmp_path / 'olean'))
+
+    def nodes(prefix):
+        C.run_decl_graph(str(tmp_path / 'g.jsonl'), prefix, ['PB.N'])
+        recs = [json.loads(l) for l in open(tmp_path / 'g.jsonl') if l.strip()]
+        return {r['n']: r['v'] for r in recs if 'n' in r}
+    assert nodes('PB') == {'PB.two': []}
+    assert nodes('PB,PA') == {'PA.one': [], 'PB.two': ['PA.one']}
+
+
 def test_statements_get_the_suffix_except_external_ones(g, ext_plan, tmp_path):
     assert C.statement_name(ext_plan, 'CD.top_aux') == 'CD.top_aux_s2'
     assert C.statement_name(ext_plan, 'CD.main') == 'CD.main'

@@ -35,7 +35,8 @@ lean/DeclGraph.lean and lean/LeanInfo.lean --idents, the tests tests/test_carve.
 CONFIG.json (paths may use ~):
   {"src": "~/claude/prove2me_workspace",     # source root of the modules (default: workspace)
    "roots": ["Solutions.OAIErdos3.Main"],     # compiled modules to import (lake build them first)
-   "prefix": "Solutions.OAIErdos3",           # the development's modules
+   "prefix": "Solutions.OAIErdos3",           # the development's modules; several prefixes with commas
+                                              # between them: an extension in a folder of its own
    "targets": ["OAI.Erdos3.mainTheorem"],     # theorems to prove
    "forced": [],                              # extra nodes to publish
    "external": ["OAI.Erdos3.mainTheorem"],    # statements someone else already published

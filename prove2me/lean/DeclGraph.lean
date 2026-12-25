@@ -10,6 +10,9 @@ usage (from the prove2me workspace, after `lake build ROOT`):
 Theorems module of someone else's published theorem the development imports (carve.py
 `external_theorems`), so its constant is a node and its users' edges are recorded.
 
+PREFIX may be several module prefixes with commas between them: an extension carve whose new modules lie in
+a workspace folder of their own and import the parent port's (q900: `Solutions.OAIQ900ERH,Solutions.OAIQ895SHA`).
+
 Imports the ROOT modules and writes OUT.jsonl, one JSON object per line:
 * one per user-facing constant of a module under PREFIX (a module name prefix such as
   `Solutions.OAIErdos3`; internal auxiliaries are folded away, private names kept):
@@ -96,10 +99,10 @@ unsafe def main (args0 : List String) : IO UInt32 := do
   enableInitializersExecution
   let env ← importModules (roots.map fun r => ({ module := r.toName } : Import)).toArray {}
     (loadExts := true)
-  let projPrefix := pfx.toName
+  let projPrefixes := (pfx.splitOn ",").map (·.toName)
   let modNames := env.header.moduleNames
   let modOf (n : Name) : Option Name := (env.getModuleIdxFor? n).bind (modNames[·.toNat]?)
-  let isProjMod (m : Name) : Bool := projPrefix.isPrefixOf m || also.contains m
+  let isProjMod (m : Name) : Bool := projPrefixes.any (·.isPrefixOf m) || also.contains m
   let isProj (n : Name) : Bool := (modOf n).any isProjMod
   let keep (n : Name) : Bool := !n.isInternal || (privateToUserName? n).isSome
   let ctx : Core.Context := { fileName := "<DeclGraph>", fileMap := default, maxHeartbeats := 0 }
