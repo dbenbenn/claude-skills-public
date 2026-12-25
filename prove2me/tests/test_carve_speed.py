@@ -202,3 +202,26 @@ def test_reduce_shares_its_reachability_and_drops_what_the_sets_dropped():
     for j in range(40):
         C._reduce(imports, {j}, reach)
     assert Counted.reads == 40                  # each bundle's imports read once, not once per call
+
+
+def test_binder_entries_are_found_by_place():
+    # q895: every identifier looked through all the binders of its command, 57% of `gen`
+    rng = random.Random(5)
+    for _ in range(50):
+        rows, at = [], 0
+        for k in range(200):
+            at += rng.randint(0, 6)
+            rows.append((at, at + rng.randint(1, 8), 'n%d' % k) + (('b',) if rng.random() < .6 else ()))
+        rng.shuffle(rows)
+        c = NS(resolved=rows)
+        got = [C.Carver._binder_entries(None, None, c, {'start': a, 'end': a + w}, NS(binder=False))
+               for a in range(0, at, 3) for w in (1, 5, 20)]
+        want = [[x[:3] for x in rows if len(x) > 3 and a - 1 <= x[0] and x[1] <= a + w and x[1] > a]
+                for a in range(0, at, 3) for w in (1, 5, 20)]
+        assert got == want
+    c = NS(resolved=[(10 * k, 10 * k + 3, 'n', 'b') for k in range(5000)])
+    C.Carver._binder_entries(None, None, c, {'start': 0, 'end': 3}, NS(binder=False))
+    kept = c.__dict__['_carve_binders']
+    assert C.Carver._binder_entries(None, None, c, {'start': 20000, 'end': 20003}, NS(binder=False)) == [(20000, 20003, 'n')]
+    assert len(kept) == 2 and kept[0] == sorted(kept[0])                # start places, for bisect
+    assert C.Carver._binder_entries(None, None, c, {'start': 0, 'end': 3}, NS(binder=True)) == []

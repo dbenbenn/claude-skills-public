@@ -5466,8 +5466,12 @@ class Carver:
             return []
         got = c.__dict__.get('_carve_binders')     # once per command: a de-meta'd one resolves thousands of names
         if got is None:                            # (resolved changes only while the graph loads)
-            got = c.__dict__['_carve_binders'] = [tuple(x[:3]) for x in c.resolved if len(x) > 3 and x[3] == 'b']
-        return [x for x in got if i['start'] - 1 <= x[0] and x[1] <= i['end'] and x[1] > i['start']]
+            rows = sorted((x[0], k, tuple(x[:3])) for k, x in enumerate(c.resolved) if len(x) > 3 and x[3] == 'b')
+            got = c.__dict__['_carve_binders'] = ([x[0] for x in rows], rows)     # by place, for bisect
+        starts, rows = got
+        s, e = i['start'], i['end']
+        near = rows[bisect.bisect_left(starts, s - 1):bisect.bisect_right(starts, e)]
+        return [x for _, _, x in sorted(near, key=lambda y: y[1]) if x[1] <= e and x[1] > s]
 
     def _rename_text(self, info, c, m, opens, rename, idents):
         """The text-based rename of identifiers the elaborated port has no record of (the fallback;
