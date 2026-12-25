@@ -41,8 +41,8 @@ def owned(sources):
     return {d.full for _, t in sources.values() for d in declarations(t) if d.full}
 
 
-_DECLARED = re.compile(r"\b(?:theorem|lemma)[ \t\n]+(?:_root_\.)?(\S+?\._proof_\d+)(?![\w'.])")
-_ANY = re.compile(r"(?<![\w.'])(?P<name>[^\s()\[\]{},⟨⟩@.]+(?:\.[^\s()\[\]{},⟨⟩@.]+)*)\._proof_(?P<n>\d+)(?![\w'.])")
+_DECLARED = re.compile(r"\b(?:theorem|lemma)[ \t\n]+(?:_root_\.)?(\S+?\._proof_\d+)(?![\w']|\.[^{])")
+_ANY = re.compile(r"(?<![\w.'])(?P<name>[^\s()\[\]{},⟨⟩@.]+(?:\.[^\s()\[\]{},⟨⟩@.]+)*)\._proof_(?P<n>\d+)(?![\w']|\.[^{])")
 
 
 def rename_declared(sources):

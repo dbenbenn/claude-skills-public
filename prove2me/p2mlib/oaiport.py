@@ -231,10 +231,17 @@ def applies_to(p, route):
     return p.get('route', route) == route
 
 
+def in_module(p, f):
+    """Is file `f` (`X.lean`, or X) one patch p is for? A patch with a `module` X counts and applies in X alone: on a
+    port of 650 MB each count over every module took a second, and mkpatches counts many times a hunk (q895)."""
+    return p.get('module') is None or os.path.basename(str(f)).removesuffix('.lean') == p['module']
+
+
 def apply_patches(files, patches, route=None):
     """`files` ({path: text}, or one text) with each patch {old, new, count=1} applied in order;
     each must occur exactly `count` times over all files as the earlier patches left them (a later
-    patch may amend an earlier one's output), and every one that does not is reported. With
+    patch may amend an earlier one's output), and every one that does not is reported. A patch with a
+    `module` counts and applies in that module alone (in_module). With
     `route` ('single' or 'modules'), patches for the other route are skipped (applies_to)."""
     single = isinstance(files, str)
     files = {'': files} if single else dict(files)
@@ -242,12 +249,13 @@ def apply_patches(files, patches, route=None):
     for p in patches:
         if not applies_to(p, route):
             continue
-        n = sum(t.count(p['old']) for t in files.values())
+        n = sum(t.count(p['old']) for f, t in files.items() if in_module(p, f))
         if n != p.get('count', 1):
             bad.append('patch applies %d times, want %d: %r' % (n, p.get('count', 1), p['old'][:100]))
             continue
         for f in files:
-            files[f] = files[f].replace(p['old'], p['new'])
+            if in_module(p, f):
+                files[f] = files[f].replace(p['old'], p['new'])
     if bad:
         raise PortError('\n'.join(bad))
     return files[''] if single else files

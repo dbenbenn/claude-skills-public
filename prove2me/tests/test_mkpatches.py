@@ -271,3 +271,15 @@ def test_port_folder_found_in_the_workspace(tmp_path):
     (ws / 'Solutions' / 'Other' / 'C.lean').write_text('theirs\n')
     assert M.port_folder({'C.lean': 'mine\n'}, {'C.lean': 'fixed\n'}, str(ws)) is None
     assert M.port_folder({'C.lean': 'theirs\n'}, {}, str(ws)) == str(ws / 'Solutions' / 'Other')
+
+
+def test_a_big_port_gets_entries_for_one_module(monkeypatch):
+    # q895 (650 MB): counting each hunk over every module took hours
+    monkeypatch.setattr(M, 'KEYED', 1)
+    pristine = {'A.lean': 'theorem a : p := by\n  simp\n', 'B.lean': 'theorem b : p := by\n  simp\n'}
+    pats, _ = check(pristine, {'A.lean': pristine['A.lean'].replace('simp', 'rfl'), 'B.lean': pristine['B.lean']})
+    assert [(p['module'], p['old'], p['new']) for p in pats] == [('A', '  simp\n', '  rfl\n')]
+    assert M.scope_problems(pristine, {**pristine, 'C.lean': '  simp\n'}, pats)[1] == []
+    again, _ = check(pristine, {**pristine, 'B.lean': pristine['B.lean'].replace('simp', 'rfl'),
+                                'A.lean': pristine['A.lean'].replace('simp', 'rfl')}, pats)
+    assert [p['module'] for p in again] == ['A', 'B']

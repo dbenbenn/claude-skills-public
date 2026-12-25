@@ -40,3 +40,11 @@ def test_a_declared_one_gets_an_ordinary_name():
     assert out['OAI.B'][1] == ('def a := f OAI.L.two.auxProof_1 (L.two._proof_12) inferInstance '
                                'Fin.addCases._proof_1\n')
     assert notes == {'rewritten': 1, 'left': [], 'renamed': 1}
+
+
+def test_a_declared_one_with_universe_parameters_is_renamed_too():
+    a = 'theorem _root_.OAI.L.two._proof_1.{u}\n    (x : Type u) : 1 < 2 := by decide\n'
+    b = 'def a := f (@L.two._proof_1.{0} x) (L.two._proof_1.foo)\n'
+    out, notes = A.apply({'OAI.A': ('A', a), 'OAI.B': ('B', b)})
+    assert out['OAI.A'][1] == a.replace('._proof_1', '.auxProof_1') and notes['renamed'] == 1
+    assert out['OAI.B'][1] == 'def a := f (@L.two.auxProof_1.{0} x) (L.two._proof_1.foo)\n'

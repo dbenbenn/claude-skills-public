@@ -456,18 +456,19 @@ def filter_patches(patches, texts, detail=None):
         if O.single_file_only(p):
             drop.append(('single-file only', p))
             continue
-        cut = cut_identifier(p['old'], texts)
+        at = [O.in_module(p, k) for k in names]
+        cut = cut_identifier(p['old'], [t for t, a in zip(texts, at) if a])
         if cut is not None:
             drop.append(('cuts an identifier: ...%s...' % cut, p))
             continue
-        n = sum(t.count(p['old']) for t in texts)
+        n = sum(t.count(p['old']) for t, a in zip(texts, at) if a)
         if n == p.get('count', 1):
             keep.append(p)
-            texts = [t.replace(p['old'], p['new']) for t in texts]
+            texts = [t.replace(p['old'], p['new']) if a else t for t, a in zip(texts, at)]
         else:
             drop.append((n, p))
             if detail is not None:
-                detail.append((p, {k: t.count(p['old']) for k, t in zip(names, texts) if t.count(p['old'])}))
+                detail.append((p, {k: t.count(p['old']) for k, t, a in zip(names, texts, at) if a and t.count(p['old'])}))
     return keep, drop
 
 

@@ -33,7 +33,8 @@ Each new entry is {old, new, count: 1, route: "modules", why}: one per diff hunk
 context widened a line at a time on both sides (merging hunks whose context meets) until `old`
 occurs exactly once over all modules, as the entries before it leave them, and starts and ends at no
 identifier (carve_prep.cut_identifier: oaiq-040's `hpos` matched inside `hpositive`); it never reaches up into an
-`import Solutions.` line, which filter-patches cannot see (q147-ostmann-retry). Compat.lean and
+`import Solutions.` line, which filter-patches cannot see (q147-ostmann-retry). On a port of 50 MB or more an
+entry names its `module` and is unique in that module only (q895: counts over 650 MB took hours). Compat.lean and
 the StdSimplex shims are generated after the patches, so edits there are reported, not patched; a
 module only in REPAIRED_DIR is reported too (patches cannot create files). A new hunk that changes
 lines an existing entry wrote is reported as amending it (it works; consider folding the two).
@@ -61,6 +62,9 @@ from p2mlib import oaiport as O  # noqa: E402
 from carve_prep import cut_identifier  # noqa: E402
 
 GENERATED = ('Compat.lean', O.STDSIMPLEX_MODULE + '.lean', O.STDSIMPLEX_TOP_MODULE + '.lean', O.UNIFINT_MODULE + '.lean')
+
+
+KEYED = 50_000_000       # a port this big (characters) gets entries for one module each: see oaiport.in_module
 
 
 class MkPatchError(Exception):
@@ -110,9 +114,10 @@ def _groups(cores, ctx, n, floors=None):
     return gs
 
 
-def _module_patches(a, b, cur, name, why):
+def _module_patches(a, b, cur, name, why, keyed=False):
     """Entries turning lines a into lines b, each unique over `cur` ({file: text}, a's file in it
-    as a) as the entries before it leave it; `cur` is updated. [(patch, first core line)]."""
+    as a) as the entries before it leave it; `cur` is updated. With `keyed`, cur holds only that file and the
+    entries name it (`module`). [(patch, first core line)]."""
     cores = _cores(a, b)
     ctx = [0] * len(cores)
     floors = _floors(a, cores)
@@ -132,7 +137,7 @@ def _module_patches(a, b, cur, name, why):
                 grow += ks
                 continue
             out.append(({'old': old, 'new': new, 'count': 1, 'route': 'modules',
-                         'why': why or 'TODO: why (%s)' % name[:-5]}, first[0]))
+                         **({'module': name[:-5]} if keyed else {}), 'why': why or 'TODO: why (%s)' % name[:-5]}, first[0]))
             texts = {f: t.replace(old, new) for f, t in texts.items()}
         if not grow:
             cur.update(texts)
@@ -154,13 +159,14 @@ def derive(pristine, repaired, existing, why=None):
         elif f not in pristine:
             rep['skipped'].append('%s: not in the pristine port (patches cannot create a module)' % f)
     cur, kept = dict(base), []
+    keyed = sum(map(len, base.values())) >= KEYED
     for p in existing:
         if O.applies_to(p, 'modules'):
-            n = sum(t.count(p['old']) for t in cur.values())
+            n = sum(t.count(p['old']) for f, t in cur.items() if O.in_module(p, f))
             if n != p.get('count', 1):
                 rep['stale'].append(('applies %d times, want %d' % (n, p.get('count', 1)), p))
                 continue
-            cur = {f: t.replace(p['old'], p['new']) for f, t in cur.items()}
+            cur = {f: t.replace(p['old'], p['new']) if O.in_module(p, f) else t for f, t in cur.items()}
         kept.append(p)
     new = []
     for f in sorted(base):
@@ -177,7 +183,8 @@ def derive(pristine, repaired, existing, why=None):
                 k = next((k for k, p in enumerate(kept) if line in p['new']), None)
                 rep['amends'].append('%s line %d changes text existing entry %s wrote: %r'
                                      % (f, min(hit) + 1, '#%d' % k if k is not None else '?', line[:70]))
-        for p, at in _module_patches(a, b, cur, f, why):
+        own = {f: cur[f]} if keyed else cur
+        for p, at in _module_patches(a, b, own, f, why, keyed):
             p['_at'] = '%s:%d' % (f, at + 1)
             new.append(p)
     pats = kept + [{k: v for k, v in p.items() if k != '_at'} for p in new]
@@ -250,6 +257,8 @@ def scope_problems(pristine, port, new):
             % (len([f for f in pristine if f not in GENERATED and f in port]), total))
     bad = []
     for p in new:
+        if p.get('module'):
+            continue
         hits = {f: t.count(p['old']) for f, t in sorted(extra.items()) if p['old'] in t}
         if hits:
             bad.append('%r also occurs in %s' % (p['old'][:70], ', '.join('%s (%d)' % h for h in hits.items())))
