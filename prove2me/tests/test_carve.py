@@ -437,7 +437,7 @@ def test_a_self_contained_piece_imports_the_safe_bundles_its_kept_roots_need():
                     todo += nodes[k].deps
             return out
 
-        def extra_roots(self, keep, stop):
+        def extra_roots(self, keep, stop, skip=()):
             return {'inst'} if 'inst' not in keep else set()
     plan = {'bundles': [{'name': 'B0', 'nodes': ['own'], 'imports': []},
                         {'name': 'B1', 'nodes': ['d'], 'imports': []},

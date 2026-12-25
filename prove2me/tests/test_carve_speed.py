@@ -111,3 +111,20 @@ def test_strip_skips_ahead_without_changing_what_it_reads():
         assert 'line 2' in str(e)
     else:
         raise AssertionError('an unclosed comment passed')
+
+
+def test_a_statement_the_piece_does_not_import_supports_no_extra_root():
+    # q895 (ShaAV): size_warp (simp) is a statement of its own, pair_warp (simp) uses it. extra_roots added both
+    # and the caller dropped the statement: "piece ...: pair_warp needs size_warp, neither kept, imported nor in its bundles"
+    N = lambda deps, simp=False: NS(module='M', cmd=0, deps=set(deps), sig=set(), attributed=simp, instance=False, size=1)
+    nodes = {'use': N([]), 'use2': N(['size_warp']), 'size_warp': N([], True), 'pair_warp': N(['size_warp'], True),
+             'free': N([], True)}
+    g = NS(nodes=nodes, closure_mask={'M': 1}, mod_index={'M': 0}, owner={}, theorem_of={})
+    g.extra_roots = lambda *a, **k: C.Graph.extra_roots(g, *a, **k)
+    assert g.extra_roots({'use'}, set()) == {'size_warp', 'pair_warp', 'free'}
+    assert g.extra_roots({'use'}, set(), skip={'size_warp'}) == {'free'}
+    assert g.extra_roots({'use'}, {'size_warp'}, skip={'size_warp'}) == {'pair_warp', 'free'}     # imported: present
+    plan = {'bundles': [], 'nodes': ['use', 'use2', 'size_warp']}
+    kit = C._PieceKit(g, plan, {}, chunker='budget')
+    assert kit.record('use')['keep'] == ['free', 'use']
+    assert kit.record('use2')['keep'] == ['free', 'pair_warp', 'use2'] and kit.record('use2')['imports'] == ['size_warp']
