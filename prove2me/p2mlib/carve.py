@@ -1889,21 +1889,23 @@ def bundle_name(prefix, i):
     return '%s%03d' % (prefix, i)
 
 
-def _reduce(g_imports, ks):
-    """Drop bundles implied by importing another one of ks."""
-    reach = {}
+def _reduce(g_imports, ks, reach=None):
+    """Drop bundles implied by importing another one of ks. `reach`: a dict the caller keeps while
+    `g_imports` does not change, so what each bundle reaches is worked out once (q895: 1,600 bundles,
+    a set rebuilt for each of them in each of 9,000 calls, was 85% of the plan). It holds bit masks."""
+    reach = {} if reach is None else reach
 
     def r(k):
         if k not in reach:
-            reach[k] = set()
+            reach[k] = 0
             for j in g_imports[k]:
-                reach[k] |= {j} | r(j)
+                reach[k] |= 1 << j | r(j)
         return reach[k]
     ks = set(ks)
-    out = set(ks)
+    below = 0
     for k in ks:
-        out -= r(k)
-    return out
+        below |= r(k)
+    return {k for k in ks if not below >> k & 1}
 
 
 def chunk_bundles(g, B, cost, bundle_budget, bundle_size, band_width=4.0, frozen=()):
@@ -2903,7 +2905,8 @@ def make_plan(g, targets, forced=(), budget=60.0, piece_size=700_000, bundle_bud
             for d in g.nodes[k].deps | extra.get(k, set()):
                 if d in bidx and bidx[d] != j and not (j < nfz and bidx[d] >= nfz):
                     bimp[j].add(bidx[d])
-    red = [_reduce(bimp, bimp[j]) for j in range(len(chunks))]
+    reach_b = {}                          # bimp is complete: shared by every _reduce below
+    red = [_reduce(bimp, bimp[j], reach_b) for j in range(len(chunks))]
     bundles = [{'name': names[j], 'nodes': chunks[j], 'imports': [names[i] for i in sorted(red[j])],
                 'cost': round(pcost(chunks[j]), 2), 'size': psize(chunks[j])}
                for j in range(len(chunks))]
@@ -2920,7 +2923,7 @@ def make_plan(g, targets, forced=(), budget=60.0, piece_size=700_000, bundle_bud
         if getattr(g.nodes[n], 'stated', False):
             # a stated leaf (mark_stated) is published Open: its statement only, never a piece
             sb = {bidx[d] for d in g.nodes[n].sig if d in bidx}
-            stubs[n] = {'bundles': [names[i] for i in sorted(_reduce(bimp, sb))]}
+            stubs[n] = {'bundles': [names[i] for i in sorted(_reduce(bimp, sb, reach_b))]}
             continue
         keep = fresh(n)
         imps = {d for x in keep for d in g.nodes[x].deps if d in nodes and d not in keep}
@@ -2932,10 +2935,10 @@ def make_plan(g, targets, forced=(), budget=60.0, piece_size=700_000, bundle_bud
         keep |= {k for k in g.extra_roots(keep, avail, skip=nodes) if k not in B and k not in ext}
         bks = need(keep - B)
         pieces[n] = {'keep': sorted(keep), 'imports': sorted(imps),
-                     'bundles': [names[i] for i in sorted(_reduce(bimp, bks))],
+                     'bundles': [names[i] for i in sorted(_reduce(bimp, bks, reach_b))],
                      'cost': round(pcost(keep), 2), 'size': psize(keep)}
         sb = {bidx[d] for d in g.nodes[n].sig if d in bidx}
-        stubs[n] = {'bundles': [names[i] for i in sorted(_reduce(bimp, sb))]}
+        stubs[n] = {'bundles': [names[i] for i in sorted(_reduce(bimp, sb, reach_b))]}
     plan = {'version': 1, 'targets': targets, 'forced': forced, 'bundle_prefix': bundle_prefix,
             'budget': budget, 'bundles': bundles, 'nodes': sorted(nodes), 'pieces': pieces,
             'stubs': stubs, 'over': sorted(set(over)),

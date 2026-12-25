@@ -165,3 +165,37 @@ def test_a_big_graph_reads_its_source_references_once(tmp_path, monkeypatch):
     for x in (tmp_path / 'refs').iterdir():
         x.write_bytes(b'x')
     assert load()[1] == n
+
+
+def test_reduce_shares_its_reachability_and_drops_what_the_sets_dropped():
+    # q895: _reduce was 85% of a plan of 1,600 bundles, each call walking the import graph again with sets
+    def plain(imports, ks):
+        out = set(ks)
+        for k in ks:
+            seen, todo = set(), list(imports[k])
+            while todo:
+                x = todo.pop()
+                if x not in seen:
+                    seen.add(x)
+                    todo += imports[x]
+            out -= seen
+        return out
+    rng = random.Random(3)
+    for _ in range(200):
+        n = rng.randint(1, 25)
+        imports = [set(rng.sample(range(j), rng.randint(0, min(j, 4)))) for j in range(n)]
+        reach = {}
+        for _ in range(5):
+            ks = set(rng.sample(range(n), rng.randint(0, n)))
+            assert C._reduce(imports, ks) == C._reduce(imports, ks, reach) == plain(imports, ks)
+
+    class Counted(list):
+        reads = 0
+
+        def __getitem__(self, i):
+            Counted.reads += 1
+            return list.__getitem__(self, i)
+    imports, reach = Counted([set(range(j)) for j in range(40)]), {}
+    for j in range(40):
+        C._reduce(imports, {j}, reach)
+    assert Counted.reads == 40                  # each bundle's imports read once, not once per call
