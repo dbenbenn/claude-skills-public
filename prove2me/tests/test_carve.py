@@ -5170,3 +5170,49 @@ def test_initialize_simps_projections_of_a_gone_structure_is_dropped():
     carver._gone = lambda tok, *a, **k: tok in ('gone', 'x')
     drop = carver._drops('M', {0}, {'keep'})
     assert 1 in drop and 2 not in drop
+
+
+def test_an_edit_keeps_the_column_of_a_tactic_block_opened_on_its_line():
+    # q895 (2026-12-26): naming `instance (n : ℕˢ) : HFinite (HFin n) := by (` moved the `(` 16 columns to the
+    # right of the block written under it, and Lean stopped at the block's second line ("unsolved goals")
+    from types import SimpleNamespace as NS
+
+    def cmd(src, *edits):
+        t = src.encode('utf-8')
+        at = lambda x: len(src[:src.index(x)].encode('utf-8'))
+        eds = [(at(old), at(old) + len(old.encode('utf-8')), new) for old, new in edits]
+        return C._cmd_text(NS(text_bytes=t), NS(start=NS(byte=0), end=NS(byte=len(t))), eds)
+    col = 'instance (n : ℕˢ) : F n := by ('.rindex('(')
+    src = 'instance (n : ℕˢ) : F n := by (\n%srefine ?_\n%s); simp\n' % (' ' * (col + 1), ' ' * col)
+    got = cmd(src, ('instance', 'instance instFn'))
+    assert got == 'instance instFn (n : ℕˢ) : F n := by\n' + ' ' * col + '(\n' + src.split('\n', 1)[1]
+    # a shorter name moves it to the left: the next tactic would read as an argument of the first
+    src = 'theorem long_name : P := by constructor\n%s· simp\n' % (' ' * 28)
+    assert cmd(src, ('long_name', 'x')) == 'theorem x : P := by\n' + ' ' * 28 + 'constructor\n' + ' ' * 28 + '· simp\n'
+    # nothing below depends on the column, or nothing moved: only the edit
+    src = 'theorem foo : P := by exact f (\n  bar)\n'
+    assert cmd(src, ('foo', 'foo_oai')) == src.replace('foo', 'foo_oai')
+    src = 'theorem foo : P := by\n  simp\n'
+    assert cmd(src, ('foo', 'foo_oai')) == src.replace('foo', 'foo_oai')
+    src = 'theorem foo : P := by constructor\n%ssimp\n' % (' ' * 22)
+    assert cmd(src, ('foo', 'bar')) == src.replace('foo', 'bar')
+    # an edit after the block opened does not move it
+    assert cmd(src, ('constructor', 'refine ⟨?_⟩')) == src.replace('constructor', 'refine ⟨?_⟩')
+    # a line further down, and a second edit behind the block's first token
+    src = 'theorem foo : P := by\n  have := g a; have h : Q := by first\n%s| simp\n  exact h\n' % (' ' * 34)
+    col = src.split('\n')[1].index('first')
+    src = src.replace(' ' * 34 + '|', ' ' * col + '|')
+    assert cmd(src, ('g a', 'g_oai a'), ('first', 'first  ')) == \
+        'theorem foo : P := by\n  have := g_oai a; have h : Q := by\n%sfirst  \n%s| simp\n  exact h\n' % (' ' * col, ' ' * col)
+
+
+def test_a_scoped_notation_of_an_imported_bundle_is_carried():
+    # q895 (2026-12-26): `scoped infixr:25 " ⟶ᵢ " => Arr` sat in bundle 000; bundle 006, importing it through 002,
+    # took the token for gone and dropped `variable {B : A ⟶ᵢ fixed (Type v)}` ("Unknown identifier `B`")
+    from types import SimpleNamespace as NS
+    nodes = {'arr': NS(module='M', cmd=3), 'nota': NS(module='M', cmd=4), 'far': NS(module='M', cmd=5), 'x': NS(module='M', cmd=6)}
+    g = NS(nodes=nodes, scoped={'nota': 'N', 'far': 'N'}, _global_nota={'M': []})
+    B = lambda n, ks, *imps: {'name': n, 'nodes': ks, 'imports': list(imps)}
+    plan = {'bundles': [B('B0', ['arr', 'nota']), B('B1', ['x'], 'B0'), B('B2', ['far'])], 'stubs': {'s': {'bundles': ['B2']}}}
+    assert C._carried_notations(g, plan, ['B1']) == {('M', 4)}
+    assert C._carried_notations(g, plan, ['B1'], ['s']) == {('M', 4), ('M', 5)}

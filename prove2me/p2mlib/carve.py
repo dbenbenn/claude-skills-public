@@ -4193,9 +4193,48 @@ def _attribute_list_end(t, a, b):
     return b
 
 
+_BY_TACTIC = re.compile(rb'\bby( +)(?=[^ \n])')
+
+
+def _column_edits(t, end, edits):
+    """The line breaks that keep each tactic block opened by `by` behind an edit on the same line at its column, when
+    a later line of the command (up to byte `end`) is indented at least as far, so may belong to it: Lean reads a
+    block by its first tactic's column (q895: naming `instance (n) : F n := by (` moved the `(` 16 columns to the
+    right of the lines under it)."""
+    lines, out = {}, []
+    for a, b, new in sorted(edits):
+        ls = t.rfind(b'\n', 0, a) + 1
+        if b'\n' in t[a:b] or '\n' in new:
+            lines[ls] = None                                 # not one line any more
+        elif lines.get(ls, ()) is not None:
+            lines.setdefault(ls, []).append((a, b, len(new) - len(t[a:b].decode('utf-8'))))
+    for ls, eds in lines.items():
+        if not eds or not sum(1 for e in eds if e[2]):
+            continue
+        le = t.find(b'\n', ls, end)
+        if le < 0:
+            continue
+        reach = None                                         # the largest indent below, read once, if needed
+        done = eds[0][0]                                     # edits before this place are made good
+        for m in _BY_TACTIC.finditer(t, eds[0][1], le):
+            q = m.end()
+            if any(a < q and b > m.start() for a, b, _ in eds):
+                continue                                     # itself edited
+            if not sum(d for a, b, d in eds if done <= a and b <= m.start()):
+                continue
+            if reach is None:
+                reach = max((len(x) - len(x.lstrip(b' ')) for x in t[le + 1:end].split(b'\n') if x.strip()), default=0)
+            col = len(t[ls:q].decode('utf-8'))
+            if col <= reach:
+                out.append((m.start(1), q, '\n' + ' ' * col))
+                done = q
+    return out
+
+
 def _cmd_text(info, c, edits):
     t = info.text_bytes
-    parts, cur = _apply(t, c.start.byte, edits)
+    edits = list(edits)
+    parts, cur = _apply(t, c.start.byte, edits + _column_edits(t, c.end.byte, edits))
     return (b''.join(parts) + t[cur:c.end.byte]).decode('utf-8')
 
 
@@ -5811,8 +5850,9 @@ def _global_notations(g, m):
 
 
 def _carried_notations(g, plan, bundles, statements=()):
-    """{(module, command index)}: the global notations that the bundles a file imports (`bundles`, those
-    of the statements it imports, and whatever they import) declare. The file must not declare them
+    """{(module, command index)}: the global and scoped notations that the bundles a file imports (`bundles`,
+    those of the statements it imports, and whatever they import) declare. Their tokens are not gone (q895: a
+    `variable` written with an imported scoped one was dropped). The file must not declare them
     again: with the notation in force twice, a use elaborates both ways, "Ambiguous term … Possible
     interpretations" (q888 Def_OAIQ888YS011: Yamabe's `infixr:80 " |>+ " => concatPath`, whose module
     was split over bundles 002 and 011). A bundle holding part of the module keeps the notation unless
@@ -5826,6 +5866,8 @@ def _carried_notations(g, plan, bundles, statements=()):
     cache = g.__dict__.setdefault('_nota_kept', {})
     for i in _bundle_closure(bimp, [pos[n] for n in names]):
         b = plan['bundles'][i]
+        # a scoped one is a node of its own: the bundle holding the node declares it
+        out |= {(g.nodes[k].module, g.nodes[k].cmd) for k in b['nodes'] if k in g.scoped}
         mods = {g.nodes[k].module for k in b['nodes'] if k in g.nodes}
         mods = {m for m in mods if _global_notations(g, m)}
         if not mods:
