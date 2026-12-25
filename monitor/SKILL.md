@@ -99,6 +99,8 @@ python3 $S stop disk13-0p45
   `--count 'Modules=\] (Built|Replayed|OPTION) '`; its `[n/N]` is the module's position, not a count.
 - Logs are appended; an earlier run's output is not counted. `set` still changes the title, note, links and alerts.
 - Job cards started by an agent are in that agent's group while it is shown, and on the main page while they run.
+  Open while the job runs; a job that ended, also one that failed and is left to its running agent, goes into the
+  group's collapsed "other sections" line, which counts the failed and stopped ones (2026-12-25).
 
 A running section whose declared `processes` have all been absent for 20 min (at once if it is also STALE) gets a NO PROCESS badge.
 

@@ -357,14 +357,16 @@ function drawSections(all){
     const k = c.id.slice(4); if (secCharts[k]) { secCharts[k].destroy(); delete secCharts[k]; delete secZoom[k]; }
     c.remove();
   }
-  // where each card goes: its agent's group (open: a live carve, or anything with an alert or STALE; folded: the
-  // rest, so on the Finished page every finished carve), else the sections list
+  // where each card goes: its agent's group (open: a live carve or job, or anything with an alert or STALE; folded:
+  // the rest, so on the Finished page every finished carve), else the sections list. A job that failed or was
+  // stopped while its agent runs reads "waiting" (monitor.py handled_by) but nothing runs: folded (dbenbenn
+  // 2026-12-25: q685-r12-s had over 50 such cards open)
   const A = SEC_ID ? null : agentsOf(GROUP ? 'group' : VIEW === 'main' ? 'running' : 'recent');
   const place = new Map(), folded = new Map(), grouped = new Set();
   for (const s of secs) {
     const o = sectionOwner(s, A), g = o && $id('grp-' + o.name);
     if (g) grouped.add(s.id);
-    const open = o && (((o.carve || o.job) && isLive(s)) || (s.alerts || []).length || s.stale);
+    const open = o && (((o.carve || (o.job && !s.handled_by)) && isLive(s)) || (s.alerts || []).length || s.stale);
     const target = !g ? box : g.querySelector(open ? '.agsecs' : '.agfoldbox');
     if (g && !open) { if (!folded.has(g)) folded.set(g, []); folded.get(g).push(s); }
     if (!place.has(target)) place.set(target, []);
@@ -373,7 +375,8 @@ function drawSections(all){
   for (const g of document.querySelectorAll('.aggroup')) {
     const f = folded.get(g) || [], d = g.querySelector('.agfold');
     d.hidden = !f.length;
-    const sum = f.length ? `${f.length === 1 ? 'Its other section' : `Its ${f.length} other sections`}: ` + f.map(s => {
+    const dead = f.filter(s => s.job && s.handled_by).length;
+    const sum = f.length ? `${f.length === 1 ? 'Its other section' : `Its ${f.length} other sections`}${dead ? ` (${dead} failed or stopped job${dead === 1 ? '' : 's'})` : ''}: ` + f.map(s => {
       const p = (s.phases || [])[0]; return `${carveView(s).title}${p ? ` (${p.name} ${countOf(p)})` : ''}`; }).join(' · ') : '';
     if (d.firstChild.textContent !== sum) d.firstChild.textContent = sum;
   }
