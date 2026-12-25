@@ -32,6 +32,7 @@ import gc
 import hashlib
 import json
 import os
+import pickle
 import re
 import subprocess
 import sys
@@ -609,16 +610,23 @@ def last_component(text_bytes, a, b):
 
 
 READINGS_KEPT = 400000       # entries of Graph._readings
-REFS_MODULES = 1000          # from this many modules on, a graph keeps its declarations' source references on disk
-REFS_FOLDER = os.path.expanduser('~/.cache/p2m/graphrefs')      # the newest three graphs'
+GRAPH_MODULES = 1000         # from this many modules on, a built graph is kept on disk
+GRAPH_FOLDER = os.path.expanduser('~/.cache/p2m/graphs')
+GRAPHS_KEPT = 2              # the newest ones (q895, 5,642 modules: a few GB each)
 
 
-def _refs_path(decl_graph, src_root, ws, modules):
-    """Where the source references of this graph's declarations are kept: named by the hash of all they follow from,
-    the reading code, the declaration graph and each module's source and record (its LeanInfo cache key)."""
-    h = hashlib.sha256()
+def mem_available():
+    """Bytes of memory the machine can still give out."""
+    with open('/proc/meminfo') as fh:
+        return next(int(x.split()[1]) * 1024 for x in fh if x.startswith('MemAvailable:'))
+
+
+def _graph_file(decl_graph, src_root, ws, modules):
+    """Where the graph built from these inputs is kept: named by the hash of all it follows from, the code that
+    builds it, the declaration graph and each module's source and record (its LeanInfo cache key)."""
+    h = hashlib.sha256(sys.version.encode())
     here = os.path.dirname(os.path.abspath(__file__))
-    for f in [os.path.join(here, x + '.py') for x in ('carve', 'leaninfo', 'leantext')] + [decl_graph]:
+    for f in [os.path.join(here, x + '.py') for x in ('carve', 'leaninfo', 'leantext', 'leanedit', 'repair')] + [decl_graph]:
         with open(f, 'rb') as fh:
             h.update(hashlib.sha256(fh.read()).digest())
     ws = ws or leaninfo.workspace()
@@ -632,7 +640,30 @@ def _refs_path(decl_graph, src_root, ws, modules):
                     h.update(hashlib.sha256(fh.read()).digest())
         else:
             h.update(leaninfo._key(src, False, ws, [], True, m, True, leaninfo.BUILD_OPTIONS).encode())
-    return os.path.join(REFS_FOLDER, h.hexdigest() + '.json')
+    return os.path.join(GRAPH_FOLDER, h.hexdigest() + '.pickle')
+
+
+def _keep_graph(g, path):
+    """Write g to `path` (Graph.load reads it back), unless the machine is short of the memory pickling takes."""
+    with open('/proc/self/statm') as fh:
+        rss = int(fh.read().split()[1]) * os.sysconf('SC_PAGE_SIZE')
+    if mem_available() < rss:
+        return
+    os.makedirs(GRAPH_FOLDER, exist_ok=True)
+    tmp = '%s.%d.tmp' % (path, os.getpid())
+    try:
+        with open(tmp, 'wb') as fh:
+            pickle.dump(g, fh, protocol=5)
+        os.replace(tmp, path)
+    except (OSError, MemoryError) as e:                     # a full disk: the graph itself is fine
+        print('graph not kept on disk: %s' % e, file=sys.stderr, flush=True)
+        if os.path.exists(tmp):
+            os.remove(tmp)
+        return
+    kept = sorted((os.path.join(GRAPH_FOLDER, f) for f in os.listdir(GRAPH_FOLDER) if f.endswith('.pickle')),
+                  key=os.path.getmtime)
+    for f in kept[:-GRAPHS_KEPT]:
+        os.remove(f)
 
 
 class Graph:
@@ -640,7 +671,7 @@ class Graph:
     resolution. `Graph.load(decl_graph.jsonl, src_root)` reads the module infos (recorded
     `<module>.parse.json` beside the source if present, else LeanInfo, cached)."""
 
-    def __init__(self, consts, imports, ext_ns, infos, dups=(), refs_path=None):
+    def __init__(self, consts, imports, ext_ns, infos, dups=()):
         self.consts, self.imports, self.ext_ns, self.infos = consts, imports, ext_ns, infos
         self.modules = sorted(infos)
         self._closure_cache = {}
@@ -652,7 +683,6 @@ class Graph:
         # identifier tokens read from text because Lean recorded nothing for them, that the
         # text-based reading took for project constants: (module, line, token)
         self.fallbacks = []
-        self._refs_path = refs_path          # Graph.load: the file keeping what _decl_refs found
         self._build_modules()
         self._split_duplicates(dups)
         self._build_nodes()
@@ -677,6 +707,18 @@ class Graph:
     def _load(cls, decl_graph, src_root, ws):
         dups = []
         consts, imports, ext = load_decl_graph(decl_graph, dups)
+        path = _graph_file(decl_graph, src_root, ws, list(imports)) if len(imports) >= GRAPH_MODULES else None
+        if path and os.path.exists(path):
+            del consts, dups                                # the kept graph has its own
+            try:
+                with open(path, 'rb') as fh:
+                    g = pickle.load(fh)
+                os.utime(path)
+                return g
+            except Exception as e:                          # cut short, or removed meanwhile: build it again
+                print('kept graph not readable (%s: %s): building it' % (type(e).__name__, e), file=sys.stderr, flush=True)
+                dups = []
+                consts, imports, ext = load_decl_graph(decl_graph, dups)
         infos = {}
         todo = [m for m in imports if not os.path.exists(module_path(src_root, m)[:-5] + '.info.json')]
         # oaiq-047: after LeanInfo.lean changed (the cache is keyed by it), loading the graph re-ran
@@ -697,8 +739,11 @@ class Graph:
                 if m in miss:
                     done += 1
                     print('LeanInfo %d/%d %s' % (done, len(miss), m), file=sys.stderr, flush=True)
-        refs = _refs_path(decl_graph, src_root, ws, list(imports)) if len(imports) >= REFS_MODULES else None
-        return cls(consts, imports, ext, infos, dups, refs)
+        g = cls(consts, imports, ext, infos, dups)
+        if path:
+            g._readings, g._reading_size = {}, 0
+            _keep_graph(g, path)
+        return g
 
     # ---------------------------------------------------------- modules
     def _build_modules(self):
@@ -1235,42 +1280,7 @@ class Graph:
                     sig.add(o)
         return out, sig
 
-    def _decl_refs(self):
-        """{declaration: _source_and_sig_refs of its command}, read from the refs file when there is one (Graph.load of a
-        big development: every pipeline step loads the graph again; q895 spent 17 of 24 minutes here each time)."""
-        old = None
-        if self._refs_path:
-            try:
-                with open(self._refs_path, encoding='utf-8') as fh:
-                    old = json.load(fh)
-                os.utime(self._refs_path)
-            except (OSError, ValueError):
-                pass
-        if old is not None:
-            self.fallbacks += [tuple(x) for x in old['fallbacks']]
-            return {k: (set(a), set(b)) for k, (a, b) in old['refs'].items()}
-        n, out = len(self.fallbacks), {}
-        for k, nd in self.nodes.items():
-            if k in self.scoped or k in self.exports:
-                continue
-            info = self.infos[nd.module]
-            c = info.commands[nd.cmd]
-            out[k] = self._source_and_sig_refs(info, c, nd.module, k, before=c.value_start.byte if c.value_start else None)
-        if self._refs_path:
-            os.makedirs(REFS_FOLDER, exist_ok=True)
-            tmp = '%s.%d.tmp' % (self._refs_path, os.getpid())
-            with open(tmp, 'w', encoding='utf-8') as fh:
-                json.dump({'refs': {k: [sorted(a), sorted(b)] for k, (a, b) in out.items()},
-                           'fallbacks': self.fallbacks[n:]}, fh)
-            os.replace(tmp, self._refs_path)
-            kept = sorted((os.path.join(REFS_FOLDER, f) for f in os.listdir(REFS_FOLDER) if f.endswith('.json')),
-                          key=os.path.getmtime)
-            for f in kept[:-3]:
-                os.remove(f)
-        return out
-
     def _build_deps(self):
-        refs = self._decl_refs()
         self._variable_insts = {m: [(c.index, c.insts) for c in info.commands
                                     if c.short_kind == 'variable' and c.insts]
                                 for m, info in self.infos.items()}
@@ -1288,7 +1298,8 @@ class Graph:
                 nd.term |= self._owners(x['t'] + x['v'], k)
                 if n == k or pubname(n) in declared:
                     nd.tdeps |= self._owners(x['t'], k)
-            nd.sdeps, sig = refs[k]
+            nd.sdeps, sig = self._source_and_sig_refs(info, c, nd.module, k,
+                                                      before=c.value_start.byte if c.value_start else None)
             nd.sig = nd.tdeps | sig
             # the instances instance search used (a Prop instance such as `Fact`/`NeZero` is a
             # theorem whose use need not show anywhere else)

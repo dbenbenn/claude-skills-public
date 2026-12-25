@@ -130,41 +130,44 @@ def test_a_statement_the_piece_does_not_import_supports_no_extra_root():
     assert kit.record('use2')['keep'] == ['free', 'pair_warp', 'use2'] and kit.record('use2')['imports'] == ['size_warp']
 
 
-def test_a_big_graph_reads_its_source_references_once(tmp_path, monkeypatch):
-    # q895 (5,642 modules): 17 of the 24 minutes of every load went into reading them again, in each pipeline step
+def test_a_big_graph_is_built_once_and_read_back_whole(tmp_path, monkeypatch):
+    # q895 (5,642 modules): each pipeline step spent 14 to 24 minutes building the same graph again
     import os
     import shutil
     fix = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'lean_fixtures', 'carve')
     dev = tmp_path / 'dev'
     shutil.copytree(fix, dev)
-    monkeypatch.setattr(C, 'REFS_FOLDER', str(tmp_path / 'refs'))
-    asked = []
-    plain = C.Graph._source_and_sig_refs
-    monkeypatch.setattr(C.Graph, '_source_and_sig_refs',
-                        lambda self, info, c, m, me, before=None: (asked.append(me), plain(self, info, c, m, me, before))[1])
+    monkeypatch.setattr(C, 'GRAPH_FOLDER', str(tmp_path / 'graphs'))
+    built = []
+    plain = C.Graph._build_deps
+    monkeypatch.setattr(C.Graph, '_build_deps', lambda self: (built.append(1), plain(self))[1])
 
     def load():
-        asked.clear()
-        g = C.Graph.load(str(dev / 'decl_graph.jsonl'), str(dev))
-        return g, len([k for k in asked if k])
+        built.clear()
+        return C.Graph.load(str(dev / 'decl_graph.jsonl'), str(dev)), len(built)
     small, n = load()
-    assert n and not os.path.exists(tmp_path / 'refs')                      # a small graph is read directly
-    monkeypatch.setattr(C, 'REFS_MODULES', 1)
-    first, n1 = load()
-    second, n2 = load()
-    assert n1 == n and n2 == len(small.scoped) < 5                          # a notation's few names are not kept
+    assert n == 1 and not os.path.exists(tmp_path / 'graphs')               # a small graph is not kept
+    monkeypatch.setattr(C, 'GRAPH_MODULES', 1)
+    (first, n1), (second, n2) = load(), load()
+    assert (n1, n2) == (1, 0)
     for g in (first, second):
-        assert {k: (nd.deps, nd.sig, nd.sdeps) for k, nd in g.nodes.items()} == \
-            {k: (nd.deps, nd.sig, nd.sdeps) for k, nd in small.nodes.items()}
-        assert g.fallbacks == small.fallbacks
-    rec = next((dev / 'CarveDev').glob('*.info.json'))                      # a changed record is read again
+        assert g.nodes == small.nodes and g.fallbacks == small.fallbacks and g.closure_mask == small.closure_mask
+        assert g.consts == small.consts
+        for m, info in small.infos.items():
+            assert [(c, c.idents, c.resolved) for c in g.infos[m].commands] == \
+                [(c, c.idents, c.resolved) for c in info.commands]
+    plan = [C.make_plan(g, ['CD.main'], budget=30) for g in (small, second)]
+    assert plan[0] == plan[1]
+    rec = next((dev / 'CarveDev').glob('*.info.json'))                      # a changed record: built again
     rec.write_text(rec.read_text() + ' ')
-    assert load()[1] == n
-    with open(next((tmp_path / 'refs').iterdir()), 'wb') as f:              # and so is a damaged cache file
-        f.write(b'x')
-    for x in (tmp_path / 'refs').iterdir():
+    assert load()[1] == 1 and load()[1] == 0
+    for x in (tmp_path / 'graphs').iterdir():                               # and so is a damaged file
         x.write_bytes(b'x')
-    assert load()[1] == n
+    assert load()[1] == 1
+    assert len(list((tmp_path / 'graphs').iterdir())) <= C.GRAPHS_KEPT
+    monkeypatch.setattr(C, 'mem_available', lambda: 0)                      # no room to write one: still a graph
+    rec.write_text(rec.read_text() + ' ')
+    assert load()[1] == 1 and load()[1] == 1
 
 
 def test_reduce_shares_its_reachability_and_drops_what_the_sets_dropped():
