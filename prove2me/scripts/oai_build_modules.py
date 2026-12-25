@@ -4,7 +4,7 @@ workspace build tree, printing one `lake build`-format line per module with its 
 carve.parse_build_log reads); then write the elaboration log the carve cost model wants.
 
 usage: oai_build_modules.py FOLDER ROOT [--force] [--log BUILD.log] [--elab-log OUT.log]
-                            [--overhead 3.0] [--ws WORKSPACE] [--jobs 1] [--hold]
+                            [--overhead 3.0] [--ws WORKSPACE] [--jobs 1] [--hold] [--watch MIN]
        oai_build_modules.py --elab-only BUILD.log OUT.log [--overhead 3.0]
 
   ROOT        the root module's short name (Main for Solutions.FOLDER.Main); dotted names allowed
@@ -14,6 +14,9 @@ usage: oai_build_modules.py FOLDER ROOT [--force] [--log BUILD.log] [--elab-log 
   --hold      each job keeps its lean-cap slot from module to module (p2mlib.leanslot; one compile at a time in
               it, as `lake build` does; back to the queue every hour and when idle). Without it every module queues
               for a slot of its own, which on a full box took 11 min a module (q895). Keep --jobs small with it
+  --watch MIN pick up repairs while the build runs: a module whose source changed after it settled is compiled again, with
+              every settled module that imports it, so a repair needs no new run and no new wait for slots. With
+              failures left and nothing to do, wait MIN minutes for the next repair before ending (default 0: off)
   --force     rebuild every module (default: a module whose source is newer than its .olean, or
               one of whose imports was rebuilt or has a newer .olean)
   --log       also write the build lines to this file (what --elab-log reads)
@@ -194,7 +197,7 @@ def build_with_option(ws, src, mod, out):
     return True, cpu, []
 
 
-def build(ws, folder, root, force=False, log=None, jobs=1, hold=False):
+def build(ws, folder, root, force=False, log=None, jobs=1, hold=False, watch=0, poll=5):
     pre = 'Solutions.' + folder
     d = os.path.join(ws, 'Solutions', folder)
     out_root = os.path.join(ws, '.lake', 'build', 'lib', 'lean')
@@ -304,7 +307,7 @@ def build(ws, folder, root, force=False, log=None, jobs=1, hold=False):
             return
         rebuilt.add(m)
         say('✔ [%d/%d] Built %s (%.1fs)' % (i + 1, len(order), mod, cpu))
-    if jobs <= 1:
+    if jobs <= 1 and not watch:
         for i, m in enumerate(order):
             one(i, m)
     else:
@@ -316,22 +319,65 @@ def build(ws, folder, root, force=False, log=None, jobs=1, hold=False):
             for x in deps:
                 users.setdefault(x, []).append(m)
         ready = [m for m in order if not waiting[m]]
+        settled = {}                  # module -> its source's mtime when it started
+
+        def mtime(m):
+            try:
+                return os.path.getmtime(os.path.join(d, *m.split('.')) + '.lean')
+            except OSError:           # a source being replaced: look again next time
+                return None
+
+        def revive():
+            """--watch: put back every settled module whose source changed, and its settled importers."""
+            again = {m for m, t in settled.items() if mtime(m) not in (None, t)}
+            if not again:
+                return
+            todo = list(again)
+            while todo:
+                for u in users.get(todo.pop(), []):
+                    if u in settled and u not in again:
+                        again.add(u)
+                        todo.append(u)
+            for m in again:
+                del settled[m]
+                skipped.discard(m)
+                for l in (failed, with_option):
+                    if pre + '.' + m in l:
+                        l.remove(pre + '.' + m)
+            going = set(running.values())
+            for m in order:
+                if m not in settled and m not in going:
+                    waiting[m] = {x for x in module_imports(d, pre, m) if x not in settled}
+            ready[:] = [m for m in order if m not in settled and m not in going and not waiting[m]]
+            say('- %d modules again: a source changed' % len(again))
+
         with concurrent.futures.ThreadPoolExecutor(jobs) as pool:
-            running = {}
-            while ready or running:
+            running, started = {}, {}
+            quiet = looked = time.monotonic()
+            while ready or running or (watch and (failed or with_option) and time.monotonic() - quiet < 60 * watch):
                 while ready and len(running) < jobs:
                     m = ready.pop(0)
+                    started[m] = mtime(m)
                     running[pool.submit(one, index[m], m)] = m
-                finished, _ = concurrent.futures.wait(running, timeout=60,
-                                                      return_when=concurrent.futures.FIRST_COMPLETED)
+                if running:
+                    quiet = time.monotonic()
+                    finished, _ = concurrent.futures.wait(running, timeout=poll if watch else 60,
+                                                          return_when=concurrent.futures.FIRST_COMPLETED)
+                else:
+                    finished = ()
+                    time.sleep(poll)
                 release(older=60)
                 for f in finished:
                     m = running.pop(f)
                     f.result()
+                    settled[m] = started[m]
                     for u in users.get(m, []):
                         waiting[u].discard(m)
                         if not waiting[u]:
                             ready.append(u)
+                if watch and time.monotonic() - looked >= poll:
+                    revive()
+                    looked = time.monotonic()
                 ready.sort(key=index.get)
     release()
     print('total CPU %.1f s over %d modules' % (total, len(order)))
@@ -354,7 +400,7 @@ def main(argv):
         src, out = argv[i + 1:i + 3]
         open(out, 'w', encoding='utf-8').write(elab_lines(open(src, encoding='utf-8').read(), oh))
         return
-    valued = ('--log', '--elab-log', '--overhead', '--ws', '--jobs')
+    valued = ('--log', '--elab-log', '--overhead', '--ws', '--jobs', '--watch')
     skip = {argv.index(o) + 1 for o in valued if o in argv}
     pos = [a for i, a in enumerate(argv) if not a.startswith('--') and i not in skip]
     if len(pos) != 2:
@@ -365,7 +411,8 @@ def main(argv):
     runlock.hold(runlock.build_key(ws, pos[0]), 'oai_build_modules.py ' + ' '.join(argv))
     prev = previous_times(opt(argv, '--log'), opt(argv, '--elab-log'), oh)
     ok, lines = build(ws, pos[0], pos[1], '--force' in argv,
-                      opt(argv, '--log'), int(opt(argv, '--jobs', 1)), '--hold' in argv)
+                      opt(argv, '--log'), int(opt(argv, '--jobs', 1)), '--hold' in argv,
+                      float(opt(argv, '--watch', 0)))
     if '--elab-log' in argv:          # a failed round too: the next one replays what this one built
         open(opt(argv, '--elab-log'), 'w', encoding='utf-8').write(
             merged_elab_lines(lines, prev, oh, cached_build_secs(ws, pos[0])))

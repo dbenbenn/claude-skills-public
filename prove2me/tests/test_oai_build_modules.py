@@ -446,3 +446,41 @@ def test_hold_compiles_every_module_in_one_slot_and_replaces_a_lost_one(monkeypa
     ok, _ = B.build(ws, 'F', 'Main', hold=True)
     assert ok and [m for m, _ in seen] == ['Solutions.F.A', 'Solutions.F.A', 'Solutions.F.Main']
     assert len(made) == 1 and made[0].closed and all(s is made[0] for _, s in seen)
+
+
+def test_watch_rebuilds_a_repaired_module_and_its_importers_only(monkeypatch, tmp_path):
+    # q895: every repair cost a new run and a new 40 min wait for slots
+    import threading
+    from p2mlib import leaninfo
+    ws = tmp_path / 'ws'
+    d = ws / 'Solutions' / 'F'
+    d.mkdir(parents=True)
+    (d / 'A.lean').write_text('bad\n')
+    (d / 'B.lean').write_text('b\n')
+    (d / 'C.lean').write_text('import Solutions.F.A\n')
+    (d / 'Main.lean').write_text('import Solutions.F.B\nimport Solutions.F.C\n')
+    calls = []
+
+    def repair():
+        (d / 'A.new').write_text('good\n')
+        os.utime(d / 'A.new', (1, 2_000_000_000))
+        os.replace(d / 'A.new', d / 'A.lean')
+
+    def fake(path, module, olean, ilean, ws=None, **k):
+        calls.append(module.rsplit('.', 1)[-1])
+        if 'bad' in open(path).read():
+            threading.Timer(0.2, repair).start()
+            return False, 1.0, ['A.lean:1:0: error: bad']
+        open(olean, 'w').close()
+        return True, 1.0, []
+    monkeypatch.setattr(leaninfo, 'build_module', fake)
+    ok, lines = B.build(str(ws), 'F', 'Main', watch=1, poll=0.05)
+    assert ok and sorted(calls) == ['A', 'A', 'B', 'C', 'Main'], (calls, lines)
+
+
+def test_watch_ends_when_no_repair_comes(monkeypatch, tmp_path):
+    from p2mlib import leaninfo
+    ws = _port(tmp_path)
+    monkeypatch.setattr(leaninfo, 'build_module', lambda *a, **k: (False, 1.0, ['x:1:0: error: bad']))
+    ok, _ = B.build(ws, 'F', 'Main', watch=0.005, poll=0.05)
+    assert not ok
