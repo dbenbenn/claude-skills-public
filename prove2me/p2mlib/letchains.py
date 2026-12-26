@@ -85,53 +85,8 @@ def _chain(s, i):
     return None
 
 
-_FUN = re.compile(r"(?<![\w.'!?])refine \(\s*fun \((\w+) :")
-
-
-def _closing(s, i):
-    """The index of the parenthesis closing the one opened just before `i`, or None."""
-    depth = 0
-    while i < len(s):
-        j = _skip(s, i)
-        if j > i:
-            i = j
-            continue
-        if s[i] in _OPEN:
-            depth += 1
-        elif s[i] in _CLOSE:
-            if depth == 0:
-                return i if s[i] == ')' else None
-            depth -= 1
-        i += 1
-    return None
-
-
-def flatten_fun(text, min_lets=MIN_LETS):
-    """`text` with every `refine (fun (x : T) ↦ let …; body) ?_` of at least `min_lets` `let`s written as
-    `refine (fun (x : T) ↦ by (let …; exact (body))) ?_`: a chain under a term-mode `fun` times out on the
-    verifier (q895, ec_U184497_8; q903, Peel.pick_gates), the same steps as tactics do not."""
-    out, at = [], 0
-    for m in _FUN.finditer(text):
-        if m.start() < at:
-            continue
-        end = _closing(text, m.end())
-        arrow = re.compile(r'\s*(?:↦|=>)[ ]*').match(text, end + 1) if end is not None else None
-        got = _chain(text, arrow.end()) if arrow else None
-        if not got or got[0] < min_lets or not re.match(r'\s*\?_[ ]*(?:\n|\Z)', text[got[2] + 1:]):
-            continue
-        n, body, close, left = got
-        first = arrow.end() + len(text[arrow.end():]) - len(text[arrow.end():].lstrip())
-        pad = '\n' + ' ' * left
-        own = '\n' + ' ' * (body - (text.rfind('\n', 0, body) + 1)) if '\n' in text[body:close] else ''
-        out += [text[at:arrow.end()].rstrip(), ' by (', pad, text[first:body], 'exact (', own, text[body:close], '))']
-        at = close
-    return ''.join(out) + text[at:]
-
-
 def flatten(text, min_lets=MIN_LETS):
-    """`text` with every `exact (let …; body)` of at least `min_lets` `let`s written as `(let …; exact (body))`,
-    and those under a `refine (fun … ↦ …) ?_` too (flatten_fun)."""
-    text = flatten_fun(text, min_lets)
+    """`text` with every `exact (let …; body)` of at least `min_lets` `let`s written as `(let …; exact (body))`."""
     out, at = [], 0
     for m in _HEAD.finditer(text):
         if m.start() < at:
