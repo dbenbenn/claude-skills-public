@@ -11,6 +11,8 @@ CASES = [
     ('ACCEPTED', None, 'accepted'),
     ('SKETCH_ACCEPTED', None, 'accepted'),
     ('ERROR', "Failed to materialize the target's dependencies: Module compilation timed out after 300s.", 'transient'),
+    # q895, 2026-12-26: read as a refusal, it stopped two proofs
+    ('ERROR', 'Infrastructure fault: judging was interrupted repeatedly before completing. Retry your submission unchanged.', 'transient'),
     ('ERROR', "Failed to resolve platform imports: DB error looking up import 'Definitions.Def_OAIErdos3B010': "
               "<ConnectionTerminated error_code:0, last_stream_id:19999, additional_data:None>", 'transient'),
     ('ERROR', 'Verification timed out after 300s', 'own_timeout'),
