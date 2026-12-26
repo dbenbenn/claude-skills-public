@@ -109,3 +109,53 @@ def test_wrap_long_lines_never_breaks_directly_in_a_have_value():
         line = 'lemma m : P := @h %s %s' % (val, '(' + ' '.join(['(g a)'] * 4000) + ')')
         out, left = wrap_long_lines(line, limit=20000, width=1500)
         assert left == [] and val in out, kw
+
+
+def _block_columns(out):
+    """(column of the first tactic, columns of the tactics after a `;` or `|`) of the one `by have` block in `out`."""
+    rows = out.split('\n')
+    first = next(r.index('have ec_h') for r in rows if 'have ec_h' in r)
+    later = [r.index(t) for r in rows for t in ('first | exact ec_h', 'done') if t in r]
+    return first, later
+
+
+def test_wrap_long_lines_keeps_a_later_tactic_right_of_its_block():
+    # q900, 2026-12-26 (OAIQ895SHA403, 408 and 388): `((by have ec_h := (huge); first | exact ec_h | (done)))` was broken
+    # inside `(huge)`, which is allowed, and `first` came out left of `have`: "unexpected identifier; expected ')'"
+    from p2mlib.leantext import wrap_long_lines
+    huge = '(' + ' '.join('(f%d x)' % i for i in range(3000)) + ')'
+    for lead in (400, 900, 1400):
+        line = 'theorem t : g (h ' + 'a' * lead + ' ((by have ec_h := (k ' + huge + '); first | exact ec_h | (done)) z)) := q'
+        out, left = wrap_long_lines(line, limit=20000, width=1500)
+        assert left == [] and '\n' in out
+        assert ' '.join(x.strip() for x in out.split('\n')) == line      # only the white space changed
+        first, later = _block_columns(out)
+        assert len(later) == 2 and all(c >= first for c in later), (lead, first, later)
+    # not in brackets at all: the same block as the whole proof of a one-line lemma
+    line = 'theorem t : ' + 'p' * 700 + ' := by have ec_h := (k ' + huge + '); first | exact ec_h | (done)'
+    first, later = _block_columns(wrap_long_lines(line, limit=20000, width=1500)[0])
+    assert all(c >= first for c in later)
+
+
+def test_wrap_long_lines_leaves_a_block_alone_that_is_right_already():
+    # the padding is only for lines that need it: files measured or published before keep their bytes
+    from p2mlib.leantext import wrap_long_lines
+    huge = '(' + ' '.join('(f%d x)' % i for i in range(3000)) + ')'
+    line = 'theorem t : g (by have ec_h := (k ' + huge + '); first | exact ec_h | (done)) := q'
+    out, _ = wrap_long_lines(line, limit=20000, width=1500)
+    assert all(r.startswith('    ') and not r.startswith('     ') for r in out.split('\n')[1:])
+
+
+def test_wrap_long_lines_never_breaks_between_the_tactics_of_a_bracket():
+    # q900, the same three bundles: `first | exact ec_h | ((skip); (try …); (try …))`; the bracket holds no `by`, so it
+    # counted as a term and was broken after a `;`: "unexpected token '('; expected ')'"
+    from p2mlib.leantext import wrap_long_lines
+    tail = '((skip); (try unfold %s at ec_h); (try delta c at ec_h); exact ec_h)' % ' '.join(['Aa.b'] * 40)
+    huge = '(' + ' '.join('(f%d x)' % i for i in range(3000)) + ')'
+    for lead in range(0, 3000, 97):
+        line = 'theorem t : g (h ((by have ec_h := (%s); first | exact ec_h | %s) %s)) := q' % ('a' * lead, tail, huge)
+        out, left = wrap_long_lines(line, limit=20000, width=1500)
+        assert left == [] and tail in out, lead
+    # an argument of a tactic in such a bracket is not moved left of the tactic either
+    line = 'theorem t : p := by (skip; exact f %s)' % huge
+    assert 'by (skip; exact f (' in wrap_long_lines(line, limit=20000, width=1500)[0]

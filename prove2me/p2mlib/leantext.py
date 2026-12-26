@@ -643,37 +643,93 @@ def wrap_long_lines(text, limit=LONG_LINE, width=WRAP_WIDTH, indent='    '):
     `:= by exact (by …; exact (huge term))`, a whole line left as it was until then).
     Returns (text, [1-based line numbers of long lines still over `limit`]): every one, since 2026-12-16 (it
     listed only those with a column-sensitive construct, and 92 carve files kept 20k-43k-character lines
-    unreported, e.g. a generated `attribute [-simp] a b c ...` of 355 names)."""
+    unreported, e.g. a generated `attribute [-simp] a b c ...` of 355 names).
+    `indent` is spaces; a continuation gets more of them when it would break a block it stands in (_wrap_line)."""
     lines = text.split('\n')
     if all(len(x) <= limit for x in lines):
         return text, []
     code = code_only(text.replace(' ', _SPACE))     # a real code space stays _SPACE; literal text blanks to ' '
-    out, left, stack, pos = [], [], [], 0           # stack: [bracket, tainted]
+    out, left, stack, pos = [], [], [], 0           # stack: brackets open at the line's start, outermost first
     for no, line in enumerate(lines, 1):
         cl = code[pos:pos + len(line)]
         pos += len(line) + 1
-        long_ = len(line) > limit
-        marks = {m.start() for m in _POSITIONAL.finditer(cl.replace(_SPACE, ' '))} if long_ else set()
-        start, buf = 0, []
-        for i, ch in enumerate(cl):
-            if i in marks and stack:
-                stack[-1][1] = True
-            if ch in _WRAP_OPEN or ch in _OTHER_OPEN:
-                stack.append([ch, False])
-            elif ch in _WRAP_CLOSE or ch == '}':
-                if stack:
-                    stack.pop()
-            elif (long_ and ch == _SPACE and stack and stack[-1][0] in _WRAP_OPEN and not stack[-1][1]
-                  and i + 1 < len(cl) and cl[i + 1] != _SPACE and i - start >= width
-                  and (cl[i + 1] in _WRAP_OPEN or i - start >= 2 * width)):
-                buf.append(line[start:i])
-                start = i + 1
-        if buf:
-            pieces = buf + [line[start:]]
-            out.append(('\n' + indent).join(pieces))
-        else:
-            pieces = [line]
-            out.append(line)
+        pieces, after, bad = _wrap_line(line, cl, stack, len(line) > limit, width, indent, False)
+        if bad:
+            pieces, after, _ = _wrap_line(line, cl, stack, True, width, indent, True)
+        stack = after
+        out.append('\n'.join(pieces))
         if any(len(x) > limit for x in pieces):
             left.append(no)
     return '\n'.join(out), left
+
+
+_BLOCK_WORDS = ('by', 'do', 'calc', 'where')        # the block's column is that of the token after the word
+# a bracket opened right after one of these holds tactics: `by (…; …)`, `first | … | (…; …)`, `try (…)`
+_TACTIC_BEFORE = {'by', ';', '|', '<;>', 'first', 'try', 'repeat', 'all_goals', 'any_goals', 'focus', '·'}
+_WRAP_TOKEN = re.compile(r"[^\s\x01()\[\]{}⟨⟩;|,]+|[;|,]")
+
+
+def _wrap_line(line, cl, stack, long_, width, indent, pad):
+    """One line for wrap_long_lines: (its pieces, the brackets open after it, whether a piece breaks a block).
+
+    A break inside a clean bracket moves everything after it to a new column, also what follows that bracket in an
+    enclosing `by` block, `have` value or list of alternatives. Lean wants a later tactic or `|` there at or right of
+    the block's column and an argument right of it: `(by have h := (huge); first | …)` broken inside `(huge)` failed at
+    `first`, "unexpected identifier; expected ')'" (q900 2026-12-26, OAIQ895SHA403, 408, 388). With `pad` each
+    continuation is indented past the columns of all the blocks it stands in. The caller asks for that only when the plain
+    indentation breaks one, so a line that was right keeps its bytes."""
+    stack = [[c, t, -1, -1, -1] for c, t in stack]  # [bracket, tainted, its block's column, its first `|`'s, its own]
+    base = [None, False, -1, -1, -1]                  # what stands in no bracket of this line
+    marks = {m.start(): m.group(1) for m in _POSITIONAL.finditer(cl.replace(_SPACE, ' '))} if long_ else {}
+    pieces, start, shift, bad, prev = [], 0, 0, False, ''
+    tokens = {m.end() - 1: m.group() for m in _WRAP_TOKEN.finditer(cl)} if long_ else {}
+    word_before, opened = '', False                 # the last token; a tactic bracket has just been opened
+    for i, ch in enumerate(cl):
+        top = stack[-1] if stack else base
+        col = i - start + shift
+        if pieces and not bad and ch not in _WRAP_CLOSE and ch != '}' and i and cl[i - 1] in (_SPACE, ' ', ';'):
+            if ch == '|':
+                bad = col < top[3]
+            elif prev == ';':
+                bad = col < top[2]
+            elif ch.isalnum() or ch in '@(⟨[{_"':   # an argument (or a keyword, where it does no harm)
+                bad = col <= top[2]
+        if i in marks:
+            if stack:
+                top[1] = True
+            word = marks[i]
+            if ch == '|':
+                top[3] = col if top[3] < 0 else top[3]
+            elif word in _BLOCK_WORDS:
+                j = i + len(word)
+                while j < len(cl) and cl[j] in (_SPACE, ' '):
+                    j += 1
+                top[2] = max(top[2], col + j - i)
+            else:
+                top[2] = max(top[2], col)
+        if long_ and ch == ';' and stack and not top[1]:        # only tactics (or a `have`, tainted) are separated so
+            top[1], top[2] = True, max(top[2], top[4])
+        if ch in _WRAP_OPEN or ch in _OTHER_OPEN:
+            tactic = long_ and ch == '(' and (word_before in _TACTIC_BEFORE or opened)
+            stack.append([ch, tactic, col + 1 if tactic else -1, -1, col + 1])
+            word_before, opened = '(', tactic
+        elif ch in _WRAP_CLOSE or ch == '}':
+            if stack:
+                stack.pop()
+        elif (long_ and ch == _SPACE and stack and stack[-1][0] in _WRAP_OPEN and not stack[-1][1]
+              and i + 1 < len(cl) and cl[i + 1] != _SPACE and i - start >= width
+              and (cl[i + 1] in _WRAP_OPEN or i - start >= 2 * width)):
+            pieces.append(' ' * (shift if pieces else 0) + line[start:i])
+            start = i + 1
+            shift = len(indent)
+            if pad:
+                shift = max([shift] + [max(e[2], e[3]) + 1 for e in [base] + stack])
+        if ch not in (_SPACE, ' '):
+            prev = ch
+            opened = opened and ch == '('
+        if i in tokens:
+            word_before = tokens[i]
+        elif ch in _WRAP_CLOSE:
+            word_before = ch
+    pieces.append(' ' * (shift if pieces else 0) + line[start:])
+    return pieces, [e[:2] for e in stack], bad
