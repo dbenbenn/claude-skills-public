@@ -4452,6 +4452,51 @@ def test_cli_extra_deps_adds_the_instance_no_record_shows(tmp_path):
         CLI.load_graph(dict(cfg, extra_deps={need: ['CD.IC.one_b']}))
 
 
+def _written(d):
+    return {os.path.relpath(os.path.join(r, f), d): open(os.path.join(r, f), encoding='utf-8').read()
+            for r, _, fs in os.walk(d) for f in fs}
+
+
+def test_cli_generate_in_several_processes_writes_the_same_files(g, plan, tmp_path, monkeypatch):
+    # q895: 12,500 files took 2.5 hours in one process, and every repair of the plan paid them again
+    CLI = _cli()
+    a, b = str(tmp_path / 'a'), str(tmp_path / 'b')
+    pat = [{'literal_old': 'theorem', 'literal_new': 'theorem'}, {'literal_old': 'NO SUCH TEXT', 'literal_new': 'x'}]
+    kinds = ('bundles', 'stubs', 'pieces')
+    one = C.generate(g, plan, a, kinds, None, (), True, pat)
+    many = CLI.generate(g, plan, b, kinds, None, (), True, pat, workers=3)
+    assert _written(a) == _written(b) and len(_written(a)) > 3
+    rel = lambda r, d: {k: sorted(map(str, ((x.replace(d, '') if isinstance(x, str) else x) for x in r[k]))) for k in r
+                        if k != 'sizes'}
+    assert rel(one, a) == rel(many, b) and many['patches_unused'] == ['NO SUCH TEXT']
+    assert {f.replace(a, ''): n for f, n in one['sizes'].items()} == {f.replace(b, ''): n for f, n in many['sizes'].items()}
+    # an error in a worker is the parent's
+    bad = [{'literal_old': 'theorem', 'literal_new': 'sorry theorem'}]
+    with pytest.raises(C.CarveError):
+        CLI.generate(g, plan, b, kinds, None, (), True, bad, workers=3)
+    # few files stay in this process; memory bounds the workers
+    monkeypatch.setattr(C, 'mem_available', lambda: 9 << 30)
+    monkeypatch.setattr(os, 'cpu_count', lambda: 32)
+    assert CLI.gen_workers(10) == 1 and CLI.gen_workers(5000) == 2
+
+
+def test_cli_generate_in_several_processes_sees_what_an_earlier_bundle_lost(g, tmp_path):
+    # each worker writes its bundles without the others' texts, so a bundle above one whose repair cut a local
+    # instance is written again: IC1 must emit zeroR itself, not activate a constant IC0 no longer declares
+    CLI = _cli()
+    P = _ic_plan(IC_DEFS | {IC_B + 'zeroR'}, {IC_B + 'oneR'})
+    P['bundles'] += [dict(P['bundles'][0], name='X%d' % i, nodes=[], imports=[]) for i in range(20)]   # IC0 and IC1 apart
+    P['bundles'].append(P['bundles'].pop(1))
+    a, b = str(tmp_path / 'a'), str(tmp_path / 'b')
+    C.generate(g, P, a, ('bundles',))
+    cut = re.search(r'^local instance zeroR_p1 .*$', open(a + '/lib/Def_IC0.lean').read(), re.M).group(0)
+    rep = {'Def_IC0.lean': [cut]}
+    C.generate(g, P, a, ('bundles',), repairs=rep)
+    CLI.generate(g, P, b, ('bundles',), None, repairs=rep, workers=3)
+    assert _written(a) == _written(b)
+    assert re.search(r'local instance zeroR_r\w+', open(b + '/lib/Def_IC1.lean').read())
+
+
 def _proves_plan(g, node='CD.main', name='Pub.main_theorem', **kw):
     P = C.make_plan(g, TARGETS, budget=0.05, piece_size=10**6, bundle_budget=0.005,
                     bundle_size=10**6, cost=C.size_costs(g, bytes_per_second=10000),

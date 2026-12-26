@@ -524,17 +524,124 @@ def warn_leaks(g, P, limit=30):
             print('  ... %d more (p2mlib.carve.instance_leaks)' % (len(lines) - limit))
 
 
+GEN_PARALLEL = 400           # from this many files on, `gen` works in several processes
+GEN_WORKERS = 6
+GEN_WORKER_BYTES = 4 << 30   # what a worker's copy of the graph's touched pages takes (q895: 16 GB graph)
+
+
+def gen_workers(n):
+    """How many processes `gen` of n files takes: each is a fork sharing the loaded graph."""
+    if n < GEN_PARALLEL:
+        return 1
+    return max(1, min(GEN_WORKERS, (os.cpu_count() or 1) // 2, C.mem_available() // GEN_WORKER_BYTES))
+
+
+_GEN = {}                    # what the forked workers read: not pickled
+
+
+def _gen_part(job):
+    what, names, out = job
+    g, n = _GEN['g'], (len(_GEN['g'].fallbacks), len(_GEN['g'].lost_instances))
+    r = C.generate(g, _GEN['plan'], out, what, names, *_GEN['args'], **_GEN['kw'])
+    return r, g.fallbacks[n[0]:], g.lost_instances[n[1]:]
+
+
+def _merge_gen(rs, patches):
+    """The results of several `C.generate` calls, as one's. A patch is used if any call used it."""
+    out = {k: [x for r in rs for x in r[k]] for k in
+           ('files', 'over_cap', 'patches_frozen', 'stale_repairs', 'frozen_drift', 'long_lines_left')}
+    out['sizes'] = {f: n for r in rs for f, n in r['sizes'].items()}
+    olds = [pt['literal_old'] for pt in patches]
+    idle = [set(r['patches_unused']) | {o for o, _ in r['patches_frozen']} for r in rs]
+    used = {o for o in olds if any(o not in i for i in idle)}
+    out['patches_frozen'] = [(o, f) for o, f in out['patches_frozen'] if o not in used]
+    frozen = {o for o, _ in out['patches_frozen']}
+    out['patches_unused'] = [o for o in olds if o not in used | frozen]
+    return out
+
+
+def generate(g, plan, out, kinds, names, *args, workers=None, **kw):
+    """C.generate, in several processes for a large plan (q895: 12,500 files took 2.5 hours in one). Same files:
+    a bundle's text depends on earlier ones only through a local instance their text lost
+    (`C.absent_instances`), so the bundles are written apart, each worker in its own folder, and those
+    above such a loss written again in plan order; statements and pieces read the finished bundles."""
+    from concurrent.futures import ProcessPoolExecutor
+    import multiprocessing
+    import shutil
+    bundles = [b['name'] for b in plan['bundles'] if 'bundles' in kinds and (names is None or b['name'] in names)]
+    rest = tuple(k for k in kinds if k != 'bundles')
+    nodes = [n for n in plan['nodes'] if rest and (names is None or n in names)]
+    workers = workers or gen_workers(len(bundles) + len(nodes) * len(rest))
+    if workers == 1:
+        return C.generate(g, plan, out, kinds, names, *args, **kw)
+    patches = args[2] if len(args) > 2 else kw.get('patches', ())
+    _GEN.update(g=g, plan=plan, args=args, kw=kw)
+    rs = []
+
+    def run(what, items, outs):
+        # blocks of neighbors, dealt round: neighbors share readings the graph caches, and no worker gets all the heavy ones
+        parts = [set() for _ in outs]
+        size = max(1, min(10, len(items) // (4 * len(outs))))
+        for i in range(0, len(items), size):
+            parts[i // size % len(outs)] |= set(items[i:i + size])
+        jobs = [(what, p, o) for p, o in zip(parts, outs) if p]
+        with ProcessPoolExecutor(len(jobs), mp_context=multiprocessing.get_context('fork')) as ex:
+            for r, fb, lost in ex.map(_gen_part, jobs):
+                rs.append(r)
+                g.fallbacks.extend(fb)
+                g.lost_instances.extend(lost)
+    sys.stdout.flush()
+    try:
+        if bundles:
+            tmp = [os.path.join(out, '.gen%d' % i) for i in range(workers)]
+            for d in tmp:
+                shutil.rmtree(d, ignore_errors=True)
+            run(('bundles',), bundles, tmp)
+            os.makedirs(os.path.join(out, 'lib'), exist_ok=True)
+            for r in rs:
+                for f in r['files']:
+                    os.replace(f, os.path.join(out, 'lib', os.path.basename(f)))
+                at = lambda f: os.path.join(out, 'lib', os.path.basename(f))
+                r.update(files=[at(f) for f in r['files']], over_cap=[at(f) for f in r['over_cap']],
+                         sizes={at(f): n for f, n in r['sizes'].items()})
+            for d in tmp:
+                shutil.rmtree(d, ignore_errors=True)
+            above = set()
+            for b in plan['bundles']:
+                f = os.path.join(out, 'lib', 'Def_%s.lean' % b['name'])
+                if above & set(b['imports']) or (os.path.exists(f) and C.absent_instances(
+                        g, plan, b['name'], open(f, encoding='utf-8').read())):
+                    above.add(b['name'])
+            again = {b['name'] for b in plan['bundles'] if above & set(b['imports'])} & set(bundles)
+            if again:
+                r = C.generate(g, plan, out, ('bundles',), again, *args, **kw)
+                for q in rs:                                  # the second writing counts
+                    for k in ('files', 'over_cap'):
+                        q[k] = [f for f in q[k] if f not in r['sizes']]
+                    q['sizes'] = {f: n for f, n in q['sizes'].items() if f not in r['sizes']}
+                    base = {os.path.basename(f) for f in r['sizes']}
+                    q['stale_repairs'] = [x for x in q['stale_repairs'] if x[0] not in base]
+                    q['long_lines_left'] = [x for x in q['long_lines_left'] if x[0] not in base]
+                    q['frozen_drift'] = [x for x in q['frozen_drift'] if x not in base]
+                rs.append(r)
+        if nodes:
+            run(rest, nodes, [out] * workers)
+    finally:
+        _GEN.clear()
+    return _merge_gen(rs, patches)
+
+
 def run_gen(cfg, g, P, kinds, names):
     """`gen`: write the plan's files (`names`: only those bundles and nodes); exits 1 on a file over the
     cap or a stale patch."""
     frozen_text = published_frozen(cfg, P, names) if 'bundles' in kinds else {}
     frozen_stubs = published_frozen_stubs(cfg, P, names) if 'stubs' in kinds else {}
     patches = json.load(open(os.path.expanduser(cfg['patches']))) if cfg.get('patches') else ()
-    r = C.generate(g, P, cfg['out'], kinds,
-                   names, cfg.get('external', ()), cfg.get('collapse_mathlib', True),
-                   patches, repairs=recorded_repairs(cfg), frozen_text=frozen_text,
-                   frozen_stubs=frozen_stubs, monomorphic=set(cfg.get('monomorphic', ())),
-                   target_stubs=target_stubs(cfg, P), noncomputable=bool(cfg.get('noncomputable')))
+    r = generate(g, P, cfg['out'], kinds,
+                 names, cfg.get('external', ()), cfg.get('collapse_mathlib', True),
+                 patches, repairs=recorded_repairs(cfg), frozen_text=frozen_text,
+                 frozen_stubs=frozen_stubs, monomorphic=set(cfg.get('monomorphic', ())),
+                 target_stubs=target_stubs(cfg, P), noncomputable=bool(cfg.get('noncomputable')))
     for f in r['files']:
         print('%9d  %s' % (r['sizes'][f], f))
     for f, c in r['stale_repairs']:
