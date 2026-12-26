@@ -287,6 +287,38 @@ def test_pieces_of_a_wave_are_measured_in_parallel_and_the_rest_in_order(tmp_pat
     assert set(json.load(open(m.times_path))) == {'bundle:A'} | {'piece:%s' % n for n in 'PQRS'}
 
 
+def test_the_bundles_and_statements_of_a_wave_compile_side_by_side(tmp_path, monkeypatch):
+    # q900 (2026-12-26): only pieces ran in parallel, so a batch of 300 ended with 100 statements one after the other
+    import threading
+    import time
+    names = 'BCDE'
+    plan = {'bundles': [{'name': 'A', 'imports': [], 'nodes': ['a']}] +
+            [{'name': n, 'imports': ['A'], 'nodes': [n.lower()]} for n in names],
+            'stubs': {}, 'pieces': {}, 'external': []}
+    M, m = _obj(tmp_path, plan)
+    monkeypatch.setattr(M, 'copy_published', lambda *a: None)
+    monkeypatch.setattr(M.leaninfo, 'olean_ok', os.path.exists)
+    for n in 'A' + names:
+        open(m.item_files('bundle', n)[0], 'w').write(('' if n == 'A' else 'import Definitions.Def_A\n') + 'def %s := 1\n' % n.lower())
+    live, peak, order, gate = [0], [0], [], threading.Lock()
+
+    def lean(args, cwd, env):
+        with gate:
+            live[0] += 1
+            peak[0] = max(peak[0], live[0])
+            order.append(os.path.basename(args[-1])[4:-5])
+        time.sleep(0.2)
+        with gate:
+            live[0] -= 1
+        open(args[args.index('-o') + 1], 'w').write('x')
+        return 0, '', 1.0, 100
+    monkeypatch.setattr(M, 'run_lean', lean)
+    m.edge_check = lambda item, env, force: {'imports': {}, 'false': [], 'restore': {}, 'file': 'f'}
+    m.jobs = 3
+    assert m.run_all(kinds=['bundle'])
+    assert order[0] == 'A' and sorted(order[1:]) == list(names) and peak[0] == 3
+
+
 def _chain(tmp_path, monkeypatch):
     """Bundles A <- B <- C <- D with sources, and .olean files compiled elsewhere from the same sources."""
     names = 'ABCD'

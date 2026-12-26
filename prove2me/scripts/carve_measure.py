@@ -68,7 +68,7 @@ the run (q149/oaiq-106).
 Each record also holds rss_mib, the run's own peak memory (os.wait4; run_lean): carve_pipeline holds a piece over
 PIECE_RSS_LIMIT back and splits it (q153 2026-11-08: the verifier's workers kill files peaking over ~7 GiB, and
 `import Mathlib` alone takes 6.5). A cached piece record without it, of RSS_REMEASURE_SECS or more, is measured
-again unless the verifier accepted the piece (publish/run_state.json). --jobs N measures the pieces of each wave N
+again unless the verifier accepted the piece (publish/run_state.json). --jobs N measures the items of each wave N
 at a time (nothing imports a piece; the lean-cap wrapper queues the Lean runs); everything else stays in order,
 but for the bundles and statements whose imports --take-oleans supplied.
 
@@ -290,7 +290,7 @@ def read_text_deps(path):
 
 
 class Measure:
-    jobs = 1        # --jobs: pieces of one wave measured at once (nothing imports a piece); Lean's own cap queues them
+    jobs = 1        # --jobs: items of one wave measured at once (none rests on another); Lean's own cap queues them
 
     def __init__(self, cfg_path, d=None):
         self.cfg = CLI.load_config(cfg_path)
@@ -355,7 +355,7 @@ class Measure:
         return {'secs': round(cpu, 1), 'rss_mib': rss, 'ok': rc == 0 and not errs, 'errors': errs[:8],
                 'axioms': [l for l in o.split('\n') if 'depends on axioms' in l]}, o
 
-    # -- parallel pieces: one lock serializes everything but the Lean runs themselves (run() lets it go)
+    # -- parallel items: one lock serializes everything but the Lean runs themselves (run() lets it go)
     def _par(self):
         if not hasattr(self, '_lock'):
             self._lock, self._tls = threading.Lock(), threading.local()
@@ -821,8 +821,9 @@ class Measure:
             for item in gone:
                 print('%-9s %6s   not generated, skipped: %s' % ('piece', '-', item.split(':', 1)[1]), flush=True)
             todo = [i for i in todo if i not in gone]
-            serial = [i for i in todo if not i.startswith('piece:') or self.jobs <= 1]
-            par = [i for i in todo if i not in serial]
+            # nothing in a wave rests on another item of it, bundles and statements included (q900)
+            serial = todo if self.jobs <= 1 else []
+            par = [] if serial else todo
             for item in serial:
                 if not self.one(item, env, force, repair, edges, drop)['ok']:
                     ok = False
