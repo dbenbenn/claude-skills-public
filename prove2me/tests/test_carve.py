@@ -2887,6 +2887,22 @@ def test_a_reemitted_local_instance_brings_back_the_earlier_ones_it_used_first(g
     assert z and o and z.start() < o.start() < sec.index('theorem one_b'), sec
 
 
+def test_a_local_instance_behind_an_in_prefix_is_one():
+    # q895: `set_option maxHeartbeats 2000000 in / private local instance : Nonempty (c.Slot × Slice c)` in bundle
+    # 1180 was not put back in force in 1224 ("failed to synthesize")
+    import types
+    for pre in (b'', b'set_option maxRecDepth 4000000 in\nset_option maxHeartbeats 2000000 in\n', b'omit [Foo X] in\n',
+                b'open scoped Classical in\n'):
+        t = pre + b'private local instance : Nonempty (c.Slot) := by\n  exact x'
+        info = types.SimpleNamespace(text_bytes=t)
+        c = types.SimpleNamespace(start=types.SimpleNamespace(byte=0), end=types.SimpleNamespace(byte=len(t)))
+        is_inst, at = C._local_instance(info, c)
+        assert is_inst and t[:at].endswith(b'local instance'), t
+        t = pre + b'lemma a : b := by\n  let c := in_x; local instance'
+        info.text_bytes, c.end.byte = t, len(t)
+        assert C._local_instance(info, c) == (False, None)
+
+
 def _ic_plan(nodes0, nodes1):
     return {'bundles': [{'name': 'IC0', 'nodes': sorted(nodes0), 'imports': []},
                         {'name': 'IC1', 'nodes': sorted(nodes1), 'imports': ['IC0']}],

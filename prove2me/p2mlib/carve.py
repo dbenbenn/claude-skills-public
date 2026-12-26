@@ -374,8 +374,12 @@ def _scoped_attribute(text):
 # `noncomputable private`, so no `private noncomputable instance` was taken for one)
 MODIFIERS = rb'(?:(?:private|protected|public|noncomputable|unsafe|partial|nonrec)\s+)*'
 
-# a `local instance` command, anonymous when the next token opens its binders or type
-LOCAL_INSTANCE = re.compile(rb'(?:/--.*?-/\s*)?(?:@\[[^\]]*\]\s*)?' + MODIFIERS +
+# what may stand before a declaration in its command: `set_option maxHeartbeats 2000000 in`, `omit [Foo X] in`
+IN_PREFIX = rb'(?:(?:set_option|omit|include|open|open\s+scoped)\s[^\n]*?\sin\s+)*'
+
+# a `local instance` command, anonymous when the next token opens its binders or type (q895: a `set_option … in
+# private local instance : Nonempty (c.Slot × Slice c)` was none, and its users in a later bundle went without it)
+LOCAL_INSTANCE = re.compile(IN_PREFIX + rb'(?:/--.*?-/\s*)?(?:@\[[^\]]*\]\s*)?' + MODIFIERS +
                             rb'local\s+instance(?:\s*\(priority\s*:=[^)]*\))?', re.S)
 
 
@@ -3865,7 +3869,7 @@ def _global_instance(g, k):
     info = g.infos[nd.module]
     c = info.commands[nd.cmd]
     head = info.text_bytes[c.start.byte:c.end.byte][:400].decode('utf-8', 'ignore')
-    return not re.match(r'\s*(?:/--.*?-/\s*)?(?:@\[[^\]]*\]\s*)?' + MODIFIERS.decode() +
+    return not re.match(r'\s*' + IN_PREFIX.decode() + r'(?:/--.*?-/\s*)?(?:@\[[^\]]*\]\s*)?' + MODIFIERS.decode() +
                         r'(?:local|scoped)\b', head, re.S)
 
 
