@@ -250,3 +250,42 @@ def test_declaration_graph_shares_its_names(tmp_path):
     a, b = consts['A.a'], consts['A.b']
     assert a['t'] == ['A.b'] and a['v'] == ['A.c'] and a['r'] == [1, 0, 2, 0]
     assert a['v'][0] is b['v'][0] and a['t'][0] is b['n'] and a['m'] is b['m'] and a['k'] is b['k']
+
+
+def test_reading_the_modules_keeps_no_reading(monkeypatch):
+    """`carve.py graph` reads the modules only to fill the cache; the graph loads them afterwards. It held every
+    reading in its futures while the graph loaded each one again: 53 GB for q897's 14157 modules."""
+    import gc
+    import weakref
+    alive = []
+
+    class Reading:
+        pass
+
+    def read(src, m, *a, **k):
+        r = Reading()
+        alive.append(weakref.ref(r))
+        return r
+    monkeypatch.setattr(C, 'module_info', read)
+    monkeypatch.setattr(C, 'module_info_cached', lambda src, m, *a, **k: m == 'M3')
+    said, most = [], [0]
+
+    def say(line):
+        said.append(line)
+        gc.collect()
+        most[0] = max(most[0], sum(r() is not None for r in alive))
+    C.read_modules('src', ['M%d' % i for i in range(20)], 2, say)
+    assert len(said) == 20 and said[-1].startswith('LeanInfo 20/20 ')
+    assert len(alive) == 19                         # M3 is in the cache: not even parsed
+    assert most[0] <= 3
+
+
+def test_equal_scopes_of_a_module_are_one_object():
+    """The `open`s and enclosing sections of a module's commands are mostly equal: kept once each."""
+    p = {'line': 1, 'col': 0, 'byte': 0}
+    c = lambda: {'kind': 'k', 'start': p, 'end': p, 'namespace': 'N', 'opens': ['A.' + 'B', 'C'], 'attrs': [],
+                 'names': [], 'context': [{'opener': 'namespace N', 'cmds': ['open A']}]}
+    i = L.parse({'file': 'f', 'mode': 'parse', 'messages': [], 'commands': [c(), c()]})
+    a, b = i.commands
+    assert a.opens == ['A.B', 'C'] and a.opens is b.opens
+    assert a.context == [('namespace N', ['open A'])] and a.context is b.context

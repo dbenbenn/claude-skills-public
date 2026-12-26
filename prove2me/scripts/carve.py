@@ -748,12 +748,7 @@ def main(argv):
         # LeanInfo elaborates each module (about its compile time): in parallel, `jobs` at a time
         # (default 3; the lean-cap wrapper bounds it anyway); results are cached, so a rerun only
         # reads the cache
-        from concurrent.futures import ThreadPoolExecutor, as_completed
-        with ThreadPoolExecutor(int(cfg.get('jobs', 3))) as ex:
-            futs = {ex.submit(C.module_info, cfg['src'], m): m for m in mods}
-            for i, f in enumerate(as_completed(futs)):
-                f.result()
-                print('LeanInfo %d/%d %s' % (i + 1, len(mods), futs[f]), flush=True)
+        C.read_modules(cfg['src'], mods, int(cfg.get('jobs', 3)), lambda x: print(x, flush=True))
         g = load_graph(cfg)
         print('%d modules, %d declaration nodes' % (len(g.modules), len(g.nodes)))
         report_fallbacks(g)

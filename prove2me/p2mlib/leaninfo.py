@@ -257,10 +257,12 @@ def _pos(j):
 
 def parse(data, text_bytes=b''):
     """An Info from LeanInfo's JSON (a dict)."""
-    cmds = [Command(i, c['kind'], _pos(c['start']), _pos(c['end']), c['namespace'], c['opens'],
+    scopes = {}                                 # equal opens / enclosing sections: one object (not changed later)
+    one = lambda x: scopes.setdefault(repr(x), x)
+    cmds = [Command(i, c['kind'], _pos(c['start']), _pos(c['end']), c['namespace'], one(c['opens']),
                     c['attrs'], c['names'], c.get('inner_kind'), (c.get('decl_kind') or '').rsplit('.', 1)[-1] or None,
                     _pos(c['value_start']) if c.get('value_start') else None,
-                    [(x['opener'], x['cmds']) for x in c.get('context') or []],
+                    one([(x['opener'], x['cmds']) for x in c.get('context') or []]),
                     [(_pos(x['start']), _pos(x['end'])) for x in c.get('ids') or []],
                     c.get('idents'), c.get('heads'), c.get('binders'), c.get('doc'), c.get('private'),
                     c.get('resolved'), c.get('insts'), c.get('sig_insts'), c.get('inst_keys'),

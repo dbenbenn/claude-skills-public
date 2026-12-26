@@ -212,6 +212,21 @@ def module_info_cached(src_root, m, ws=None):
                               options=leaninfo.BUILD_OPTIONS)
 
 
+def read_modules(src_root, mods, jobs, say=print):
+    """Fill the LeanInfo cache for `mods`, `jobs` at a time. No reading is kept: loading the graph reads them
+    again, and holding them here too doubled its memory (q897)."""
+    from concurrent.futures import ThreadPoolExecutor, as_completed
+
+    def one(m):
+        if not module_info_cached(src_root, m):
+            module_info(src_root, m)
+    with ThreadPoolExecutor(jobs) as ex:
+        futs = {ex.submit(one, m): m for m in mods}
+        for i, f in enumerate(as_completed(futs)):
+            f.result()
+            say('LeanInfo %d/%d %s' % (i + 1, len(mods), futs[f]))
+
+
 def compile_file(path, module, olean_dir, ws=None, timeout=3000):
     """Compile one file with `lake env lean`, its imports found in olean_dir first; with `module`,
     write its .olean there so later files can import it (the tests' stand-in for publishing).
