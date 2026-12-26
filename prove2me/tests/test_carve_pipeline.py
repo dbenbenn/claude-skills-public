@@ -1203,7 +1203,7 @@ def test_changed_parents_rerun_only_what_prepares_the_publisher(env):
     run(env, *ARGS, '--stop-after', 'publish_prep')
     p = json.load(open(env.dir / 'pipeline.json'))
     parents = [{'plan': '/x/plan.json', 'state': '/x/run_state.json'}]
-    p['config_set'] = {**(p.get('config_set') or {}), 'parents': parents}
+    p['config_set'] = {**(p.get('config_set') or {}), 'parents': parents, 'template_forced': ['A.b']}
     json.dump(p, open(env.dir / 'pipeline.json', 'w'))
     env.log.write_text('')
     r = run(env, '--stop-after', 'publish_prep')
