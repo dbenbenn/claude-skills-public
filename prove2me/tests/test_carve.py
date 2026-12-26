@@ -5519,3 +5519,31 @@ def test_an_attribute_naming_a_lifted_proof_goes_with_its_owner(g):
         if 'warmTagged._proof_1' in t:
             tagged.append(x['name'])
     assert tagged == [x['name'] for x in q['bundles'] if 'CD.Warm.warmTagged' in x['nodes']]
+
+
+def test_a_reused_lifted_proof_is_an_edge_to_its_owner(g):
+    # q685 2026-12-26: WriterFactsAtCandidate v3's private `writerFactsWarmAt…` definitions are named by nothing;
+    # they stand first so that the file's aux-lemma cache holds their lifted proofs, which the stated definitions
+    # then reuse (150/184 s -> 117/96 s). DeclGraph entered `warmUp._proof_1` without an edge to warmUp, so the
+    # carver dropped the warm-up, and in a pruned bundle the numbers of the later `_proof_N` shift as well
+    up = '_private.CarveDev.Warm.0.CD.Warm.warmUp'
+    assert up in g.nodes['CD.Warm.warmUser'].deps
+    # a public warm-up (toy D's toyD0): its lifted proof's owner is a public name no node lists, so only DeclGraph's
+    # owner edge keeps it (without it a pruned bundle dropped toyD0, and toyD1's `_proof_N` were numbered anew)
+    assert 'CD.Warm.warmPub' in g.nodes['CD.Warm.warmPubUser'].deps
+    q = C.make_plan(g, ['CD.Warm.warmPubUser_val'], budget=0.05, piece_size=10**6, bundle_budget=1e9,
+                    bundle_size=10**9, cost=C.size_costs(g, bytes_per_second=10000), bundle_prefix='V')
+    kept = {k for b in q['bundles'] for k in b['nodes']}
+    assert 'CD.Warm.warmPub' in kept
+    assert 'CD.Warm.warmThm' not in g.nodes['CD.Warm.warmDef'].deps    # never from a definition to a theorem
+    p = C.make_plan(g, ['CD.Warm.warmUser_val'], budget=0.05, piece_size=10**6, bundle_budget=1e9,
+                    bundle_size=10**9, cost=C.size_costs(g, bytes_per_second=10000), bundle_prefix='W')
+    at = {k: i for i, b in enumerate(p['bundles']) for k in b['nodes']}
+    assert up in at and at[up] <= at['CD.Warm.warmUser']      # kept, in the user's bundle or an earlier one
+
+
+@pytest.mark.lean
+def test_a_warm_up_and_its_user_compile_in_publish_order(g, tmp_path):
+    p = C.make_plan(g, ['CD.Warm.warmUser_val'], budget=0.05, piece_size=10**6, bundle_budget=1e9,
+                    bundle_size=10**9, cost=C.size_costs(g, bytes_per_second=10000), bundle_prefix='W')
+    _compile_in_publish_order(g, p, tmp_path)

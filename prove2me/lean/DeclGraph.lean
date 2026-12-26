@@ -55,6 +55,12 @@ def valueConsts : ConstantInfo → Array Name
   | .inductInfo i => i.ctors.toArray
   | _ => #[]
 
+/-- `X` for a lifted proof `X._proof_N` (the last such component), else none. -/
+def proofOwner : Name → Option Name
+  | .str p s => if s.startsWith "_proof_" then some p else proofOwner p
+  | .num p _ => proofOwner p
+  | .anonymous => none
+
 /-- The universe parameters a level mentions bare (`u`, `u+1`) / at all. -/
 def bareParams : Level → NameSet → NameSet
   | .param n, s => s.insert n
@@ -124,6 +130,16 @@ unsafe def main (args0 : List String) : IO UInt32 := do
       if keep u then acc := acc.insert u
       else if let some ci := env.find? u then
         work := (ci.type.getUsedConstants ++ valueConsts ci).toList ++ work
+        -- a lifted proof `X._proof_N` of another declaration X: an edge to X as well. Lean's aux-lemma
+        -- cache (per file, keyed by the proposition) makes a later declaration reuse X's lifted proof,
+        -- so X must stand before it in the same file for the names and numbers to come out as in the
+        -- module build; a text may also name `X._proof_N` itself (q685: `attribute [to_additive self]`,
+        -- warm-up definitions that nothing names, kept only to fill the cache)
+        -- (not from a definition to a theorem: that would pull the theorem's proof into a bundle; a
+        -- theorem's lifted proofs come from its statement, which a theorem using them imports anyway)
+        if let some x := proofOwner u then
+          let isThm (n : Name) := match env.find? n with | some (.thmInfo _) => true | _ => false
+          if x != self && keep x && isProj x && (!isThm x || isThm self) then acc := acc.insert x
     return acc.toList.toArray.qsort Name.lt
   -- a theorem two project modules declare (imported together: their types agree): each module's
   -- own copy, the environment's module (`modOf`) included, whose copy the environment may have

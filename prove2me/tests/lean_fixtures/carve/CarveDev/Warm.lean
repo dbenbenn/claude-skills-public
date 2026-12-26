@@ -30,4 +30,11 @@ def warmReal (n : Nat) : Nat := n + 1
 
 theorem warmReal.proof_1 (n : Nat) : n < warmReal n := Nat.lt_succ_self n
 
+/-- A public warm-up (as toy D's `toyD0`): `warmPubUser` reuses `warmPub._proof_1`, whose owner is a public name. -/
+def warmPub (n : Nat) : Fin (n + 19) := ⟨n, by omega⟩
+
+def warmPubUser (n : Nat) : Fin (n + 19) := ⟨n, by omega⟩
+
+theorem warmPubUser_val (n : Nat) : (warmPubUser n).val = n := rfl
+
 end CD.Warm

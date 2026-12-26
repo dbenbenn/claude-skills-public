@@ -332,6 +332,8 @@
 {"i":false,"k":"def","m":"CarveDev.SimpRflA","n":"CD.SR.g","p":false,"r":[12,0,12,30],"s":false,"t":[],"u":[],"v":[]}
 {"i":false,"k":"def","m":"CarveDev.Top","n":"CD.Aux.laterConst","p":false,"r":[44,0,44,25],"s":false,"t":[],"u":[],"v":[]}
 {"i":false,"k":"def","m":"CarveDev.Warm","n":"CD.Warm.warmDef","p":false,"r":[19,0,19,53],"s":false,"t":[],"u":[],"v":[]}
+{"i":false,"k":"def","m":"CarveDev.Warm","n":"CD.Warm.warmPub","p":false,"r":[33,0,34,53],"s":false,"t":[],"u":[],"v":[]}
+{"i":false,"k":"def","m":"CarveDev.Warm","n":"CD.Warm.warmPubUser","p":false,"r":[36,0,36,57],"s":false,"t":[],"u":[],"v":["CD.Warm.warmPub"]}
 {"i":false,"k":"def","m":"CarveDev.Warm","n":"CD.Warm.warmReal","p":false,"r":[28,0,29,37],"s":false,"t":[],"u":[],"v":[]}
 {"i":false,"k":"def","m":"CarveDev.Warm","n":"CD.Warm.warmTagged","p":false,"r":[21,0,22,56],"s":false,"t":[],"u":[],"v":[]}
 {"i":false,"k":"def","m":"CarveDev.Warm","n":"CD.Warm.warmUser","p":false,"r":[13,0,13,54],"s":false,"t":[],"u":[],"v":["_private.CarveDev.Warm.0.CD.Warm.warmUp._proof_2"]}
@@ -588,6 +590,7 @@
 {"i":false,"k":"theorem","m":"CarveDev.UnivMax","mu":["u","v"],"n":"CD.UM.maxOnly","p":true,"r":[12,0,12,77],"s":false,"t":[],"u":["u","v"],"v":[]}
 {"i":false,"k":"theorem","m":"CarveDev.UnivMax","mu":["v"],"n":"CD.UM.umTop","p":true,"r":[16,0,19,28],"s":false,"t":[],"u":["u","v"],"v":["CD.UM.bare","CD.UM.maxOnly"]}
 {"i":false,"k":"theorem","m":"CarveDev.UnivMax","n":"CD.UM.bare","p":true,"r":[14,0,14,66],"s":false,"t":[],"u":["u"],"v":[]}
+{"i":false,"k":"theorem","m":"CarveDev.Warm","n":"CD.Warm.warmPubUser_val","p":true,"r":[38,0,38,66],"s":false,"t":["CD.Warm.warmPubUser"],"u":[],"v":["CD.Warm.warmPubUser"]}
 {"i":false,"k":"theorem","m":"CarveDev.Warm","n":"CD.Warm.warmReal.proof_1","p":true,"r":[31,0,31,73],"s":false,"t":["CD.Warm.warmReal"],"u":[],"v":[]}
 {"i":false,"k":"theorem","m":"CarveDev.Warm","n":"CD.Warm.warmTagged_val","p":true,"r":[26,0,26,64],"s":false,"t":["CD.Warm.warmTagged"],"u":[],"v":["CD.Warm.warmTagged"]}
 {"i":false,"k":"theorem","m":"CarveDev.Warm","n":"CD.Warm.warmThm","p":true,"r":[17,0,17,73],"s":false,"t":[],"u":[],"v":[]}
