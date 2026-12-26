@@ -3334,6 +3334,40 @@ def test_a_piece_the_verifier_killed_for_memory_is_split_in_the_next_streaming_r
     assert split == [['split-piece', 'config.json', 'P0=2', '--skip-unsplittable']]
 
 
+def test_a_streaming_round_that_could_split_nothing_goes_on_measuring(env, monkeypatch):
+    # q895 (2026-12-26): the only piece to split was unsplittable, so no split restarted the run, yet the streaming
+    # measure ended at batch 33 of 112 as if one had: 2,480 statements were never compiled and 1,221 pieces failed on them
+    _overlap_carve(env, monkeypatch, pieces={'P0': (10, 40), 'P1': (40, 30)})
+    monkeypatch.setenv('STUB_UNSPLITTABLE', json.dumps(['P0']))
+    work = env.dir / 'carve_work'
+    for f in ('times.json', 'times.orig.json'):
+        t = json.load(open(work / f))
+        t['piece:P0'] = _tm(25, 8049)
+        (work / f).write_text(json.dumps(t))
+    assert run(env, *ARGS_NEW, '--stop-after', 'config').returncode == 0
+    p = json.load(open(env.dir / 'pipeline.json'))
+    (env.dir / 'pipeline.json').write_text(json.dumps(dict(p, stream_batch=1)))
+    r = run(env, '--publish', '--stop-after', 'measure')
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert 'unsplittable, sent once as they are: P0' in r.stdout
+    assert 'batch 6/6 measured' in r.stdout, r.stdout
+    measure = [c['argv'] for c in calls(env) if c.get('tool') == 'carve_measure']
+    assert '--only' not in measure[-1]          # the closing run
+
+
+def test_live_statements_without_an_olean_are_compiled_first(env, monkeypatch):
+    # q895: a live statement is in no batch, so when its .olean is missing every piece importing it fails
+    _overlap_carve(env, monkeypatch, pieces={'P0': (10, 20), 'P1': (10, 20)})
+    _run_state(env, {'bundle:B0': 'live', 'statement:P0': 'live', 'statement:P1': 'live', 'piece:P1': 'live'})
+    d = env.dir / 'olean' / 'Definitions'
+    d.mkdir(parents=True)
+    (d / 'Def_B0.olean').write_bytes(b'olean' + b'\0' * 83 + (96).to_bytes(8, 'little') + b'\0' * 64)
+    r = run(env, *ARGS_NEW, '--publish', '--stop-after', 'measure')
+    assert r.returncode == 0, r.stdout + r.stderr
+    first = [c['argv'] for c in calls(env) if c.get('tool') == 'carve_measure'][0]
+    assert first[first.index('--only') + 1] == 'statement:P0'       # P1's piece is live: nothing needs it
+
+
 def test_pieces_a_person_lists_to_try_over_memory_are_released_and_not_split_until_answered(env, monkeypatch):
     # dbenbenn 2026-11-09: "If you have available some largish unsplit proof, let's try submitting it to see if it
     # goes through". pipeline.json `try_over_memory` releases those pieces whatever their peak; a split waits for

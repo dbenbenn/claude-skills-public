@@ -2007,6 +2007,15 @@ class Pipeline:
         batches = [todo[i:i + n] for i in range(0, len(todo), n)]
         print('== measure: %d %s to measure in %d batch(es), each released as it passes'
               % (len(todo), 'item(s)' if 'piece' in kinds else 'bundle(s) and statement(s)', len(batches)), flush=True)
+        stale = self.live_without_olean(plan, order, todo, live)
+        if stale:
+            print('== measure: %d live bundle(s) and statement(s) that these import have no .olean here: compiled first'
+                  % len(stale), flush=True)
+            try:
+                self.run_cmds('measure', [self.tool('carve_measure', 'config.json', *self.measure_flags(),
+                                                    '--kinds', 'bundle,statement', '--only', ','.join(stale))])
+            except StepFailed as e:
+                print('== measure: some of them failed: %s' % str(e).splitlines()[0], flush=True)
         done, gates = set(), None
         for k, batch in enumerate(batches):
             try:
@@ -2051,6 +2060,26 @@ class Pipeline:
         self.run_cmds('measure', [self.tool('carve_measure', 'config.json', *self.measure_flags(),
                                             '--kinds', 'bundle,statement')])
         self.save()
+
+    def live_without_olean(self, plan, order, todo, live):
+        """The live bundles and statements that an item of `todo` imports, directly or through others, and whose .olean
+        is missing here, in publish order. No batch holds a live item, so its importers failed on the missing file
+        until the closing run (q895: 1,261 live statements, 1,221 failed pieces)."""
+        if not os.path.isdir(os.path.join(self.d, 'olean')):
+            return []               # nothing was ever measured here
+        from . import carve as CV, leaninfo
+        seen, walk = set(), list(todo)
+        while walk:
+            for y in order['deps'].get(walk.pop(), ()):
+                if y not in seen and y.split(':', 1)[0] in ('bundle', 'statement'):
+                    seen.add(y)
+                    walk.append(y)
+
+        def olean(x):
+            kind, n = x.split(':', 1)
+            m = ('Definitions', 'Def_' + n) if kind == 'bundle' else ('Theorems', 'Thm_' + CV.slug(CV.statement_name(plan, n)))
+            return os.path.join(self.d, 'olean', *m) + '.olean'
+        return [x for w in order['waves'] for x in w if x in seen and x in live and not leaninfo.olean_ok(olean(x))]
 
     def stream_sample_ready(self, plan, done):
         """Are STREAM_SAMPLE of the plan's bundles (or all) measured in this run, or live already?"""
@@ -3093,8 +3122,8 @@ class Pipeline:
             len(want), len(auto_mem), self.rss_limit(), len(server), ', '.join('%s into %d' % x for x in sorted(want.items())))
         print('== measure: ' + line, flush=True)
         self.calibrate_log([line])
-        self.split_pieces_locally(want, 'measure', 'measure: %s over the memory limit, split while streaming')
-        return True
+        # nothing splittable: no restart from `names` follows, so the measure must go on (q895: it ended at batch 33 of 112)
+        return bool(self.split_pieces_locally(want, 'measure', 'measure: %s over the memory limit, split while streaming'))
 
     def step_calibrate_pieces(self):
         """Overlap mode: the pieces, measured after the bundles and statements. A uniform overrun of several
