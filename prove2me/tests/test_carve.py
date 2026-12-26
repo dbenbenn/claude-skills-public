@@ -5418,6 +5418,24 @@ def test_a_variable_named_by_include_is_not_written_in_full():
     assert edits == [(i, i + 1, '_root_.A.W') for i in at[1:]]         # the class in `omit [W 1]` and the type are references
 
 
+def test_a_variable_named_by_include_is_never_gone():
+    # XTR.Lab.Keyed.block (q895): `include k scripts short` beside a theorem `scripts` the file does not have was cut to
+    # `include k short`, and the statement lost the hypothesis `scripts : Scripts source menu m`; `include hm` went whole
+    from types import SimpleNamespace as NS
+    text = b'include k scripts short\nomit [scripts 1]\n#check scripts'
+    at = [i for i in range(len(text)) if text[i:i + 7] == b'scripts']
+    g = C.Graph.__new__(C.Graph)
+    g.infos = {'M': NS(path='M', text_bytes=text)}
+    g.reading = lambda info, c, i: None
+    g.note_fallback = lambda info, c, i: None
+    g.resolve_lean = lambda tok, ns, opens, m: ['A.scripts']
+    cv = C.Carver.__new__(C.Carver)
+    cv.g = g
+    c = NS(index=0, namespace='A')
+    gone = [cv._gone('scripts', c, 'M', set(), [], idn={'name': 'scripts', 'role': 'ref', 'start': i, 'end': i + 7}) for i in at]
+    assert gone == [False, True, True]
+
+
 def test_an_open_private_in_head_becomes_aliases_or_goes(monkeypatch):
     # q685 pilot (2026-12-26): `open private toyPriv from Solutions.F.A in theorem …` kept its head verbatim
     # and the piece failed "unknown module Solutions.F.A"; the head now gets the command form's aliases

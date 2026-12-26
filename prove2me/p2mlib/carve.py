@@ -4726,6 +4726,8 @@ class Carver:
         reading: every project declaration it may name is gone; no guessing for fields of locals
         then (guessing dropped needed binders: Erdős 3 v2 B107, B167, B248)."""
         g = self.g
+        if idn is not None and _included_variable(g.infos[m], idn):
+            return False     # q895: `include k scripts short` beside a theorem `scripts`; a dropped variable is `dropped_vars`
         if idn is not None:
             r = g.reading(g.infos[m], c, idn)
             if r is not None:
