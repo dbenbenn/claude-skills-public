@@ -5698,6 +5698,8 @@ class Carver:
                     # `Option.some`; q135 VertexCover)
                     if not orig or not (orig == htxt or orig.endswith('.' + htxt)):
                         continue
+                    if orig.rpartition('.')[0].endswith('Config'):
+                        continue      # `decide +kernel`: a tactic's option is written by its bare name (q900)
                     now, k2 = g.lean_hits(htxt, ns, opens, lambda n: pubname(n) in have and n not in own)
                     if k2 or not now:
                         continue

@@ -5378,3 +5378,22 @@ def test_a_name_after_a_unary_operator_is_read_as_itself():
     assert r.head == ()                                               # a local under the operator
     r = g.reading(info, NS(index=2, short_kind='declaration', resolved=[[10, 12, 'A.W']]), W)
     assert (r.head, r.span) == (('A.W',), (10, 12))                    # `@W` or `.W`, recorded whole
+
+
+def test_a_tactics_option_is_not_written_in_full():
+    # OAIQ900ERH741 (q900): Lean reads the `kernel` of `decide +kernel` as DecideConfig.kernel; with a project `kernel` in
+    # the file it was pinned, `decide +_root_.….DecideConfig.kernel` failed and the `first` fell back to a 2M-heartbeat rfl
+    from types import SimpleNamespace as NS
+    text = b'theorem T : P := by decide +kernel; exact foo'
+    k, f = text.index(b'kernel'), text.index(b'foo')
+    ids = [{'name': 'kernel', 'role': 'ref', 'start': k, 'end': k + 6}, {'name': 'foo', 'role': 'ref', 'start': f, 'end': f + 3}]
+    c = NS(index=0, short_kind='declaration', names=['T'], idents=ids, start=NS(line=0, col=0, byte=0), namespace='',
+           resolved=[[k, k + 6, 'Lean.Parser.Tactic.DecideConfig.kernel'], [f, f + 3, 'Nat.foo']])
+    g = C.Graph.__new__(C.Graph)
+    g._readings, g._reading_size = {}, 0
+    g.is_project = lambda n: n.startswith('Pr.')
+    g.lean_hits = lambda tok, ns, opens, ok: (['Pr.' + tok], 0) if ok('Pr.' + tok) else ([], 0)
+    cv = C.Carver.__new__(C.Carver)
+    cv.g, cv.rename, cv._seen_at = g, {}, lambda n, m, c: False
+    edits = cv._pin_edits(NS(path='M', text_bytes=text), c, 'M', {'Pr.kernel', 'Pr.foo'}, [], len(text), set())
+    assert edits == [(f, f + 3, '_root_.Nat.foo')]
