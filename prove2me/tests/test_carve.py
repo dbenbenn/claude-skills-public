@@ -5399,6 +5399,25 @@ def test_a_tactics_option_is_not_written_in_full():
     assert edits == [(f, f + 3, '_root_.Nat.foo')]
 
 
+def test_a_variable_named_by_include_is_not_written_in_full():
+    # Por.Stage.trim (q900): `include S W H in lemma trimmer` names three variables; with an opened project `W` in the
+    # file it was written `include S _root_.….Igneous.W H in` ("invalid 'include', variable … has not been declared")
+    from types import SimpleNamespace as NS
+    text = b'include S W H in\nomit [W 1] in\nlemma T : W := foo'
+    at = [i for i in range(len(text)) if text[i:i + 1] == b'W']
+    ids = [{'name': 'W', 'role': 'ref', 'start': i, 'end': i + 1} for i in at]
+    c = NS(index=0, short_kind='in', names=['T'], idents=ids, start=NS(line=0, col=0, byte=0), namespace='', resolved=[])
+    g = C.Graph.__new__(C.Graph)
+    g._readings, g._reading_size = {}, 0
+    g.reading = lambda info, c, i: None
+    g.is_project = lambda n: True
+    g.lean_hits = lambda tok, ns, opens, ok: ([n for n in ('A.W', 'B.W') if ok(n)], 0)
+    cv = C.Carver.__new__(C.Carver)
+    cv.g, cv.rename, cv._seen_at = g, {}, lambda n, m, c: n == 'A.W'
+    edits = cv._pin_edits(NS(path='M', text_bytes=text), c, 'M', {'A.W', 'B.W'}, [], len(text), set())
+    assert edits == [(i, i + 1, '_root_.A.W') for i in at[1:]]         # the class in `omit [W 1]` and the type are references
+
+
 def test_an_open_private_in_head_becomes_aliases_or_goes(monkeypatch):
     # q685 pilot (2026-12-26): `open private toyPriv from Solutions.F.A in theorem …` kept its head verbatim
     # and the piece failed "unknown module Solutions.F.A"; the head now gets the command form's aliases

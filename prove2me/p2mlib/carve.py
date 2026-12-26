@@ -634,6 +634,15 @@ def _tactic_binder_name(info, idn):
     return re.search(r"(?<![\w.])split_ifs(?:\s+at(?:\s+[\w'⊢]+)+)?\s+with(?:\s+[\w'_]+)*\s+$", line) is not None
 
 
+def _included_variable(info, idn):
+    """Is identifier idn a variable that `include S W H` or `omit S` names? It is no reference, and Lean accepts no
+    qualified name there (q900: `include S W H in` beside an opened `Igneous.W`). An `omit [C a]` holds references."""
+    t = info.text_bytes
+    line = t[t.rfind(b'\n', 0, idn['start']) + 1:idn['start']].decode('utf-8', 'replace')
+    tail = re.search(r"(?<![\w.])(?:include|omit)\s([^\[\]()]*)$", line)
+    return tail is not None and 'in' not in tail[1].split()
+
+
 def last_component(text_bytes, a, b):
     """Byte range of the last component of the name written at [a, b) (`Space.size_eq` ->
     `size_eq`; a `«…»` component may contain dots)."""
@@ -2962,7 +2971,12 @@ def make_plan(g, targets, forced=(), budget=60.0, piece_size=700_000, bundle_bud
         return len({g.nodes[x].module for x in s})
 
     def promote():
+        # memo: what a theorem already passed weighs with its closure. Not the closure itself: kept for each of
+        # the 1.2 million theorems of q897's graph, those took over 100 GB
         over, memo = [], {}
+
+        def weigh(by, k):
+            return memo[k][by] if k in memo else by({k})
         for n in order:
             s = fresh(n)
             while pcost(s) > budget or psize(s) > piece_size or (piece_modules and mods(s) > piece_modules):
@@ -2986,10 +3000,10 @@ def make_plan(g, targets, forced=(), budget=60.0, piece_size=700_000, bundle_bud
                     if pcost(s) > budget or psize(s) > piece_size:
                         over.append(n)
                     break
-                k = max(cand, key=lambda k: (by(memo.get(k, {k})), k))
+                k = max(cand, key=lambda k: (weigh(by, k), k))
                 nodes.add(k)
                 s = fresh(n)
-            memo[n] = s
+            memo[n] = {pcost: pcost(s), psize: psize(s), mods: mods(s) if piece_modules else 0}
         return over
 
     over = promote()
@@ -5846,7 +5860,8 @@ class Carver:
         for i in c.idents or []:
             tok = i['name']
             if i['role'] != 'ref' or i['start'] >= body_end or tok.startswith('_root_.') or \
-                    any(i['start'] <= a < i['end'] for a in taken) or _tactic_binder_name(info, i):
+                    any(i['start'] <= a < i['end'] for a in taken) or _tactic_binder_name(info, i) or \
+                    _included_variable(info, i):
                 continue
             r = g.reading(info, c, i)
             if r is not None:
