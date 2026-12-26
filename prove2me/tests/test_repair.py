@@ -135,3 +135,23 @@ def test_a_local_notation_declared_twice_that_is_used_is_not_cut():
     assert R.repair(f.replace('theorem b : G 0', 'theorem b : keep 0'), [err(6, 0, msg)])[1] == \
         ['local notation (name := tw) "G" => keep']
     assert R.repair(f, [err(6, 0)])[1] == ['local notation (name := tw) "G" => keep']
+
+
+HIDING = 'import A\nsection\nattribute [-instance] _root_.N.a _root_.N.b\n  _root_.N.c\nattribute [-simp] _root_.N.s\ntheorem t : 1 = 1 := rfl\nend\n'
+
+
+def test_names_hidden_from_the_file_that_a_dropped_import_took_away_go_too():
+    # q901: `--drop-false-edges` replaced an import; the `attribute [-instance]` line still named 25 instances it brought
+    err = "x.lean:3:36: error(lean.unknownIdentifier): Unknown constant `_root_.N.b`"
+    assert R.hidden_names(HIDING, err) == ['_root_.N.a', '_root_.N.b', '_root_.N.c', '_root_.N.s']
+    cuts = R.hidden_cuts(HIDING, {'_root_.N.b', '_root_.N.s'})
+    new, applied, stale = R.apply_cuts(HIDING, cuts)
+    assert applied == cuts and not stale
+    assert new == 'import A\nsection\nattribute [-instance] _root_.N.a _root_.N.c\ntheorem t : 1 = 1 := rfl\nend\n'
+    # recorded cuts, made again on a file generated anew, change nothing more the second time
+    assert R.apply_cuts(new, cuts)[0] == new
+
+
+def test_hidden_names_are_left_alone_when_another_line_fails():
+    assert R.hidden_names(HIDING, "x.lean:6:0: error: Unknown constant `_root_.N.b`") == []
+    assert R.hidden_names(HIDING, "x.lean:3:36: error: unexpected token") == []

@@ -615,7 +615,8 @@ class Measure:
             r['key'] = k
             if r['ok'] or not repair:
                 break
-            rp = RP.repair(open(path, encoding='utf-8').read(), out, statement=(kind == 'statement'))
+            text = open(path, encoding='utf-8').read()
+            rp = RP.repair(text, out, statement=(kind == 'statement')) or (None if mod else self.unhide(n, text, out, env))
             if not rp:
                 break
             new, cut = rp
@@ -628,6 +629,22 @@ class Measure:
                 open(src, 'w', encoding='utf-8').write(sol_new)
             self.record(src, cut)
         return r
+
+    def unhide(self, n, text, out, env):
+        """(text, cuts) for a piece whose `attribute [-instance]`/`[-simp]` lines name constants its imports no longer
+        bring, all found by one probe file (`#check` of each); None when that is not the error."""
+        names = RP.hidden_names(text, out)
+        if not names:
+            return None
+        os.makedirs(self.edge_dir, exist_ok=True)
+        path = os.path.join(self.edge_dir, 'Hidden_%s.lean' % C.slug(n))
+        with open(path, 'w', encoding='utf-8') as f:
+            f.write(''.join(l + '\n' for l in text.split('\n') if l.startswith('import ')) +
+                    ''.join('#check @%s\n' % x for x in names))
+        said = self.run(path, None, env)[1]
+        gone = {'_root_.' + x.split('_root_.')[-1] for x in re.findall(r'Unknown (?:constant|identifier) `([^`]+)`', said)}
+        cuts = RP.hidden_cuts(text, gone)
+        return (RP.apply_cuts(text, cuts)[0], cuts) if cuts else None
 
     def module_olean(self, m):
         """A module's .olean: this carve's D/olean (its own modules and the published ones copied

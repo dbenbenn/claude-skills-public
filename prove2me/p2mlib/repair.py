@@ -171,3 +171,43 @@ def apply_cuts(text, cuts):
                     break
         (applied if done else stale).append(c)
     return text, applied, stale
+
+
+HIDING = re.compile(r'attribute \[-(?:instance|simp)\]')
+
+
+def _hiding(text):
+    """[(first line, last line, text)] of the file's `attribute [-instance] …` and `attribute [-simp] …` commands."""
+    return [c for c in _commands(text) if HIDING.match(c[2])]
+
+
+def hidden_names(text, output):
+    """The names the file's hiding commands list, when an error in `output` is an unknown constant in one of them, else
+    []. The generator hides what a file's imports show and the source module did not see; once `--drop-false-edges` has
+    replaced an import, some of those names are gone, and Lean reports one per compile (q901: 25 in one proof)."""
+    cmds = _hiding(text)
+    lines = [int(m.group(1)) for m in ERROR.finditer(output)
+             if 'Unknown constant' in output[m.start():output.find('\n', m.start()) % (len(output) + 1)]]
+    if not any(a <= ln <= b for ln in lines for a, b, _ in cmds):
+        return []
+    return list(dict.fromkeys(n for _, _, c in cmds for n in HIDING.sub('', c).split()))
+
+
+def hidden_cuts(text, gone):
+    """The cuts (apply_cuts) that take the names `gone` out of the file's hiding commands; a command left with none goes."""
+    cuts = []
+    for _, _, cmd in _hiding(text):
+        names = HIDING.sub('', cmd).split()
+        left = [n for n in names if n not in gone]
+        if len(left) == len(names):
+            continue
+        lines, cur = [], HIDING.match(cmd).group(0)
+        for n in left:
+            if len(cur) + len(n) > 1000:
+                lines.append(cur)
+                cur = ' '
+            cur += ' ' + n
+        cut = cmd + ('\0' + '\n'.join(lines + [cur]) if left else '')
+        if cut not in cuts:
+            cuts.append(cut)
+    return cuts
