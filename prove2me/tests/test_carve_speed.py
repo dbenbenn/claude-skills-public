@@ -289,3 +289,32 @@ def test_equal_scopes_of_a_module_are_one_object():
     a, b = i.commands
     assert a.opens == ['A.B', 'C'] and a.opens is b.opens
     assert a.context == [('namespace N', ['open A'])] and a.context is b.context
+
+
+def test_planning_keeps_no_closure_per_theorem():
+    """The greedy pass kept the whole closure of every theorem it passed, of which only the size counts: 104 GB for
+    q897's graph, whose hoisted helpers make chains of thousands of private lemmas."""
+    import copy
+    import dataclasses
+    import os
+    import tracemalloc
+    fix = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'lean_fixtures', 'carve')
+    g = copy.copy(C.Graph.load(os.path.join(fix, 'decl_graph.jsonl'), fix))
+    g.nodes = dict(g.nodes)
+    top, last = g.nodes['CD.main'], None
+    for i in range(2000):
+        n = 'CD.link%04d' % i
+        d = {last} if last else set()
+        g.nodes[n] = dataclasses.replace(top, key=n, names=[n], private=True, attributed=False, term=set(d), tdeps=set(),
+                                         sdeps=set(), ndeps=set(), ideps=set(), sig=set(), deps=d, size=10)
+        last = n
+    g.nodes['CD.main'] = dataclasses.replace(top, deps=top.deps | {last})
+    cost = dict.fromkeys(g.nodes, 0.001)
+    tracemalloc.start()
+    try:
+        P = C.make_plan(g, ['CD.main'], budget=30, piece_size=10**6, cost=cost)
+        peak = tracemalloc.get_traced_memory()[1]
+    finally:
+        tracemalloc.stop()
+    assert len(P['pieces']['CD.main']['keep']) >= 2001
+    assert peak < 30e6, peak
