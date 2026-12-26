@@ -116,7 +116,7 @@ def test_strip_skips_ahead_without_changing_what_it_reads():
 def test_a_statement_the_piece_does_not_import_supports_no_extra_root():
     # q895 (ShaAV): size_warp (simp) is a statement of its own, pair_warp (simp) uses it. extra_roots added both
     # and the caller dropped the statement: "piece ...: pair_warp needs size_warp, neither kept, imported nor in its bundles"
-    N = lambda deps, simp=False: NS(module='M', cmd=0, deps=set(deps), sig=set(), attributed=simp, instance=False, size=1)
+    N = lambda deps, simp=False: NS(module='M', cmd=0 if simp else 1, deps=set(deps), sig=set(), attributed=simp, instance=False, size=1)
     nodes = {'use': N([]), 'use2': N(['size_warp']), 'size_warp': N([], True), 'pair_warp': N(['size_warp'], True),
              'free': N([], True)}
     g = NS(nodes=nodes, closure_mask={'M': 1}, mod_index={'M': 0}, owner={}, theorem_of={})
@@ -225,3 +225,14 @@ def test_binder_entries_are_found_by_place():
     assert C.Carver._binder_entries(None, None, c, {'start': 20000, 'end': 20003}, NS(binder=False)) == [(20000, 20003, 'n')]
     assert len(kept) == 2 and kept[0] == sorted(kept[0])                # start places, for bisect
     assert C.Carver._binder_entries(None, None, c, {'start': 0, 'end': 3}, NS(binder=True)) == []
+
+
+def test_an_instance_declared_after_the_kept_declarations_is_no_extra_root():
+    # q900 (EllipticRH): a 160 kB instance declared after the theorem `menu` in its module came into menu's piece,
+    # which grew to 1.11 MB (over 1 MiB); the proof was elaborated before the instance existed
+    N = lambda m, cmd, inst=False: NS(module=m, cmd=cmd, deps=set(), sig=set(), attributed=False, instance=inst, size=1)
+    nodes = {'before': N('M', 0, True), 'menu': N('M', 1), 'after': N('M', 2, True), 'use': N('L', 0), 'other': N('K', 0, True)}
+    g = NS(nodes=nodes, closure_mask={'M': 1, 'L': 3, 'K': 4}, mod_index={'M': 0, 'L': 1, 'K': 2})
+    roots = lambda *a: C.Graph.extra_roots(g, *a, before=True)
+    assert roots({'menu'}, set()) == {'before'}
+    assert roots({'menu', 'use'}, set()) == {'before', 'after'}      # a module importing M sees all of it

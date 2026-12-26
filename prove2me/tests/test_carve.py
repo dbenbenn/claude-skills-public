@@ -10,6 +10,7 @@ through the source (B006), the `<name>_oai` rename, macros, private-name collisi
 Offline tests replay the recorded DeclGraph and LeanInfo output (tests/record_fixtures.py carve
 re-records it). With P2M_LEAN=1 the tools must reproduce the recordings, and every generated file
 must compile in publish order, with each `solution` stating exactly its published statement."""
+import copy
 import json
 import os
 import re
@@ -437,7 +438,7 @@ def test_a_self_contained_piece_imports_the_safe_bundles_its_kept_roots_need():
                     todo += nodes[k].deps
             return out
 
-        def extra_roots(self, keep, stop, skip=()):
+        def extra_roots(self, keep, stop, skip=(), before=False):
             return {'inst'} if 'inst' not in keep else set()
     plan = {'bundles': [{'name': 'B0', 'nodes': ['own'], 'imports': []},
                         {'name': 'B1', 'nodes': ['d'], 'imports': []},
@@ -499,7 +500,7 @@ def test_every_statement_that_cannot_be_published_is_named_at_once():
         def closure(self, roots, stop=()):
             return set(roots)
 
-        def extra_roots(self, keep, stop, skip=()):
+        def extra_roots(self, keep, stop, skip=(), before=False):
             return set()
     B = lambda n, k, *st: {'name': n, 'nodes': [k], 'imports': [], 'statements': list(st)}
     piece = lambda n, b: {'keep': [n], 'imports': [], 'bundles': [b], 'size': 1}
@@ -666,6 +667,9 @@ def test_rekeep_makes_pieces_import_the_statements_they_kept_copies_of(g):
     # still proved as a private copy by every other piece keeping it (7,710 of 8,767 unsent pieces there).
     # rekeep_pieces re-derives pieces against the current statements, promoting nothing, and changes only
     # those that shrink.
+    g = copy.deepcopy(g)
+    for t in TARGETS:
+        g.nodes[t].deps.add('CD.simpA')                            # their `simp` uses it: a recorded use
     P = _whole_plan(g)
     cost = C.size_costs(g, bytes_per_second=10000)
     k = 'CD.simpA'                                   # kept by all three pieces
@@ -1551,8 +1555,8 @@ def test_split_many_halves_the_proof_closure_not_the_extra_roots(g):
     cost = dict(C.size_costs(g, bytes_per_second=10000))
     kit = C._PieceKit(g, P, cost, 'schedule')
     extra = set(P['pieces']['CD.main']['keep']) - kit.fresh('CD.main')
-    assert 'CD.simpA' in extra
-    cost['CD.simpA'] = 0.2                           # the extra roots outweigh the closure
+    assert 'CD.Co.rdef' in extra
+    cost['CD.Co.rdef'] = 0.2                         # the extra roots outweigh the closure
     Q, done, un = CLI.split_many(g, P, 'CD.main=2', cost, {'chunker': 'schedule'}, skip_unsplittable=True)
     assert done.get('CD.main'), done
     assert C.check_plan(g, Q) == []
