@@ -16,6 +16,8 @@ _LET = re.compile(r"let\s+(?:\w+)\s*(?::=|:)")
 _CHAR = re.compile(r"'(?:\\(?:x[0-9a-fA-F]{2}|u[0-9a-fA-F]{4}|.)|[^\\'])'")
 # what may follow the closing parenthesis when it ends the `exact`
 _END = re.compile(r'[ ]*(?:\n(?!\s*(?:\.\w|⁻¹|▸|<\||\|>))|\Z|[;)⟩,}]|<;>|--|/-|\|(?![|>]))')
+# what opens a block whose next line is lined up with its first
+_BLOCK = re.compile(r"(?<![\w.'!?])(?:by|do|calc)(?![\w'!?])|=>|·")
 _OPEN, _CLOSE = '([{⟨⦃', ')]}⟩⦄'
 
 
@@ -104,6 +106,15 @@ def flatten(text, min_lets=MIN_LETS):
         lead = text[m.end():first]
         if first - (text.rfind('\n', 0, first) + 1) - ('\n' not in lead) * len('exact ') > left:
             lead = '\n' + ' ' * left      # tactics stand at the first one's column or right of it
-        out += [text[at:m.start()], '(', lead, text[first:body], 'exact (', text[body:close], '))']
+        col = lambda i: i - (text.rfind('\n', 0, i) + 1)
+        # layout is read from columns, so a block opened on a line this lengthens must stay where it was: a body over
+        # several lines starts a line of its own, and so does what follows the chain when it opens a block (q895, vol_gust)
+        own = '\n' + ' ' * col(body) if '\n' in text[body:close] else ''
+        out += [text[at:m.start()], '(', lead, text[first:body], 'exact (', own, text[body:close], '))']
         at = close + 1
+        rest = text[at:(text.find('\n', at) + 1 or len(text) + 1) - 1]
+        if _BLOCK.search(rest):
+            n = len(rest) - len(rest.lstrip(' )⟩'))      # the parentheses closing around the chain stay on its line
+            out += [rest[:n], '\n', ' ' * col(at + n)]
+            at += n
     return ''.join(out) + text[at:]

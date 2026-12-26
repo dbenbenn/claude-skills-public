@@ -71,3 +71,22 @@ def test_the_first_let_is_not_right_of_the_others():
     assert LC.flatten(s).startswith('  (\n  let c0 := v;\n    let c := v;')
     s = '  exact (\n  let c0 := v;\n' + '    let c := v;\n' * 60 + '  f c0)\n'
     assert LC.flatten(s).startswith('  (\n  let c0 := v;\n    let c := v;')
+
+
+def test_text_after_the_chain_keeps_its_column():
+    # q895, Square.Params.vol_gust: `_ (by (` after the chain opens a block whose next tactic is lined up some lines
+    # below; `exact (` and the second `)` pushed the block's first tactic 8 columns right, and the next one fell out
+    s = chain(60, body='f c1') + ' _ (by (\n' + ' ' * 16 + 'simp); exact h)'
+    s = '  refine g (by ' + s[2:].replace(' c1)', ' c1))', 1)
+    t = LC.flatten(s)
+    assert t != s
+    col = lambda x: next(l for l in x.split('\n') if '_ (by (' in l).index('_ (by (')
+    assert col(t) == col(s)
+    # without a block there is nothing to keep
+    assert LC.flatten(chain(60) + '; simp').endswith(' exact (c1)); simp')
+
+
+def test_a_body_over_several_lines_keeps_its_columns():
+    s = chain(60, body='f (by simp\n       rfl)')
+    t = LC.flatten(s)
+    assert t.endswith(' exact (\n f (by simp\n       rfl)))')
