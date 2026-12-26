@@ -445,16 +445,49 @@ class Measure:
         for c in cuts:
             print('REPAIR', os.path.basename(src), '|', c.replace('\n', ' ')[:160], flush=True)
 
-    def chk_text(self, n, sol=None):
+    def chk_text(self, n, sol=None, module=False):
+        """The verifier's check of piece `n`: its text, the statement's, `_check`. With `module` (or once the piece's
+        record says `check: module`) the statement is imported instead, see `statement_module_check`."""
         name = C.statement_name(self.plan, n)
         if sol is None:
             sol = open(os.path.join(self.sol, 'Sol_%s.lean' % C.slug(name)), encoding='utf-8').read()
         sp = os.path.join(self.ws, 'Theorems', 'Thm_%s.lean' % C.slug(name)) if n in self.ext else \
             os.path.join(self.lib, 'Thm_%s.lean' % C.slug(name))
+        if (self.times.get('piece:' + n) or {}).get('check') == 'module' or module:
+            return L.server_check_text(sol, 'import Theorems.Thm_%s\n' % C.slug(name), '', name) + \
+                '#print axioms solution\n'
         stub = open(sp, encoding='utf-8').read().split('\n')
         pre = ''.join(l + '\n' for l in stub if l.startswith('import '))
         body = '\n'.join(l for l in stub if not l.startswith('import '))
         return L.server_check_text(sol, pre, body, name) + '#print axioms solution\n'
+
+    def statement_module_check(self, n, path, r, out, env):
+        """A second check of a piece whose own text compiles but whose statement's text, elaborated again after it,
+        does not: a piece imports more than its statement, and a short name in the statement can mean something else
+        there (`depth` with `open Arch`: `ShaFiniteness.depth` of a bundle only the proof imports hid `Arch.depth`,
+        q903, 2026-12-27). The verifier compares with the published statement as a module and accepted that piece, so
+        the same is done here: (record, output) of the check that imports the statement, or None where it is no
+        case for it (an error in the piece's own text, or no .olean of the statement)."""
+        name = C.statement_name(self.plan, n)
+        text = open(path, encoding='utf-8').read()
+        own = open(os.path.join(self.sol, 'Sol_%s.lean' % C.slug(name)), encoding='utf-8').read()
+        own = '\n'.join(l for l in own.split('\n') if not l.startswith('import ')).strip()
+        at = text.find(own)
+        if at < 0 or not self.module_olean('Theorems.Thm_' + C.slug(name)):
+            return None
+        end = text.count('\n', 0, at + len(own)) + 1
+        lines = [int(m.group(1)) for m in re.finditer(r'\.lean:(\d+):\d+: error', out)]
+        if not lines or min(lines) <= end:
+            return None
+        open(path, 'w', encoding='utf-8').write(self.chk_text(n, module=True))
+        r2, out2 = self.run(path, self.chk_module(n), env)
+        if not r2['ok']:
+            return None
+        r2['check'] = 'module'
+        r2['key'] = self.cache_key(path)
+        print('  %s: the statement was checked as a module (its text means something else after the proof\'s imports)'
+              % n, flush=True)
+        return r2, out2
 
     def item_files(self, kind, n):
         """(source file, module or None for a piece)."""
@@ -591,7 +624,12 @@ class Measure:
             # a piece compiles to an .olean too (EdgeChk.*), which the edge check reads
             r, out = self.run(path, mod or self.chk_module(n), env)
             r['key'] = k
-            if r['ok'] or not repair:
+            if r['ok']:
+                break
+            alt = None if mod else self.statement_module_check(n, path, r, out, env)
+            if alt:
+                return alt[0]
+            if not repair:
                 break
             rp = RP.repair(open(path, encoding='utf-8').read(), out, statement=(kind == 'statement'))
             if not rp:

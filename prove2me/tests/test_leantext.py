@@ -159,3 +159,19 @@ def test_wrap_long_lines_never_breaks_between_the_tactics_of_a_bracket():
     # an argument of a tactic in such a bracket is not moved left of the tactic either
     line = 'theorem t : p := by (skip; exact f %s)' % huge
     assert 'by (skip; exact f (' in wrap_long_lines(line, limit=20000, width=1500)[0]
+
+
+def test_wrap_long_lines_keeps_a_value_right_of_a_let_on_the_line_before():
+    # q903, 2026-12-27 (SAV.MX.DynData.price_tor): `let c :=` stood on a line of its own at column 5 (here 12), in a bracket, and its
+    # value on the next line was broken between its arguments, which came out at column 4, left of the `let`: they were
+    # read as the `let`'s body, "unexpected token ';'"
+    from p2mlib.leantext import wrap_long_lines
+    huge = ' '.join('(f%d x)' % i for i in range(3000))
+    text = 'theorem t : p := (g fun (a : _) ↦\n            let c :=\n              h %s (k %s) w;\n            c)'
+    out, left = wrap_long_lines(text % ('(u v)', huge), limit=20000, width=1500)
+    assert left == [] and ' '.join(out.split()) == ' '.join((text % ('(u v)', huge)).split())
+    assert 'h (u v) (k (f0 x)' in out                               # broken inside `(k …)` only
+    out, left = wrap_long_lines(text % (huge, 'y'), limit=20000, width=1500)
+    rows = out.split('\n')
+    assert left == [] and len(rows) > 5 and not any(r.lstrip().startswith('(f') for r in rows)    # never between them
+    assert all(len(r) - len(r.lstrip()) > 12 for r in rows[2:-1])    # and what follows a broken one stays right of `let`

@@ -1169,3 +1169,41 @@ def test_a_bundles_constants_are_asked_of_lean_once_per_compiled_module(tmp_path
     assert ask() == ['X.f2']
     olean.unlink()                                           # not compiled where we look: never cached
     assert ask() == ['X.f3'] and ask() == ['X.f4']
+
+
+def test_a_statement_whose_text_means_something_else_after_the_proofs_imports_is_checked_as_a_module(tmp_path):
+    # q903, 2026-12-27 (ShaFiniteness.Jets.Workshop.testO_flow): the statement says `depth` under `open Arch`; the proof
+    # also imports a bundle with a nearer `depth`, so the statement's text, elaborated again after the proof, failed and
+    # the driver held a proof that the verifier accepts
+    plan = {'bundles': [{'name': 'A', 'imports': [], 'nodes': ['x']}], 'stubs': {'S': {'bundles': ['A']}},
+            'pieces': {'S': {'bundles': ['A'], 'imports': []}}, 'external': []}
+    M, m = _measure_obj(tmp_path, plan)
+    sol = 'import Mathlib\nlemma a : True := trivial\n\ntheorem solution : True := a\n'
+    (tmp_path / 'sol' / 'Sol_S.lean').write_text(sol)
+    (tmp_path / 'lib' / 'Thm_S.lean').write_text('import Mathlib\nlemma S : depth := by\n  sorry\n')
+    texts = []
+
+    def run(where):
+        def go(path, module, env):
+            t = open(path).read()
+            texts.append(t)
+            bad = [i for i, l in enumerate(t.split('\n'), 1) if where in l]
+            if bad:
+                return {'secs': 1.0, 'ok': False, 'errors': ['e'], 'axioms': []}, '%s:%d:4: error: no\n' % (path, bad[0])
+            fake_olean(m.olean_path(module))
+            return {'secs': 1.0, 'ok': True, 'errors': [], 'axioms': []}, ''
+        return go
+    m.run = run('lemma S : depth')
+    assert not m.measure('piece:S', {}, repair=False)['ok']             # no .olean of the statement: no second check
+    os.makedirs(os.path.dirname(m.olean_path('Theorems.Thm_S')), exist_ok=True)
+    fake_olean(m.olean_path('Theorems.Thm_S'))
+    del texts[:]
+    r = m.measure('piece:S', {}, repair=False)
+    assert r['ok'] and r['check'] == 'module' and len(texts) == 2
+    assert 'import Theorems.Thm_S\n' in texts[1] and 'lemma S : depth' not in texts[1] and '@S := @solution' in texts[1]
+    m.times['piece:S'] = r
+    assert m.measure('piece:S', {}, repair=False) is r and len(texts) == 2      # the cached record stands
+    m.times.clear()
+    m.run = run('lemma a')                                               # an error of the proof itself: one check
+    del texts[:]
+    assert not m.measure('piece:S', {}, repair=False)['ok'] and len(texts) == 1
