@@ -547,6 +547,22 @@ def test_a_file_the_soundness_guard_refuses_blocks_the_item_before_any_post(spli
     assert 'bundle:XB001' in summary['blocked'] and 'prelude' in summary['blocked']['bundle:XB001']
 
 
+def test_a_running_publisher_notices_the_new_text_of_a_stopped_item(split):
+    # q895: the proof was repaired while the publisher ran, which looked for changed texts only when it started
+    d, cfg = split
+    own = ('FAILED', 'Compilation timed out after 300s')
+    api = FakeApi(script={'XB001': [own, own, own]})
+    r = R.Runner(cfg, api, sleep=lambda s: None)
+    r.run()
+    assert r.state['bundle:XB001']['state'] == 'split'
+    f = r.info('bundle:XB001')['file']
+    text = open(f).read()
+    open(f, 'w').write(text + '\n')
+    r.run()                                                   # the same process goes on
+    assert r.state['bundle:XB001']['state'] == 'live'
+    assert api.posted.count(('def', 'XB001')) == 4
+
+
 def test_a_stopped_item_whose_text_changed_is_sent_again(split):
     # oaiq-065/071: after a re-split, the bundle/piece stayed in its terminal state (`split`) and was
     # never resubmitted; workers edited run_state.json by hand. The text sent is recorded, and a

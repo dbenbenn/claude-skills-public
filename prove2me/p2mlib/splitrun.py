@@ -239,6 +239,16 @@ class Runner:
                 self.log(x, 'restart', 'text changed since it went live and a comparison answers its '
                          'live proof: sending it again')
 
+    def _restart_stopped(self):
+        """In every pass, the first half of _restart_changed: a streaming publisher runs for a day, and a proof
+        repaired meanwhile waited for its next start (q895, ec_U840470_7: 1 h 48 min, until a person looked)."""
+        for x in [x for x, st in self.state.items() if isinstance(st, dict) and st.get('state') in TERMINAL]:
+            now = self.file_sha(x) if x in self.items and self.state[x].get('sha') else None
+            if now and now != self.state[x]['sha']:
+                was = self.state.pop(x)['state']
+                self.log(x, 'restart', 'text changed since it stopped (%s): sending it again' % was)
+                self.save()
+
     # ------------------------------------------------------------------ the piece gate
     def released(self):
         """The pieces the gate lets go: 'all', a set of items, or None (pieces held). Without a
@@ -1051,6 +1061,7 @@ class Runner:
     def step(self):
         """Poll what is in flight, then send what is ready. True while there is anything to wait for."""
         self.poll()
+        self._restart_stopped()
         bad = self.sync_parents()
         if bad:
             raise LiveMismatch(mismatch_message(bad))
