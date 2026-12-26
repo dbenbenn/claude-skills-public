@@ -5700,8 +5700,9 @@ class Carver:
                     continue
                 out.append((a, b, '_root_.' + pubname(orig)))
                 continue
-            if tok.split('.')[0] in binders:
-                continue
+            if tok.split('.')[0] in binders or \
+                    (_alternative_name(info, i) and not _match_pattern_head(info, i)):
+                continue                           # a case name is no reference here either (OAIQ895SHA644)
             src, k = g.lean_hits(tok, ns, opens, lambda n: self._seen_at(n, m, c))
             if len(src) != 1 or k:
                 continue

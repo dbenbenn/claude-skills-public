@@ -2454,6 +2454,26 @@ def g_text():
     return C.Graph(g2.consts, g2.imports, g2.ext_ns, g2.infos)
 
 
+def test_a_case_name_read_from_text_is_not_written_in_full(g_text):
+    # OAIQ895SHA644 (q900, 2026-12-26): `induction z using El.ind with | view p hp =>`, no record for `view`: the text
+    # rules read a constant into the case name and wrote `| _root_.….HX.Obj.view p hp` ("Invalid alternative name")
+    info, node = g_text.infos['CarveDev.Fields'], g_text.nodes['CD.Tree.size_pos']
+    c = info.commands[node.cmd]
+    leaf = next(i for i in c.idents if i['name'] == 'leaf')
+    assert g_text.reading(info, c, leaf) is None                     # the fallback
+    cv = C.Carver(g_text)
+    seen = []
+    # what the module saw is one constant, what the file holds is another: the case that is written in full
+    hits = lambda tok, ns, opens, ok: (seen.append(tok), (['CD.Other.leaf'] if len(seen) % 2 else ['CD.Tree.leaf'], 0))[1]
+    real, g_text.lean_hits = g_text.lean_hits, hits
+    try:
+        leaf['role'], role = 'ref', leaf['role']
+        edits = cv._pin_edits(info, c, node.module, set(), [], c.end.byte, set())
+    finally:
+        g_text.lean_hits, leaf['role'] = real, role
+    assert not [e for e in edits if e[0] == leaf['start']], edits
+
+
 def test_the_text_reading_remains_the_logged_fallback(g, g_text):
     # with records nothing is read from text in the fixture
     assert g.fallbacks == []
