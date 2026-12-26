@@ -163,6 +163,10 @@ re-shaped live piece otherwise; and publish_early holds the statements new since
 measure_pieces has measured their pieces (the CoeT check), then starts the publisher itself (q160: 3 of a
 re-plan's 14 new statements failed that check after they were live).
 
+Rows added to config `patches` after `gen` go straight into the generated files (p2mlib.patchout), without loading the
+graph or generating again; a row changed or removed generates every file. `--redo gen` with new rows does the same
+(it is asked for once publishing has begun); delete DIR/work/gen_base.json first for a full generation.
+
 Extending a carve that is still publishing (q900 on q895): `config_set` gets the parent's `frozen` bundles and `stated`
 leaves, and `parents`: [{"plan": the parent's plan.json, "state": the parent's publish/run_state.json}]. The publisher
 then never sends an item of the parent's plan; it counts as live once the parent's state says so, and what imports it

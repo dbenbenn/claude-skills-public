@@ -1220,6 +1220,35 @@ def test_changed_parents_rerun_only_what_prepares_the_publisher(env):
     assert tools_called(env)[0] == ('carve', 'gen')
 
 
+def test_patch_rows_added_after_gen_go_into_the_files_without_a_generation(env, monkeypatch):
+    # q900: 65 minutes of generation for each round of proof patches
+    monkeypatch.setenv('STUB_HOOK_carve_gen', "os.makedirs('out/solutions', exist_ok=True); "
+                       "open('out/solutions/Sol_t.lean', 'w').write('by simp [x]')")
+    rows = env.dir / 'carve_patches.json'
+    env.dir.mkdir(exist_ok=True)
+    rows.write_text('[]')
+    r = run(env, *ARGS, '--config-set', json.dumps({'patches': 'carve_patches.json'}), '--stop-after', 'gen')
+    assert r.returncode == 0, r.stdout + r.stderr
+    sol = env.dir / 'out' / 'solutions' / 'Sol_t.lean'
+
+    def edit(new):
+        rows.write_text(json.dumps([{'literal_old': a, 'literal_new': b} for a, b in new]))
+        env.log.write_text('')
+        r = run(env, '--stop-after', 'gen')
+        return r, ('carve', 'gen') in tools_called(env)
+    r, gen = edit([('simp [x]', 'simp [y]')])
+    assert r.returncode == 0 and not gen and sol.read_text() == 'by simp [y]', r.stdout
+    r, gen = edit([('simp [x]', 'simp [y]'), ('nowhere', '')])
+    assert r.returncode != 0 and not gen and 'MATCHING NO GENERATED FILE' in r.stdout + r.stderr
+    r, gen = edit([('simp [x]', 'simp [y]'), ('[y]', '[z]')])          # the idle row corrected
+    assert r.returncode == 0 and not gen and sol.read_text() == 'by simp [z]', r.stdout
+    r, gen = edit([('[y]', '[z]')])                                    # a row taken back
+    assert gen
+    env.log.write_text('')
+    run(env, '--redo', 'gen', '--stop-after', 'gen')                   # asked for with the same rows
+    assert ('carve', 'gen') in tools_called(env)
+
+
 def test_a_config_set_added_to_a_state_from_before_the_record_still_applies(env):
     # oaiq-120: a carve from before `config_set_applied` was recorded; config_set gained `frozen`/`forced` on the
     # resume, which took it as already applied, so the run went straight to publish with the old plan

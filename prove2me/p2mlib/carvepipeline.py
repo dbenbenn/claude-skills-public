@@ -18,7 +18,7 @@ import sys
 import time
 import uuid
 
-from . import leantext, nativecarve, oaiport, remotelean, runlock, snapshot, verifierlimits as VL, workspace as wslib
+from . import leantext, nativecarve, oaiport, patchout, remotelean, runlock, snapshot, verifierlimits as VL, workspace as wslib
 
 STEPS = ['fetch', 'inputs', 'filter_patches', 'port', 'build', 'wsbuild', 'config', 'graph', 'extdefs', 'plan', 'gen', 'names',
          'order', 'measure', 'calibrate', 'publish_prep', 'prose', 'check_text', 'dryrun', 'publish_early',
@@ -1875,9 +1875,71 @@ class Pipeline:
                   'pieces still to be sent, and the live proof stays as it is%s' % (
                       step, n, why, ' (its comparison note sends it again)' if n in resent else ''), flush=True)
 
+    # what else of config.json `carve.py gen` reads; `frozen` is looked up again when rows are added
+    GEN_CONFIG_KEYS = ('external', 'collapse_mathlib', 'monomorphic', 'noncomputable', 'statement_suffixes',
+                       'statement_suffix', 'external_defs', 'external_theorems')
+
+    def gen_base_path(self):
+        return os.path.join(self.d, 'work', 'gen_base.json')
+
+    def gen_base(self):
+        """What the files in out/ were generated from, but for the patches, and the patches applied to them."""
+        cfg = self.read_config() or {}
+        inputs = {k: v for k, v in self.step_inputs_hash('gen').items() if k != 'carve patches'}
+        cp = self.carve_patches_path()
+        return {'inputs': inputs, 'config': {k: cfg[k] for k in self.GEN_CONFIG_KEYS if k in cfg},
+                'patches': (_load_json(cp) or []) if cp else []}
+
+    def save_gen_base(self, base):
+        os.makedirs(os.path.dirname(self.gen_base_path()), exist_ok=True)
+        json.dump(base, open(self.gen_base_path(), 'w'))
+
+    def add_patches(self, base):
+        """Only rows added to the patches file since `gen` ran (work/gen_base.json): apply them to the files
+        (p2mlib.patchout) and return True. False: `carve.py gen` has to run. Deleting gen_base.json forces that."""
+        had = _load_json(self.gen_base_path())
+        dirs = [os.path.join(self.gen_out(), x) for x in ('lib', 'solutions')]
+        if not any(os.path.isdir(x) and os.listdir(x) for x in dirs):
+            return False
+        if not had or any(had.get(k) != base[k] for k in ('inputs', 'config')) or base['config'].get('noncomputable'):
+            return False
+        cfg = self.read_config() or {}
+        fz = cfg.get('frozen') or {}
+        thawed = set(fz.get('thawed') or ())
+        frozen = {'Def_%s.lean' % b for b in fz.get('bundles') or ()}
+        lib = os.path.expanduser(fz['lib']) if fz.get('lib') else None
+        if lib and os.path.isdir(lib):
+            frozen |= {f for f in os.listdir(lib) if f.startswith('Thm_')}
+        try:
+            rows = patchout.added_rows(had['patches'], base['patches'])
+            if not rows:
+                return False                                # an explicit --redo gen
+            hits, unused, only_frozen = patchout.apply_rows(self.gen_out(), rows, frozen - thawed)
+        except patchout.NeedGen as e:
+            print('== gen: %s; generating every file' % e, flush=True)
+            return False
+        # the rows are in the files now, whatever is said below: a second run must not apply them again, and one that
+        # matched nothing may be corrected
+        idle = set(unused) | set(only_frozen)
+        left = [r['literal_old'] for r in rows]
+        done = [pt for pt in base['patches'] if pt['literal_old'] not in idle or pt['literal_old'] not in left]
+        self.save_gen_base(dict(base, patches=done))
+        print('== gen: %d added patch row(s) applied to %d file(s), nothing else changed (work/gen_base.json): %s' % (
+            len(rows), len(hits), ', '.join(sorted(os.path.basename(p) for p in hits)[:20])), flush=True)
+        bad = ['PATCH MATCHING NO GENERATED FILE: %r' % o[:160] for o in unused] + [
+            'PATCH ON A FROZEN FILE ONLY: %r' % o[:160] for o in only_frozen]
+        if bad:
+            raise StepFailed('\n'.join(bad))
+        return True
+
     def step_gen(self):
         self.set_thawed()
-        self.run_cmds('gen', [self.tool('carve', 'gen', 'config.json')])
+        base = self.gen_base()
+        if not self.add_patches(base):
+            if os.path.exists(self.gen_base_path()):
+                os.remove(self.gen_base_path())
+            self.run_cmds('gen', [self.tool('carve', 'gen', 'config.json')])
+            self.save_gen_base(base)
         self.check_published_unchanged('gen')
         self.flag_whole_mathlib()
 
