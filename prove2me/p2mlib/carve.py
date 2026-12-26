@@ -1152,6 +1152,10 @@ class Graph:
         if uses:
             mine = uses
         at = [x for x in mine if x[0] <= s0]
+        # `-W` is recorded as Neg.neg, ending where W ends: the operator before a token is not what the token
+        # names (q900: `W` was then left unpinned, and a bundle read another project `W`)
+        if self_named := [x for x in at if x[0] == s0]:
+            at = self_named
         if not at:
             return None
         hb = min(b for _, b, _ in at)

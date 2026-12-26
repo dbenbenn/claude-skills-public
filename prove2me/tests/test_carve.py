@@ -5346,3 +5346,19 @@ def test_an_edit_keeps_the_column_of_a_record_left_open_on_its_line():
     for x in (b'instance : A := f { a := 1 } g\n                              h\n', b'instance { a : T } : A :=\n                       h\n',
               b'instance : A { x | p x } :=\n                          h\n'):
         assert C._column_edits(x, len(x), [name]) == [], x
+
+
+def test_a_name_after_a_unary_operator_is_read_as_itself():
+    from types import SimpleNamespace as NS
+    # OAIQ900ERH554 (q900): Lean records Neg.neg on `-W` and Igneous.W on `W`, both ending at the same byte. The
+    # reading held both names, so `W` was never pinned, and a bundle importing another project `W` failed to compile
+    g = C.Graph.__new__(C.Graph)
+    g._readings, g._reading_size = {}, 0
+    info = NS(path='M')
+    W = {'name': 'W', 'role': 'ref', 'start': 11, 'end': 12}
+    r = g.reading(info, NS(index=0, short_kind='declaration', resolved=[[10, 12, 'Neg.neg'], [11, 12, 'A.W']]), W)
+    assert (r.head, r.span) == (('A.W',), (11, 12))
+    r = g.reading(info, NS(index=1, short_kind='declaration', resolved=[[10, 12, 'Neg.neg'], [11, 12, '']]), W)
+    assert r.head == ()                                               # a local under the operator
+    r = g.reading(info, NS(index=2, short_kind='declaration', resolved=[[10, 12, 'A.W']]), W)
+    assert (r.head, r.span) == (('A.W',), (10, 12))                    # `@W` or `.W`, recorded whole
