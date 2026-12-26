@@ -37,9 +37,9 @@ def test_a_declared_one_gets_an_ordinary_name():
     b = 'def a := f OAI.L.two._proof_1 (L.two._proof_12) OAI.L.two._proof_2 Fin.addCases._proof_1\n'
     out, notes = A.apply({'OAI.A': ('A', a), 'OAI.B': ('B', b)})
     assert out['OAI.A'][1] == a.replace('._proof_1', '.auxProof_1').replace('xtwo.auxProof_1', 'xtwo._proof_1')
-    assert out['OAI.B'][1] == ('def a := f OAI.L.two.auxProof_1 (L.two._proof_12) inferInstance '
+    assert out['OAI.B'][1] == ('def a := f OAI.L.two.auxProof_1 (inferInstance) inferInstance '
                                'Fin.addCases._proof_1\n')
-    assert notes == {'rewritten': 1, 'left': [], 'renamed': 1}
+    assert notes == {'rewritten': 2, 'left': [], 'renamed': 1}
 
 
 def test_a_declared_one_with_universe_parameters_is_renamed_too():
@@ -48,3 +48,13 @@ def test_a_declared_one_with_universe_parameters_is_renamed_too():
     out, notes = A.apply({'OAI.A': ('A', a), 'OAI.B': ('B', b)})
     assert out['OAI.A'][1] == a.replace('._proof_1', '.auxProof_1') and notes['renamed'] == 1
     assert out['OAI.B'][1] == 'def a := f (@L.two.auxProof_1.{0} x) (L.two._proof_1.foo)\n'
+
+
+def test_a_shortened_name_is_the_ports_own_too():
+    # q895: `Apex.ACT.box._proof_1` inside `namespace OAI.NumberTheory.EllipticRank` failed after hours of measuring
+    src = {'M': ('M', 'namespace OAI.E\ndef ACT.box : Nat := 1\ntheorem t : P := f (g Real.instNatCast ACT.box._proof_1) '
+                      '(h Fin.castLE._proof_1)\nend OAI.E\n')}
+    out, rep = A.apply(src)
+    assert 'g Real.instNatCast inferInstance)' in out['M'][1]
+    assert 'h Fin.castLE._proof_1' in out['M'][1]
+    assert rep['rewritten'] == 1

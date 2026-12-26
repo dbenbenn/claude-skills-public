@@ -57,3 +57,17 @@ def test_a_word_ending_in_exact_is_not_the_tactic():
 def test_an_unclosed_chain_stays():
     s = chain(60)[:-1]
     assert LC.flatten(s) == s
+
+
+def test_the_first_let_is_not_right_of_the_others():
+    # q895, Grid.Good.gx: `exact (let c0 := …;` with `let c1` at the left margin parses as a term, but as tactics
+    # every item must stand at the first one's column or to its right
+    s = '          | exact (by rename_i h; exact (let c0 := v;\n' + ''.join('let c%d := v;\n' % i for i in range(1, 60)) + '    f c1))\n'
+    t = LC.flatten(s)
+    assert t.startswith('          | exact (by rename_i h; (\nlet c0 := v;\nlet c1 := v;\n')
+    assert t.endswith('    exact (f c1)))\n')
+    # a body left of the lets, and a chain that is fine as it stands
+    s = '  exact (\n    let c0 := v;\n' + '    let c := v;\n' * 60 + '  f c0)\n'
+    assert LC.flatten(s).startswith('  (\n  let c0 := v;\n    let c := v;')
+    s = '  exact (\n  let c0 := v;\n' + '    let c := v;\n' * 60 + '  f c0)\n'
+    assert LC.flatten(s).startswith('  (\n  let c0 := v;\n    let c := v;')

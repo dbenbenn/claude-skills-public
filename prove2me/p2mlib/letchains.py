@@ -48,8 +48,8 @@ def _skip(s, i):
 
 def _chain(s, i):
     """The chain of `let`s whose text starts at `i`, inside a parenthesis: (their number, the index of the body, the index
-    of the closing parenthesis), or None when it does not read as `let x := v;` one after the other."""
-    n, body, depth, at_item, inner = 0, None, 0, True, 0
+    of the closing parenthesis, the leftmost column of a `let` or body after the first), or None when it does not read as `let x := v;` one after the other."""
+    n, body, depth, at_item, inner, left = 0, None, 0, True, 0, None
     while i < len(s):
         j = _skip(s, i)
         if j > i:
@@ -58,6 +58,9 @@ def _chain(s, i):
         c = s[i]
         if at_item and not c.isspace():
             at_item = False
+            if n:
+                col = i - (s.rfind('\n', 0, i) + 1)
+                left = col if left is None else min(left, col)
             if _LET.match(s, i):
                 n, i = n + 1, i + 3
                 continue
@@ -66,7 +69,7 @@ def _chain(s, i):
             depth += 1
         elif c in _CLOSE:
             if depth == 0:
-                return (n, body, i) if c == ')' and body is not None else None
+                return (n, body, i, left) if c == ')' and body is not None else None
             depth -= 1
         elif body is None and depth == 0:
             if c == ';':
@@ -94,9 +97,13 @@ def flatten(text, min_lets=MIN_LETS):
         got = _chain(text, m.end())
         if not got or got[0] < min_lets:
             continue
-        n, body, close = got
+        n, body, close, left = got
         if not _END.match(text, close + 1):
             continue   # `(…).1`, `(…) x`, `(…) <| …`: the parenthesis is part of a larger term
-        out += [text[at:m.start()], '(', text[m.end():body], 'exact (', text[body:close], '))']
+        first = m.end() + len(text[m.end():]) - len(text[m.end():].lstrip())
+        lead = text[m.end():first]
+        if first - (text.rfind('\n', 0, first) + 1) - ('\n' not in lead) * len('exact ') > left:
+            lead = '\n' + ' ' * left      # tactics stand at the first one's column or right of it
+        out += [text[at:m.start()], '(', lead, text[first:body], 'exact (', text[body:close], '))']
         at = close + 1
     return ''.join(out) + text[at:]

@@ -66,10 +66,12 @@ def apply(sources):
     out, count, left, own = {}, 0, [], None
     for m, (short, t) in sources.items():
         if '._proof_' in t:
-            own = owned(sources) if own is None else own
+            if own is None:
+                # a reference inside `namespace OAI.X` may leave out leading components (q895: `ACT.box._proof_1`)
+                own = {'.'.join(n.split('.')[k:]) for n in owned(sources) for k in range(n.count('.') + 1)}
             code, edits = code_only(t), []
             for r in _REF.finditer(code):
-                if r.group('owner') not in own:
+                if r.group('owner').removeprefix('_root_.') not in own:
                     continue
                 if _bare(code, r):
                     edits.append(r.span())
