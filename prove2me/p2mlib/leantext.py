@@ -678,9 +678,11 @@ def _wrap_line(line, cl, stack, long_, width, indent, pad):
     `first`, "unexpected identifier; expected ')'" (q900 2026-12-26, OAIQ895SHA403, 408, 388). With `pad` each
     continuation is indented past the columns of all the blocks it stands in. The caller asks for that only when the plain
     indentation breaks one, so a line that was right keeps its bytes."""
-    stack = [[c, t, -1, -1, -1] for c, t in stack]  # [bracket, tainted, its block's column, its first `|`'s, its own]
+    stack = [[c, t, b, -1, -1] for c, t, b in stack]  # [bracket, tainted, its block's column, its first `|`'s, its own]
     base = [None, False, -1, -1, -1]                  # what stands in no bracket of this line
-    marks = {m.start(): m.group(1) for m in _POSITIONAL.finditer(cl.replace(_SPACE, ' '))} if long_ else {}
+    # short lines too: a `let c :=` on a line of its own taints the bracket that its value stands in, and
+    # its column goes on with it (q903)
+    marks = {m.start(): m.group(1) for m in _POSITIONAL.finditer(cl.replace(_SPACE, ' '))}
     pieces, start, shift, bad, prev = [], 0, 0, False, ''
     tokens = {m.end() - 1: m.group() for m in _WRAP_TOKEN.finditer(cl)} if long_ else {}
     word_before, opened = '', False                 # the last token; a tactic bracket has just been opened
@@ -732,4 +734,4 @@ def _wrap_line(line, cl, stack, long_, width, indent, pad):
         elif ch in _WRAP_CLOSE:
             word_before = ch
     pieces.append(' ' * (shift if pieces else 0) + line[start:])
-    return pieces, [e[:2] for e in stack], bad
+    return pieces, [e[:3] for e in stack], bad
