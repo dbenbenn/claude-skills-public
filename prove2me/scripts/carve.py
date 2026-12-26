@@ -289,8 +289,14 @@ def add_extra_deps(g, extra):
         new = set(owners[1:])
         nd.ideps, nd.deps = nd.ideps | new, nd.deps | new
         c = g.infos[nd.module].commands[nd.cmd]
+        # the statement needs it too when search solved a problem of the instance's class there
+        asked = None if c.sig_used_keys is None else {x.split()[0] for x in c.sig_used_keys if x.split()}
+        stated = {k for k in new if asked is None or (g.instance_class(k) or [None])[0] in asked | {None}}
+        nd.sig = nd.sig | stated
         if c.insts is not None:
             c.insts = list(c.insts) + [x for x in needs if x not in c.insts]
+        if c.sig_insts is not None:
+            c.sig_insts = list(c.sig_insts) + [x for x in needs if g.owner[x] in stated and x not in c.sig_insts]
 
 
 def load_graph(cfg):

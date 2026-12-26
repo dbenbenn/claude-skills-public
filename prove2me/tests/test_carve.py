@@ -4436,6 +4436,16 @@ def test_cli_extra_deps_adds_the_instance_no_record_shows(tmp_path):
     nd = g2.nodes['CD.IC.one_b']
     assert nd.deps == k.deps | {need} and need in nd.ideps
     assert need in g2.infos[nd.module].commands[nd.cmd].insts          # so its file does not hide it
+    # an instance reaches the statement's own file only if the statement asked for its class
+    inst = next(n for n in sorted(plain.nodes) if n.startswith(IC_B) and n.endswith('zeroR'))
+    cls = plain.instance_class(inst)[0]
+    for keys, stated in (([cls + ' Nat'], True), (['Other Nat'], False), (None, True)):
+        g3 = C.Graph.load(os.path.join(FIX, 'decl_graph.jsonl'), FIX)
+        nd = g3.nodes['CD.IC.one_b']
+        c = g3.infos[nd.module].commands[nd.cmd]
+        nd.sig, nd.deps, c.sig_used_keys, c.sig_insts = nd.sig - {inst}, nd.deps - {inst}, keys, []
+        CLI.add_extra_deps(g3, {'CD.IC.one_b': [inst]})
+        assert inst in nd.deps and (inst in nd.sig) == stated and (inst in c.sig_insts) == stated
     with pytest.raises(C.CarveError, match='unknown declaration CD.nope'):
         CLI.load_graph(dict(cfg, extra_deps={'CD.IC.one_b': ['CD.nope']}))
     with pytest.raises(C.CarveError, match='not in force'):
