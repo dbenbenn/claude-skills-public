@@ -100,3 +100,16 @@ def test_a_projection_stays_on_its_parenthesis():
     assert ')).mpr e.1,' in t and t != s
     col = lambda x: next(l for l in x.split('\n') if 'by (' in l and 'exact ⟨' not in l).index('by (')
     assert col(t) == col(s)
+
+
+def test_a_chain_under_refine_fun_becomes_tactic_lets():
+    # Peel.pick_gates (q903): bundle OAIQ895SHA1286 timed out three times on the verifier
+    s = 'theorem t : B := by\n  refine (\n fun (g : (let c := A; c)) ↦ ' + \
+        chain(60, body='f c1\n  g', head='')[1:-1].replace(' let c0', 'let c0', 1) + ')\n     ?_\n  exact h\n'
+    t = LC.flatten(s)
+    assert 'fun (g : (let c := A; c)) ↦ by (\n let c0 := c0;\n' in t
+    assert t.endswith('exact (\n f c1\n  g)))\n     ?_\n  exact h\n')
+    assert LC.flatten(t) == t
+    # applied to a term, or a short chain: left alone
+    assert LC.flatten(s.replace('?_', 'h')) == s.replace('?_', 'h')
+    assert LC.flatten(s, 100) == s
