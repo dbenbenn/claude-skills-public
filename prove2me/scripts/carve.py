@@ -645,7 +645,8 @@ def run_gen(cfg, g, P, kinds, names):
                  names, cfg.get('external', ()), cfg.get('collapse_mathlib', True),
                  patches, repairs=recorded_repairs(cfg), frozen_text=frozen_text,
                  frozen_stubs=frozen_stubs, monomorphic=set(cfg.get('monomorphic', ())),
-                 target_stubs=target_stubs(cfg, P), noncomputable=bool(cfg.get('noncomputable')))
+                 target_stubs=target_stubs(cfg, P), noncomputable=bool(cfg.get('noncomputable')),
+                 keep_private_theorems=bool(cfg.get('keep_private_theorems')))
     for f in r['files']:
         print('%9d  %s' % (r['sizes'][f], f))
     for f, c in r['stale_repairs']:

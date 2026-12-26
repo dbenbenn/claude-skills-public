@@ -1878,7 +1878,7 @@ class Pipeline:
 
     # what else of config.json `carve.py gen` reads; `frozen` is looked up again when rows are added
     GEN_CONFIG_KEYS = ('external', 'collapse_mathlib', 'monomorphic', 'noncomputable', 'statement_suffixes',
-                       'statement_suffix', 'external_defs', 'external_theorems')
+                       'statement_suffix', 'external_defs', 'external_theorems', 'keep_private_theorems')
 
     def gen_base_path(self):
         return os.path.join(self.d, 'work', 'gen_base.json')

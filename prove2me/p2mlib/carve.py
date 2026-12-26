@@ -717,6 +717,7 @@ class Graph:
         # identifier tokens read from text because Lean recorded nothing for them, that the
         # text-based reading took for project constants: (module, line, token)
         self.fallbacks = []
+        self.attribute_modules = {}     # node -> modules whose `attribute` commands name it
         self._build_modules()
         self._split_duplicates(dups)
         self._build_nodes()
@@ -1380,6 +1381,9 @@ class Graph:
                 if c.short_kind == 'attribute':
                     for o in self._source_refs(info, c, m, None):
                         self.nodes[o].attributed = True
+                        # the modules whose `attribute` commands name o (or its lifted proofs):
+                        # private_theorems_kept
+                        self.attribute_modules.setdefault(o, set()).add(m)
                 elif c.short_kind in NOTATION and (m, c.index) not in self._scoped_cmds:
                     inner = c.context[-1][0] if c.context else None
                     refs = self._source_refs(info, c, m, None)
@@ -4498,7 +4502,8 @@ class Carver:
       namespace the original module never saw (one from a module it did not import, emitted
       earlier in the file), it is pinned to what it meant: `open _root_.X`;
     * `example` and `#check`-style commands go; a kept `macro`/`syntax` command is refused.
-    Options: `deprivatize` (bundles: drop `private`), `sorry` (stubs: these nodes' values become
+    Options: `deprivatize` (bundles: drop `private`; `keep_private`: the nodes that keep it all the same,
+    `private_theorems_kept`), `sorry` (stubs: these nodes' values become
     `by sorry`, doc comments dropped), `rename` ({env name: new short name}: the `_oai` rename
     and private collisions; declarations and the references Lean resolves to them)."""
 
@@ -4508,7 +4513,7 @@ class Carver:
         self.carried = set()
 
     def carve(self, keep, have, deprivatize=False, sorry=(), rename=None, external=(),
-              carried=()):
+              carried=(), keep_private=()):
         g = self.g
         # {(module, command index)}: global notations a file this one imports declares already
         self.carried = set(carried)
@@ -4535,6 +4540,7 @@ class Carver:
         rename = dict(rename or {})
         self.rename = rename
         self.sorry, self.deprivatize = set(sorry), deprivatize
+        self.keep_private = set(keep_private)
         self._simp_in_file = None
         mods = g.topo({g.nodes[k].module for k in keep})
         kept_cmds = {m: {g.nodes[k].cmd for k in keep if g.nodes[k].module == m} for m in mods}
@@ -4679,7 +4685,8 @@ class Carver:
         if self._simp_in_file is None:
             # the simp lemmas this file has at all: kept, or imported
             self._simp_in_file = [i for i in g._simp_lemmas
-                                  if (i in self.keep and not (g.nodes[i].private and not self.deprivatize))
+                                  if (i in self.keep and not (g.nodes[i].private and
+                                                              (not self.deprivatize or i in self.keep_private)))
                                   or (i not in self.keep and instance_imported(i, have, rename))]
         uses = set().union(*(g.nodes[k].deps | g.nodes[k].sig for k in mine))
         out = []
@@ -4865,7 +4872,8 @@ class Carver:
                 pre = '_private.%s.0.' % mod
                 for n in sorted(self.g.consts):
                     full = pubname(n)
-                    if n.startswith(pre) and full.endswith('.' + a) and full in have:
+                    if n.startswith(pre) and full.endswith('.' + a) and full in have and not (
+                            getattr(self, 'keep_private', None) and self.g.owner.get(n) in self.keep_private):
                         out.append('open _root_.%s (%s)' % (full[:-len(a) - 1], a))
         return '\n'.join(dict.fromkeys(out))
 
@@ -5042,7 +5050,8 @@ class Carver:
             pre = ''
             if c.index in kept:
                 edits += self._decl_edits(info, c, m, have, alive, opens, dropped_vars,
-                                          deprivatize, c.index in sorry, rename)
+                                          deprivatize and g.cmd_node.get((m, c.index)) not in self.keep_private,
+                                          c.index in sorry, rename)
                 at = _anonymous_instance(info, c)
                 key = g.cmd_node.get((m, c.index))
                 if at is not None and key:
@@ -6110,7 +6119,70 @@ def _ext_have(g, plan, own, bundles=(), statements=()):
     return {d for d, mod in ext.items() if mod in mods}
 
 
-def gen_bundle(g, plan, name, collapse_mathlib=True):
+def _plan_file_refs(g, plan):
+    """{node: the files of the plan whose kept declarations name it}: ('bundle', name), ('piece', node),
+    ('stub', node). A declaration naming a lifted proof `x._proof_N` (a value the aux-lemma cache reused, an
+    `attribute [...] x._proof_N` or `open private x._proof_N … in` it carries) names x: the graph's
+    dependencies already map such auxiliaries to their owner. Cached on the graph for the plan."""
+    key = id(plan)
+    got = getattr(g, '_plan_file_refs', None)
+    if got is not None and got[0] == key and got[1] is plan:
+        return got[2]
+    refs = collections.defaultdict(set)
+    files = [(('bundle', b['name']), b['nodes']) for b in plan['bundles']]
+    files += [(('piece', n), p['keep']) for n, p in (plan.get('pieces') or {}).items()]
+    files += [(('stub', n), [n]) for n in (plan.get('stubs') or {})]
+    for f, ks in files:
+        for k in ks:
+            nd = g.nodes.get(k)
+            if nd is None:
+                continue
+            for d in nd.deps | nd.sig:
+                if d != k:
+                    refs[d].add(f)
+            if f[0] == 'stub':
+                refs[k].add(f)
+    g._plan_file_refs = (key, plan, refs)
+    return refs
+
+
+def private_theorems_kept(g, plan, b):
+    """The private theorems bundle b keeps `private` under config `keep_private_theorems` (q685
+    2026-12-26): Lean's export walks the statement of every public theorem of a module twice
+    (LibrarySuggestions: SymbolFrequency, SineQuaNon; private and internal names are skipped), and one
+    junction theorem with a huge statement, deprivatized in a bundle, held Packet10's olean for over 20
+    minutes. Kept private: a private theorem that no other file of the plan names (another bundle, a
+    piece, a statement; naming its lifted proofs counts), named in its bundle only by declarations of its
+    own module (they named it as a private name already; another module did so through `open private`),
+    with no attribute on its declaration, tagged by no `attribute` command of another module, and not an
+    instance. An `attribute [...] x._proof_N` command of x's own module goes with x's part (it names x), so the
+    tag of a lifted proof in x's own module does not deprivatize x. Anything else is deprivatized, as without the option."""
+    keep = set(b['nodes'])
+    refs = _plan_file_refs(g, plan)
+    me = ('bundle', b['name'])
+    users = collections.defaultdict(set)
+    for j in keep:
+        nd = g.nodes[j]
+        for d in nd.deps | nd.sig:
+            if d in keep and d != j:
+                users[d].add(nd.module)
+    out = set()
+    for k in sorted(keep):
+        nd = g.nodes[k]
+        if not (nd.private and nd.theorem) or nd.instance or g.infos[nd.module].commands[nd.cmd].attrs:
+            continue
+        # named outside its bundle (another bundle, a piece, a statement); named in it by another module's
+        # declaration (through `open private`); or tagged by another module's `attribute` command, wherever that
+        # lands. An `attribute [...] k._proof_N` line of k's own module goes with k's part (it names k): harmless
+        if refs.get(k, set()) - {me} or users[k] - {nd.module} or \
+                getattr(g, 'attribute_modules', {}).get(k, set()) - {nd.module}:
+            continue
+        out.add(k)
+    return out
+
+
+def gen_bundle(g, plan, name, collapse_mathlib=True, keep_private_theorems=False):
+    """Bundle `name`'s file. `keep_private_theorems` (config, off by default): `private_theorems_kept`."""
     b = next(x for x in plan['bundles'] if x['name'] == name)
     keep = set(b['nodes'])
     bad = sorted(k for k in keep if g.nodes[k].sorry)
@@ -6121,7 +6193,8 @@ def gen_bundle(g, plan, name, collapse_mathlib=True):
     ren.update(_stmt_renames(g, plan, sts))
     body = Carver(g).carve(keep, _bundle_reach(g, plan, b), deprivatize=True, rename=ren,
                          external=plan.get('external_defs') or (),
-                         carried=_carried_notations(g, plan, b['imports'], sts))
+                         carried=_carried_notations(g, plan, b['imports'], sts),
+                         keep_private=private_theorems_kept(g, plan, b) if keep_private_theorems else ())
     hdr = header(g, {g.nodes[k].module for k in keep}, b['imports'],
                  [statement_name(plan, st) for st in sts], collapse_mathlib,
                  extra=_ext_imports(g, plan, keep))
@@ -6401,7 +6474,7 @@ def noncomputable_definitions(text):
 
 def generate(g, plan, out, what=('bundles', 'stubs', 'pieces'), names=None, external=(),
              collapse_mathlib=True, patches=(), repairs=None, frozen_text=None, frozen_stubs=None,
-             monomorphic=(), target_stubs=None, noncomputable=False):
+             monomorphic=(), target_stubs=None, noncomputable=False, keep_private_theorems=False):
     """Write out/lib/Def_<bundle>.lean, out/lib/Thm_<slug>.lean (not for `external` nodes,
     published by someone else) and out/solutions/Sol_<slug>.lean. Returns {'files', 'sizes',
     'over_cap'} (files over prove2.me's 1 MiB cap), 'patches_unused'}.
@@ -6423,6 +6496,9 @@ def generate(g, plan, out, what=('bundles', 'stubs', 'pieces'), names=None, exte
 
     `noncomputable`: mark every definition of the generated files (`noncomputable_definitions`);
     frozen files are written as published.
+
+    `keep_private_theorems` (config, off by default): bundles keep `private` on the private theorems
+    `private_theorems_kept` finds.
 
     `frozen_stubs`: {file name: text} of live statements, written the same way (a live statement
     cannot change).
@@ -6498,7 +6574,8 @@ def generate(g, plan, out, what=('bundles', 'stubs', 'pieces'), names=None, exte
         name = b['name']
         path = os.path.join(out, 'lib', 'Def_%s.lean' % name)
         if 'bundles' in what and (names is None or name in names):
-            txt = put(path, gen_bundle(g, plan, name, collapse_mathlib), frozen_text.get(name))
+            txt = put(path, gen_bundle(g, plan, name, collapse_mathlib, keep_private_theorems),
+                      frozen_text.get(name))
         elif name in frozen_text:
             txt = frozen_text[name]
         elif os.path.exists(path):

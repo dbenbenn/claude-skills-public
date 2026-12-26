@@ -199,8 +199,8 @@ def test_private_names_are_per_module(g):
     assert a in g.nodes and b in g.nodes
     assert a in g.nodes['CD.double_succ'].deps and b not in g.nodes['CD.double_succ'].deps
     assert b in g.nodes['CD.main'].deps
-    assert {k: v for k, v in C.collision_renames(g).items() if '.IC.' not in k and '_dup' not in k} == \
-        {a: 'helper_p0', b: 'helper_p1'}
+    assert {k: v for k, v in C.collision_renames(g).items()
+            if '.IC.' not in k and '_dup' not in k and '.PrivKeep.' not in k} == {a: 'helper_p0', b: 'helper_p1'}
 
 
 def test_attributed_theorem_is_an_extra_root(g):
@@ -1019,9 +1019,9 @@ def test_pinned_bundles_compile(g, tmp_path):
     _compile_in_publish_order(g, _pinned_plan(g, [['CD.Space'], ['CD.Space.size', 'CD.Space.coord']]), tmp_path)
 
 
-def _compile_in_publish_order(g, plan, tmp_path):
+def _compile_in_publish_order(g, plan, tmp_path, **gen):
     out = str(tmp_path / 'out')
-    C.generate(g, plan, out)
+    C.generate(g, plan, out, **gen)
     olean = str(tmp_path / 'olean')
     # the platform's view: Definitions.Def_*, Theorems.Thm_*, and each solution on its own
     order = C.publish_order(plan)
@@ -5521,6 +5521,7 @@ def test_an_attribute_naming_a_lifted_proof_goes_with_its_owner(g):
     assert tagged == [x['name'] for x in q['bundles'] if 'CD.Warm.warmTagged' in x['nodes']]
 
 
+
 def test_a_reused_lifted_proof_is_an_edge_to_its_owner(g):
     # q685 2026-12-26: WriterFactsAtCandidate v3's private `writerFactsWarmAt…` definitions are named by nothing;
     # they stand first so that the file's aux-lemma cache holds their lifted proofs, which the stated definitions
@@ -5547,3 +5548,96 @@ def test_a_warm_up_and_its_user_compile_in_publish_order(g, tmp_path):
     p = C.make_plan(g, ['CD.Warm.warmUser_val'], budget=0.05, piece_size=10**6, bundle_budget=1e9,
                     bundle_size=10**9, cost=C.size_costs(g, bytes_per_second=10000), bundle_prefix='W')
     _compile_in_publish_order(g, p, tmp_path)
+
+# ---------------------------------------------------------------- private theorems in bundles (keep_private_theorems)
+
+PK = '_private.CarveDev.PrivKeep.0.CD.PrivKeep.'
+PK2 = '_private.CarveDev.PrivKeep2.0.CD.PrivKeep.'
+
+
+def _gen_text(g, plan, name, **kw):
+    t = C.gen_bundle(g, plan, name, **kw)
+    return t if isinstance(t, str) else t[0]
+
+
+def _privkeep_plan(g, split=True):
+    """PrivKeep and PrivKeep2 in bundles: with `split`, taggedUser apart from tagged, and PrivKeep2 on its own."""
+    p = C.make_plan(g, ['CD.PrivKeep.bigUser_val', 'CD.PrivKeep.taggedUser_val', 'CD.PrivKeep.helperUser_val',
+                        'CD.PrivKeep.helperUser2_val', 'CD.PrivKeep.farUser_val'], budget=0.05, piece_size=10**6, bundle_budget=1e9,
+                    bundle_size=10**9, cost=C.size_costs(g, bytes_per_second=10000), bundle_prefix='PK')
+    if not split:
+        return p
+    for x in list(p['bundles']):
+        ns = x['nodes']
+        parts = [[k for k in ns if g.nodes[k].module != 'CarveDev.PrivKeep2' and k != 'CD.PrivKeep.taggedUser'],
+                 [k for k in ns if k == 'CD.PrivKeep.taggedUser'],
+                 [k for k in ns if g.nodes[k].module == 'CarveDev.PrivKeep2']]
+        parts = [q for q in parts if q]
+        assert sum(map(len, parts)) == len(ns)
+        if len(parts) > 1:
+            p = C.split_bundles(g, p, {x['name']}, {}, None, parts_of={x['name']: parts})
+    assert C.check_plan(g, p) == []
+    return p
+
+
+def test_bundles_deprivatize_every_private_theorem_by_default(g):
+    # without the option a bundle is written as before, byte for byte
+    p = _privkeep_plan(g)
+    for x in p['bundles']:
+        t = _gen_text(g, p, x['name'])
+        assert t == _gen_text(g, p, x['name'], keep_private_theorems=False)
+        assert not re.search(r'(?m)^private theorem', t), t
+
+
+def test_keep_private_theorems_keeps_those_named_only_inside_their_bundle(g):
+    # q685 2026-12-26: Lean's export walks every public theorem's statement; a private junction theorem with a huge
+    # statement, deprivatized in a bundle, held Packet10's olean for over 20 minutes
+    p = _privkeep_plan(g)
+    kept = set().union(*(C.private_theorems_kept(g, p, x) for x in p['bundles']))
+    assert kept == {PK + 'bigLocal', PK + 'helper', PK2 + 'helper', PK + 'farTagged'}
+    texts = {x['name']: _gen_text(g, p, x['name'], keep_private_theorems=True) for x in p['bundles']}
+    where = {k: x['name'] for x in p['bundles'] for k in x['nodes']}
+    assert re.search(r'(?m)^private theorem bigLocal\b', texts[where[PK + 'bigLocal']])
+    # tagged's lifted proof is reused by taggedUser in another bundle: public, its tag with it
+    tt = texts[where[PK + 'tagged']]
+    assert re.search(r'(?m)^theorem tagged\b', tt) and 'attribute [simp] tagged._proof_1' in tt
+    assert where['CD.PrivKeep.taggedUser'] != where[PK + 'tagged']
+    # two bundles' private theorems of one name: each keeps `private`, under the collision renames
+    for k in (PK + 'helper', PK2 + 'helper'):
+        assert re.search(r'(?m)^private theorem helper\w*', texts[where[k]]), texts[where[k]]
+    assert where[PK + 'helper'] != where[PK2 + 'helper']
+
+
+def test_keep_private_theorems_attribute_lines(g):
+    # an `attribute [...] x._proof_N` line of x's own module travels with x's part: harmless. One of another module
+    # counts as naming x, wherever it lands: x is deprivatized. Core Lean cannot name another module's private
+    # constant (ports do it with Batteries' `open private … from M in`, which the core-only fixture lacks), so that
+    # side adds such a tag to a copy of the graph by hand
+    q = _privkeep_plan(g, split=False)
+    (b,) = [x for x in q['bundles'] if PK + 'tagged' in x['nodes']]
+    assert {'CD.PrivKeep.taggedUser', PK + 'farTagged'} <= set(b['nodes'])
+    assert g.attribute_modules[PK + 'tagged'] == {'CarveDev.PrivKeep'}   # read from `attribute [simp] tagged._proof_1`
+    kept = C.private_theorems_kept(g, q, b)
+    assert PK + 'tagged' in kept                                   # own-module tag, own-module user, one bundle
+    t = _gen_text(g, q, b['name'], keep_private_theorems=True)
+    assert re.search(r'(?m)^private theorem tagged\b', t) and 'attribute [simp] tagged._proof_1' in t
+    assert PK + 'farTagged' in kept and re.search(r'(?m)^private theorem farTagged\b', t)
+    g2 = copy.copy(g)
+    g2.attribute_modules = dict(g.attribute_modules)
+    g2.attribute_modules[PK + 'farTagged'] = {'CarveDev.PrivKeep', 'CarveDev.Elsewhere'}
+    kept2 = C.private_theorems_kept(g2, q, b)
+    assert PK + 'farTagged' not in kept2 and kept2 == kept - {PK + 'farTagged'}
+    t2 = _gen_text(g2, q, b['name'], keep_private_theorems=True)
+    assert re.search(r'(?m)^theorem farTagged\b', t2) and re.search(r'(?m)^private theorem tagged\b', t2)
+
+
+@pytest.mark.lean
+def test_kept_private_theorems_compile(g, tmp_path):
+    _compile_in_publish_order(g, _privkeep_plan(g), tmp_path, keep_private_theorems=True)
+
+
+
+@pytest.mark.lean
+def test_kept_private_theorems_compile_in_one_bundle(g, tmp_path):
+    # tagged stays private beside its own `attribute [simp] tagged._proof_1`
+    _compile_in_publish_order(g, _privkeep_plan(g, split=False), tmp_path, keep_private_theorems=True)

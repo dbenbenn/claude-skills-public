@@ -1,0 +1,657 @@
+{
+ "commands": [
+  {
+   "attrs": [],
+   "context": [
+    {
+     "cmds": [],
+     "opener": null
+    }
+   ],
+   "declares": [],
+   "declares_kinds": [],
+   "end": {
+    "byte": 134,
+    "col": 112,
+    "line": 3
+   },
+   "heads": [],
+   "idents": [],
+   "ids": [],
+   "inst_keys": [],
+   "insts": [],
+   "kind": "Lean.Parser.Command.moduleDoc",
+   "kinds_used": [],
+   "names": [],
+   "namespace": "",
+   "opens": [],
+   "resolved": [],
+   "sig_insts": [],
+   "sig_used_keys": [],
+   "start": {
+    "byte": 22,
+    "col": 0,
+    "line": 3
+   },
+   "used_keys": []
+  },
+  {
+   "attrs": [],
+   "context": [
+    {
+     "cmds": [],
+     "opener": null
+    }
+   ],
+   "declares": [],
+   "declares_kinds": [],
+   "end": {
+    "byte": 157,
+    "col": 21,
+    "line": 5
+   },
+   "heads": [],
+   "idents": [
+    {
+     "end": 157,
+     "name": "CD.PrivKeep",
+     "role": "scope",
+     "start": 146
+    }
+   ],
+   "ids": [],
+   "inst_keys": [],
+   "insts": [],
+   "kind": "Lean.Parser.Command.namespace",
+   "kinds_used": [],
+   "names": [],
+   "namespace": "",
+   "opens": [],
+   "resolved": [],
+   "sig_insts": [],
+   "sig_used_keys": [],
+   "start": {
+    "byte": 136,
+    "col": 0,
+    "line": 5
+   },
+   "used_keys": []
+  },
+  {
+   "attrs": [],
+   "context": [
+    {
+     "cmds": [],
+     "opener": null
+    },
+    {
+     "cmds": [],
+     "opener": 1
+    }
+   ],
+   "decl_kind": "Lean.Parser.Command.theorem",
+   "declares": [
+    [
+     "_private.CarveDev.PrivKeep2.0.CD.PrivKeep.helper",
+     "",
+     []
+    ]
+   ],
+   "declares_kinds": [],
+   "end": {
+    "byte": 216,
+    "col": 57,
+    "line": 7
+   },
+   "heads": [],
+   "idents": [
+    {
+     "end": 181,
+     "name": "helper",
+     "role": "decl",
+     "start": 175
+    },
+    {
+     "end": 184,
+     "name": "n",
+     "role": "binder",
+     "start": 183
+    },
+    {
+     "end": 190,
+     "name": "Nat",
+     "role": "ref",
+     "start": 187
+    },
+    {
+     "end": 195,
+     "name": "n",
+     "role": "ref",
+     "start": 194
+    },
+    {
+     "end": 204,
+     "name": "n",
+     "role": "ref",
+     "start": 203
+    }
+   ],
+   "ids": [
+    {
+     "end": {
+      "byte": 181,
+      "col": 22,
+      "line": 7
+     },
+     "start": {
+      "byte": 175,
+      "col": 16,
+      "line": 7
+     }
+    }
+   ],
+   "inst_keys": [
+    "Add Nat",
+    "HAdd",
+    "HAdd Nat Nat Nat",
+    "LT Nat",
+    "OfNat Nat"
+   ],
+   "insts": [],
+   "kind": "Lean.Parser.Command.declaration",
+   "kinds_used": [],
+   "names": [
+    "CD.PrivKeep.helper"
+   ],
+   "namespace": "CD.PrivKeep",
+   "opens": [],
+   "private": {
+    "end": 166,
+    "start": 159
+   },
+   "resolved": [
+    [
+     175,
+     181,
+     "_private.CarveDev.PrivKeep2.0.CD.PrivKeep.helper",
+     "b"
+    ],
+    [
+     175,
+     181,
+     "",
+     "b"
+    ],
+    [
+     183,
+     184,
+     "",
+     "b"
+    ],
+    [
+     187,
+     190,
+     "Nat"
+    ],
+    [
+     194,
+     195,
+     ""
+    ],
+    [
+     203,
+     204,
+     ""
+    ]
+   ],
+   "sig_insts": [],
+   "sig_used_keys": [],
+   "start": {
+    "byte": 159,
+    "col": 0,
+    "line": 7
+   },
+   "used_keys": [],
+   "value_start": {
+    "byte": 205,
+    "col": 46,
+    "line": 7
+   }
+  },
+  {
+   "attrs": [],
+   "context": [
+    {
+     "cmds": [],
+     "opener": null
+    },
+    {
+     "cmds": [],
+     "opener": 1
+    }
+   ],
+   "decl_kind": "Lean.Parser.Command.definition",
+   "declares": [
+    [
+     "CD.PrivKeep.helperUser2",
+     "",
+     []
+    ]
+   ],
+   "declares_kinds": [],
+   "end": {
+    "byte": 279,
+    "col": 57,
+    "line": 9
+   },
+   "heads": [],
+   "idents": [
+    {
+     "end": 233,
+     "name": "helperUser2",
+     "role": "decl",
+     "start": 222
+    },
+    {
+     "end": 236,
+     "name": "n",
+     "role": "binder",
+     "start": 235
+    },
+    {
+     "end": 242,
+     "name": "Nat",
+     "role": "ref",
+     "start": 239
+    },
+    {
+     "end": 249,
+     "name": "Fin",
+     "role": "ref",
+     "start": 246
+    },
+    {
+     "end": 251,
+     "name": "[anonymous]",
+     "role": "ref",
+     "start": 251
+    },
+    {
+     "end": 252,
+     "name": "n",
+     "role": "ref",
+     "start": 251
+    },
+    {
+     "end": 266,
+     "name": "n",
+     "role": "ref",
+     "start": 265
+    },
+    {
+     "end": 274,
+     "name": "helper",
+     "role": "ref",
+     "start": 268
+    },
+    {
+     "end": 276,
+     "name": "n",
+     "role": "ref",
+     "start": 275
+    }
+   ],
+   "ids": [
+    {
+     "end": {
+      "byte": 233,
+      "col": 15,
+      "line": 9
+     },
+     "start": {
+      "byte": 222,
+      "col": 4,
+      "line": 9
+     }
+    }
+   ],
+   "inst_keys": [
+    "Add Nat",
+    "HAdd",
+    "HAdd Nat Nat Nat",
+    "OfNat Nat"
+   ],
+   "insts": [],
+   "kind": "Lean.Parser.Command.declaration",
+   "kinds_used": [],
+   "names": [
+    "CD.PrivKeep.helperUser2"
+   ],
+   "namespace": "CD.PrivKeep",
+   "opens": [],
+   "resolved": [
+    [
+     222,
+     233,
+     "CD.PrivKeep.helperUser2",
+     "b"
+    ],
+    [
+     222,
+     233,
+     "",
+     "b"
+    ],
+    [
+     235,
+     236,
+     "",
+     "b"
+    ],
+    [
+     239,
+     242,
+     "Nat"
+    ],
+    [
+     246,
+     249,
+     "Fin"
+    ],
+    [
+     251,
+     252,
+     ""
+    ],
+    [
+     265,
+     266,
+     ""
+    ],
+    [
+     268,
+     274,
+     "_private.CarveDev.PrivKeep2.0.CD.PrivKeep.helper"
+    ],
+    [
+     275,
+     276,
+     ""
+    ]
+   ],
+   "sig_insts": [],
+   "sig_used_keys": [],
+   "start": {
+    "byte": 218,
+    "col": 0,
+    "line": 9
+   },
+   "used_keys": [],
+   "value_start": {
+    "byte": 259,
+    "col": 41,
+    "line": 9
+   }
+  },
+  {
+   "attrs": [],
+   "context": [
+    {
+     "cmds": [],
+     "opener": null
+    },
+    {
+     "cmds": [],
+     "opener": 1
+    }
+   ],
+   "decl_kind": "Lean.Parser.Command.theorem",
+   "declares": [
+    [
+     "CD.PrivKeep.helperUser2_val",
+     "",
+     []
+    ]
+   ],
+   "declares_kinds": [],
+   "end": {
+    "byte": 347,
+    "col": 66,
+    "line": 11
+   },
+   "heads": [],
+   "idents": [
+    {
+     "end": 304,
+     "name": "helperUser2_val",
+     "role": "decl",
+     "start": 289
+    },
+    {
+     "end": 307,
+     "name": "n",
+     "role": "binder",
+     "start": 306
+    },
+    {
+     "end": 313,
+     "name": "Nat",
+     "role": "ref",
+     "start": 310
+    },
+    {
+     "end": 318,
+     "name": "[anonymous]",
+     "role": "ref",
+     "start": 318
+    },
+    {
+     "end": 329,
+     "name": "helperUser2",
+     "role": "ref",
+     "start": 318
+    },
+    {
+     "end": 331,
+     "name": "n",
+     "role": "ref",
+     "start": 330
+    },
+    {
+     "end": 336,
+     "name": "val",
+     "role": "ref",
+     "start": 333
+    },
+    {
+     "end": 340,
+     "name": "n",
+     "role": "ref",
+     "start": 339
+    },
+    {
+     "end": 347,
+     "name": "rfl",
+     "role": "ref",
+     "start": 344
+    }
+   ],
+   "ids": [
+    {
+     "end": {
+      "byte": 304,
+      "col": 23,
+      "line": 11
+     },
+     "start": {
+      "byte": 289,
+      "col": 8,
+      "line": 11
+     }
+    }
+   ],
+   "inst_keys": [
+    "Add Nat",
+    "HAdd",
+    "HAdd Nat Nat Nat",
+    "OfNat Nat"
+   ],
+   "insts": [],
+   "kind": "Lean.Parser.Command.declaration",
+   "kinds_used": [],
+   "names": [
+    "CD.PrivKeep.helperUser2_val"
+   ],
+   "namespace": "CD.PrivKeep",
+   "opens": [],
+   "resolved": [
+    [
+     289,
+     304,
+     "CD.PrivKeep.helperUser2_val",
+     "b"
+    ],
+    [
+     289,
+     304,
+     "",
+     "b"
+    ],
+    [
+     306,
+     307,
+     "",
+     "b"
+    ],
+    [
+     310,
+     313,
+     "Nat"
+    ],
+    [
+     318,
+     329,
+     "CD.PrivKeep.helperUser2"
+    ],
+    [
+     330,
+     331,
+     ""
+    ],
+    [
+     333,
+     336,
+     "Fin.val"
+    ],
+    [
+     339,
+     340,
+     ""
+    ],
+    [
+     344,
+     347,
+     "rfl"
+    ]
+   ],
+   "sig_insts": [],
+   "sig_used_keys": [],
+   "start": {
+    "byte": 281,
+    "col": 0,
+    "line": 11
+   },
+   "used_keys": [],
+   "value_start": {
+    "byte": 341,
+    "col": 60,
+    "line": 11
+   }
+  },
+  {
+   "attrs": [],
+   "context": [
+    {
+     "cmds": [],
+     "opener": null
+    },
+    {
+     "cmds": [],
+     "opener": 1
+    }
+   ],
+   "declares": [],
+   "declares_kinds": [],
+   "end": {
+    "byte": 364,
+    "col": 15,
+    "line": 13
+   },
+   "heads": [],
+   "idents": [
+    {
+     "end": 364,
+     "name": "CD.PrivKeep",
+     "role": "scope",
+     "start": 353
+    }
+   ],
+   "ids": [],
+   "inst_keys": [],
+   "insts": [],
+   "kind": "Lean.Parser.Command.end",
+   "kinds_used": [],
+   "names": [],
+   "namespace": "CD.PrivKeep",
+   "opens": [],
+   "resolved": [],
+   "sig_insts": [],
+   "sig_used_keys": [],
+   "start": {
+    "byte": 349,
+    "col": 0,
+    "line": 13
+   },
+   "used_keys": []
+  },
+  {
+   "attrs": [],
+   "context": [
+    {
+     "cmds": [],
+     "opener": null
+    }
+   ],
+   "declares": [],
+   "declares_kinds": [],
+   "end": {
+    "byte": 365,
+    "col": 0,
+    "line": 14
+   },
+   "heads": [],
+   "idents": [],
+   "ids": [],
+   "inst_keys": [],
+   "insts": [],
+   "kind": "Lean.Parser.Command.eoi",
+   "kinds_used": [],
+   "names": [],
+   "namespace": "",
+   "opens": [],
+   "resolved": [],
+   "sig_insts": [],
+   "sig_used_keys": [],
+   "start": {
+    "byte": 365,
+    "col": 0,
+    "line": 14
+   },
+   "used_keys": []
+  }
+ ],
+ "decls": [],
+ "file": "CarveDev/PrivKeep2.lean",
+ "messages": [],
+ "mode": "elaborate"
+}

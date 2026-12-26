@@ -753,6 +753,13 @@ Profile before forcing or splitting anything.
   `config_set` `noncomputable: true` (q684: 448 s to 142 s). A `deriving` over such a def then
   fails `dependsOnNoncomputable`: wrap the derived types in `noncomputable section` by post-carve patch.
 
+- **0b. A bundle stalls at its end, after its last declaration** (q685, Packet10: over 20 min). When it writes the
+  olean, Lean walks the statement of every public theorem twice (`LibrarySuggestions`: SymbolFrequency, SineQuaNon);
+  it skips private and internal names, and every proof-valued `def`. A bundle deprivatizes the private theorems it
+  keeps, so a private junction theorem with a huge statement is walked there. `config_set` `keep_private_theorems:
+  true` keeps `private` on those that no other file of the plan names (`carve.private_theorems_kept`). A forced
+  theorem is published under its public name, so its statement is walked in its piece and in every solution.
+
 - **1. Serialization.** `lean -o x.olean -Dprofiler=true FILE` (with
   `LEAN_PATH=<carve>/olean:$(lake env printenv LEAN_PATH)`). Profile the `chk/` file whose name matches
   the current plan: earlier plans' files stay there (oaiq-078). If `.olean serialization` dominates while
