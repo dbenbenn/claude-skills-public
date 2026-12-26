@@ -1197,6 +1197,29 @@ def test_a_changed_config_set_reaches_config_json_and_reruns_from_gen(env):
     assert tools_called(env)[0] == ('carve', 'plan')
 
 
+def test_changed_parents_rerun_only_what_prepares_the_publisher(env):
+    # q900: `parents` is read by publish-prep alone, yet adding it to a planned and generated extension re-ran the
+    # plan and the generation (an hour)
+    run(env, *ARGS, '--stop-after', 'publish_prep')
+    p = json.load(open(env.dir / 'pipeline.json'))
+    parents = [{'plan': '/x/plan.json', 'state': '/x/run_state.json'}]
+    p['config_set'] = {**(p.get('config_set') or {}), 'parents': parents}
+    json.dump(p, open(env.dir / 'pipeline.json', 'w'))
+    env.log.write_text('')
+    r = run(env, '--stop-after', 'publish_prep')
+    assert r.returncode == 0, r.stderr
+    assert json.load(open(env.dir / 'config.json'))['parents'] == parents
+    called = tools_called(env)
+    assert ('carve_prep', 'publish-prep') in called
+    assert not {('carve', 'plan'), ('carve', 'gen')} & set(called) and 'carve_measure' not in {t for t, _ in called}
+    # together with new patches the generation runs again, not the plan
+    p['config_set'] = {**p['config_set'], 'parents': [], 'patches': 'carve_patches.json'}
+    json.dump(p, open(env.dir / 'pipeline.json', 'w'))
+    env.log.write_text('')
+    run(env, '--stop-after', 'gen')
+    assert tools_called(env)[0] == ('carve', 'gen')
+
+
 def test_a_config_set_added_to_a_state_from_before_the_record_still_applies(env):
     # oaiq-120: a carve from before `config_set_applied` was recorded; config_set gained `frozen`/`forced` on the
     # resume, which took it as already applied, so the run went straight to publish with the old plan
