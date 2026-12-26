@@ -354,6 +354,17 @@ def test_taken_oleans_of_another_text_are_not_used(tmp_path, monkeypatch):
     assert m.early(waves, scope) == ['bundle:A']                       # A's taken .olean is out of date
 
 
+def test_taking_oleans_again_hashes_each_file_a_few_times_not_its_whole_chain(tmp_path, monkeypatch):
+    # q900 (2026-12-26): 3,053 files in chains of 125, half of them measured: over 10 minutes, now 1
+    M, m, ol, src = _chain(tmp_path, monkeypatch)
+    monkeypatch.setattr(M, 'run_lean', lambda args, cwd, env: (open(args[args.index('-o') + 1], 'w').write('here'), (0, '', 1.0, 100))[1])
+    assert m.run_all(kinds=['bundle'])
+    calls, real = [], m.text_key
+    monkeypatch.setattr(m, 'text_key', lambda p, seen=None: calls.append(seen is None) or real(p, seen))
+    assert len(m.take_oleans(ol, src)) == 4 and not any(calls)         # always with the memo
+    assert open(m.olean_path('Definitions.Def_A')).read() == 'here'    # measured here: kept
+
+
 def test_a_failed_compile_removes_the_taken_olean(tmp_path, monkeypatch):
     M, m, ol, src = _chain(tmp_path, monkeypatch)
     m.take_oleans(ol, src)

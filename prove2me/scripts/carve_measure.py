@@ -465,11 +465,11 @@ class Measure:
             return os.path.join(self.lib, 'Thm_%s.lean' % s), 'Theorems.Thm_' + s
         return os.path.join(self.sol, 'Sol_%s.lean' % s), None
 
-    def cache_key(self, path):
+    def cache_key(self, path, seen=None):
         """text_key with the compile flags: q128 (2026-10-30): an "ok" measured before Elab.async=false
         (keyed by the text alone) is no evidence the verifier accepts the file (F028 was one), so it is
         measured once more; each later run reuses it while the text and the flags are unchanged."""
-        return hashlib.sha1((self.text_key(path) + '\0' + ' '.join(L.VERIFIER_FLAGS)).encode()).hexdigest()
+        return hashlib.sha1((self.text_key(path, seen) + '\0' + ' '.join(L.VERIFIER_FLAGS)).encode()).hexdigest()
 
     def text_key(self, path, seen=None):
         """sha1 of the file and, transitively, of the carve's own modules it imports (out/lib): a re-plan
@@ -527,15 +527,18 @@ class Measure:
                         all([ok(x) for x in self.module_imports(m) if x.startswith(('Definitions.', 'Theorems.'))])
             return same[m]
         taken, self.ahead = [], dict(self.ahead)
+        passed = {}
+        for i, r in self.times.items():
+            if r.get('ok') and not i.startswith('piece:'):
+                passed.setdefault(self.item_files(*i.split(':', 1))[1], r)
         for m in mods:
             src = os.path.join(oleans, *m.split('.')) + '.olean'
             if not ok(m) or not leaninfo.olean_ok(src):
                 continue
             dst = self.olean_path(m)
             k = self.text_key(self.module_file(m), memo)
-            old = next((r for i, r in self.times.items() if r.get('ok') and not i.startswith('piece:') and
-                        self.item_files(*i.split(':', 1))[1] == m), None) if self.has_olean(m) else None
-            if not (old and old.get('key') == self.cache_key(self.module_file(m))):        # not measured here yet
+            old = passed.get(m) if self.has_olean(m) else None
+            if not (old and old.get('key') == self.cache_key(self.module_file(m), memo)):  # not measured here yet
                 os.makedirs(os.path.dirname(dst), exist_ok=True)
                 shutil.copy(src, dst + '.tmp')
                 os.replace(dst + '.tmp', dst)
