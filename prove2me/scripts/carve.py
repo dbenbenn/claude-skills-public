@@ -124,6 +124,11 @@ CONFIG.json (paths may use ~):
                                               # the live pieces, less the slow ones', itself)
    "repaired": {"OAI.Erdos3.x": ["OAI.Erdos3.y"]},  # stubbed sorry a patch replaces: name -> what the patched proof uses (or a plain list)
                                               # (generation refuses a file still containing sorry)
+   "extra_deps": {"NS.gauge": ["NS.marks_light"]},  # what a declaration needs though no record shows it:
+                                              # unification filled the class argument and the term keeps that
+                                              # value, but Lean still ran the search, which only this instance
+                                              # answers (q895, "failed to synthesize" in a bundle; the port
+                                              # module's `trace.Meta.synthInstance` names it)
    "stated": ["NS.lemma"],  # forced statements left Open: their proofs are not carved (a top-down cut's leaves)
    "instance_names": "work/instance_names.json"}  # {port name: name in a published bundle} for
                                               # anonymous local instances a frozen bundle kept
@@ -269,12 +274,32 @@ def published_frozen_stubs(cfg, plan, names=None):
     return out
 
 
+def add_extra_deps(g, extra):
+    """Config `extra_deps` {declaration: [declarations it needs]}. Here, not in p2mlib/carve.py: a kept
+    graph (Graph.load) is keyed on that file, and is loaded before this."""
+    for n, needs in extra.items():
+        owners = [g.owner.get(x) for x in [n] + list(needs)]
+        if None in owners:
+            raise C.CarveError('extra_deps: unknown declaration %s' % ([n] + list(needs))[owners.index(None)])
+        nd = g.nodes[owners[0]]
+        for k in owners[1:]:
+            a, b = g.nodes[k], nd
+            if a.cmd >= b.cmd if a.module == b.module else not g.sees(b.module, a.module):
+                raise C.CarveError('extra_deps: %s is not in force at %s' % (k, owners[0]))
+        new = set(owners[1:])
+        nd.ideps, nd.deps = nd.ideps | new, nd.deps | new
+        c = g.infos[nd.module].commands[nd.cmd]
+        if c.insts is not None:
+            c.insts = list(c.insts) + [x for x in needs if x not in c.insts]
+
+
 def load_graph(cfg):
     if not os.path.exists(graph_path(cfg)):
         sys.exit('no %s: run `carve.py graph` first' % graph_path(cfg))
     g = C.Graph.load(graph_path(cfg), cfg['src'])
     C.mark_repaired(g, cfg.get('repaired') or [])
     C.mark_stated(g, cfg.get('stated') or [])
+    add_extra_deps(g, cfg.get('extra_deps') or {})
     names = cfg.get('instance_names') or {}
     if isinstance(names, str):
         names = json.load(open(os.path.expanduser(names), encoding='utf-8'))

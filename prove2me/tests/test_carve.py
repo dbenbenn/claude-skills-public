@@ -4422,6 +4422,26 @@ def test_cli_sets_stub_definitions_from_the_config(tmp_path):
     assert CLI.load_graph(dict(cfg, carry_stub_definitions=True)).stub_definitions is True
 
 
+def test_cli_extra_deps_adds_the_instance_no_record_shows(tmp_path):
+    # q895: `gaugeLike (z.fuel v).toQGauge …` synthesized a `Light` instance by `marks_light`, but unification
+    # had filled the argument with `Input.instLightGMarks`, which the term and LeanInfo's record keep: the
+    # bundle neither held nor imported marks_light, "failed to synthesize instance of type class"
+    CLI = _cli()
+    cfg = {'work': FIX, 'src': FIX}
+    plain = CLI.load_graph(cfg)
+    k = plain.nodes['CD.IC.one_b']
+    need = next(n for n in sorted(plain.nodes) if n not in k.deps and n != 'CD.IC.one_b'
+                and plain.nodes[n].module != k.module and plain.sees(k.module, plain.nodes[n].module))
+    g2 = CLI.load_graph(dict(cfg, extra_deps={'CD.IC.one_b': [need]}))
+    nd = g2.nodes['CD.IC.one_b']
+    assert nd.deps == k.deps | {need} and need in nd.ideps
+    assert need in g2.infos[nd.module].commands[nd.cmd].insts          # so its file does not hide it
+    with pytest.raises(C.CarveError, match='unknown declaration CD.nope'):
+        CLI.load_graph(dict(cfg, extra_deps={'CD.IC.one_b': ['CD.nope']}))
+    with pytest.raises(C.CarveError, match='not in force'):
+        CLI.load_graph(dict(cfg, extra_deps={need: ['CD.IC.one_b']}))
+
+
 def _proves_plan(g, node='CD.main', name='Pub.main_theorem', **kw):
     P = C.make_plan(g, TARGETS, budget=0.05, piece_size=10**6, bundle_budget=0.005,
                     bundle_size=10**6, cost=C.size_costs(g, bytes_per_second=10000),
