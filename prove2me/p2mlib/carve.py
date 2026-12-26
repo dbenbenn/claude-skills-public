@@ -5610,6 +5610,7 @@ class Carver:
         t = info.text_bytes
         edits = []
         cut = []                 # heads removed whole
+        held = []                # `open private … in` heads: replaced or removed, no other edit inside
         for h in c.heads or []:
             hk = _head_kind(h)
             span = (h['start'], h['end'])
@@ -5633,6 +5634,16 @@ class Carver:
                     cut.append(span)
                 else:
                     edits += r + self._hiding_edits(info, c, m, have, rename, span=span, drop_gone=False)
+            elif hk == 'openPrivate':
+                # `open private x from Solutions.F.M in <decl>` names a port module as the command form
+                # does ("unknown module", q684; q685 pilot 2026-12-26): the head becomes that form's
+                # aliases, each `… in`, or goes (the carved file holds x itself)
+                alias = self._private_aliases(t[span[0]:span[1]].decode('utf-8'), have)
+                if alias:
+                    edits.append((span[0], span[1], ''.join(a + ' in\n' for a in alias.split('\n'))))
+                else:
+                    cut.append(span)
+                held.append(span)
         edits = [e for e in edits if not any(a <= e[0] < b for a, b in cut)]
         edits += [(a, b, '') for a, b in cut]
         if deprivatize and c.private:
@@ -5646,8 +5657,9 @@ class Carver:
                 raise CarveError('%s: no value to replace by sorry (line %d)' % (m, c.start.line))
             edits.append((c.value_start.byte, c.end.byte, ':= by\n  sorry'))
         body_end = c.value_start.byte if sorry and c.value_start else c.end.byte
-        edits += [e for e in self._rename_edits(info, c, m, opens, rename) if e[0] < body_end]
-        edits += self._pin_edits(info, c, m, have, opens, body_end, {e[0] for e in edits})
+        names = [e for e in self._rename_edits(info, c, m, opens, rename) if e[0] < body_end]
+        names += self._pin_edits(info, c, m, have, opens, body_end, {e[0] for e in edits + names})
+        edits += [e for e in names if not any(a <= e[0] < b for a, b in held)]
         return edits
 
     def _seen_at(self, n, m, c):

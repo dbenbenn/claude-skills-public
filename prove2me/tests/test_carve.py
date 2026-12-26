@@ -5397,3 +5397,32 @@ def test_a_tactics_option_is_not_written_in_full():
     cv.g, cv.rename, cv._seen_at = g, {}, lambda n, m, c: False
     edits = cv._pin_edits(NS(path='M', text_bytes=text), c, 'M', {'Pr.kernel', 'Pr.foo'}, [], len(text), set())
     assert edits == [(f, f + 3, '_root_.Nat.foo')]
+
+
+def test_an_open_private_in_head_becomes_aliases_or_goes(monkeypatch):
+    # q685 pilot (2026-12-26): `open private toyPriv from Solutions.F.A in theorem …` kept its head verbatim
+    # and the piece failed "unknown module Solutions.F.A"; the head now gets the command form's aliases
+    from types import SimpleNamespace as NS
+    from p2mlib.leaninfo import Pos
+    M = 'Solutions.F.A'
+    head = 'open private toyPriv from %s in\n' % M
+    text = head + 'theorem toyCval (n : Nat) : n = n := rfl\n'
+    t = text.encode('utf-8')
+    info = NS(text_bytes=t)
+    c = NS(heads=[{'kind': 'Lean.Parser.Command.openPrivate', 'start': 0, 'end': len(head.encode('utf-8'))}],
+           idents=[], private=None, doc=None, value_start=None, start=Pos(1, 0, 0), end=Pos(2, 0, len(t)))
+    carver = C.Carver.__new__(C.Carver)
+    carver.g = NS(consts={'_private.%s.0.A.B.toyPriv' % M: {}})
+    monkeypatch.setattr(C.Carver, '_rename_edits', lambda self, *a: [])
+    monkeypatch.setattr(C.Carver, '_pin_edits', lambda self, *a: [])
+    args = (info, c, 'Solutions.F.C', None, None, [], set(), False, False, {})
+    # the file has the declaration (a bundle deprivatized it): an alias in the head's place
+    assert carver._decl_edits(*args[:3], {'A.B.toyPriv'}, *args[4:]) == [
+        (0, len(head.encode('utf-8')), 'open _root_.A.B (toyPriv) in\n')]
+    # it does not: the head goes
+    assert carver._decl_edits(*args[:3], set(), *args[4:]) == [(0, len(head.encode('utf-8')), '')]
+    # a rename of the private name must not also edit the replaced head
+    i = head.index('toyPriv')
+    monkeypatch.setattr(C.Carver, '_rename_edits', lambda self, *a: [(i, i + 7, 'toyPriv_p2')])
+    assert carver._decl_edits(*args[:3], {'A.B.toyPriv'}, *args[4:]) == [
+        (0, len(head.encode('utf-8')), 'open _root_.A.B (toyPriv) in\n')]
