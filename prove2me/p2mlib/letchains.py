@@ -113,8 +113,8 @@ def flatten(text, min_lets=MIN_LETS):
         out += [text[at:m.start()], '(', lead, text[first:body], 'exact (', own, text[body:close], '))']
         at = close + 1
         rest = text[at:(text.find('\n', at) + 1 or len(text) + 1) - 1]
-        if _BLOCK.search(rest):
-            n = len(rest) - len(rest.lstrip(' )⟩'))      # the parentheses closing around the chain stay on its line
-            out += [rest[:n], '\n', ' ' * col(at + n)]
-            at += n
+        block = _BLOCK.search(rest)
+        if block:      # broken right before the block: `.mpr`, `,` and closing parentheses stay with what they follow
+            out += [rest[:block.start()].rstrip(' '), '\n', ' ' * col(at + block.start())]
+            at += block.start()
     return ''.join(out) + text[at:]

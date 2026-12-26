@@ -80,7 +80,7 @@ def test_text_after_the_chain_keeps_its_column():
     s = '  refine g (by ' + s[2:].replace(' c1)', ' c1))', 1)
     t = LC.flatten(s)
     assert t != s
-    col = lambda x: next(l for l in x.split('\n') if '_ (by (' in l).index('_ (by (')
+    col = lambda x: [l for l in x.split('\n') if 'by (' in l][-1].rindex('by (')
     assert col(t) == col(s)
     # without a block there is nothing to keep
     assert LC.flatten(chain(60) + '; simp').endswith(' exact (c1)); simp')
@@ -90,3 +90,13 @@ def test_a_body_over_several_lines_keeps_its_columns():
     s = chain(60, body='f (by simp\n       rfl)')
     t = LC.flatten(s)
     assert t.endswith(' exact (\n f (by simp\n       rfl)))')
+
+
+def test_a_projection_stays_on_its_parenthesis():
+    # q895, Square.Params.credit_ok: `(le_div_iff₀ (by exact (let …))).mpr e.1, by (`; a line break before `.mpr` leaves
+    # "Function expected"
+    s = '  exact ⟨(g (by ' + chain(60)[2:] + ')).mpr e.1, by (\n' + ' ' * 20 + 'simp); rfl⟩'
+    t = LC.flatten(s)
+    assert ')).mpr e.1,' in t and t != s
+    col = lambda x: next(l for l in x.split('\n') if 'by (' in l and 'exact ⟨' not in l).index('by (')
+    assert col(t) == col(s)
