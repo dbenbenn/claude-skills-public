@@ -318,12 +318,21 @@ class Node:
 def load_decl_graph(path, dups=None):
     """(constants, module imports, external namespaces) of a DeclGraph recording. A `dup` record
     (another module's copy of a theorem two modules declare) goes into the list `dups` if given,
-    never over the environment's record of the name."""
+    never over the environment's record of the name. Every name is one shared string: json makes a
+    new one per use, and an expanded port's graph has tens of millions of uses (q897: 4.3 GB)."""
     consts, imports, ext = {}, {}, set()
+    names = {}
+    one = lambda s: names.setdefault(s, s)
     for line in open(path, encoding='utf-8'):
         if not line.strip():
             continue
         x = json.loads(line)
+        for k in ('n', 'm', 'k'):
+            if type(x.get(k)) is str:
+                x[k] = one(x[k])
+        for k in ('t', 'v'):
+            if x.get(k):
+                x[k] = [one(y) for y in x[k]]
         if x.get('dup'):
             if dups is not None:
                 dups.append(x)

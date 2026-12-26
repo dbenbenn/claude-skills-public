@@ -236,3 +236,17 @@ def test_an_instance_declared_after_the_kept_declarations_is_no_extra_root():
     roots = lambda *a: C.Graph.extra_roots(g, *a, before=True)
     assert roots({'menu'}, set()) == {'before'}
     assert roots({'menu', 'use'}, set()) == {'before', 'after'}      # a module importing M sees all of it
+
+
+def test_declaration_graph_shares_its_names(tmp_path):
+    """A name used by many declarations is one string, not one per use: q897's 4.3 GB graph, read
+    without sharing, was a large part of an 84 GB process that was killed for memory."""
+    import json
+    f = tmp_path / 'g.jsonl'
+    f.write_text('\n'.join(json.dumps(x) for x in [
+        {'n': 'A.a', 'm': 'M', 'k': 'theorem', 't': ['A.b'], 'v': ['A.c'], 'r': [1, 0, 2, 0], 'i': False},
+        {'n': 'A.b', 'm': 'M', 'k': 'theorem', 't': [], 'v': ['A.c'], 'r': None, 'i': False}]))
+    consts, _, _ = C.load_decl_graph(str(f))
+    a, b = consts['A.a'], consts['A.b']
+    assert a['t'] == ['A.b'] and a['v'] == ['A.c'] and a['r'] == [1, 0, 2, 0]
+    assert a['v'][0] is b['v'][0] and a['t'][0] is b['n'] and a['m'] is b['m'] and a['k'] is b['k']
