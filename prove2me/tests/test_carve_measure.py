@@ -365,6 +365,19 @@ def test_taking_oleans_again_hashes_each_file_a_few_times_not_its_whole_chain(tm
     assert open(m.olean_path('Definitions.Def_A')).read() == 'here'    # measured here: kept
 
 
+def test_a_cache_key_reads_each_file_once_while_it_is_unchanged(tmp_path, monkeypatch):
+    # q900 (2026-12-26): each compile first read its closure again, up to 1,000 files, so one Lean ran at a time, not 14
+    M, m, ol, src = _chain(tmp_path, monkeypatch)
+    path = {n: m.item_files('bundle', n)[0] for n in 'ABCD'}
+    keys = {n: m.cache_key(p) for n, p in path.items()}
+    read, real = [], M.read_text_deps
+    monkeypatch.setattr(M, 'read_text_deps', lambda p: read.append(os.path.basename(p)) or real(p))
+    assert {n: m.cache_key(p) for n, p in path.items()} == keys and read == []
+    open(path['B'], 'a').write('-- more\n')
+    now = {n: m.cache_key(p) for n, p in path.items()}
+    assert read == ['Def_B.lean'] and [n for n in 'ABCD' if now[n] != keys[n]] == ['B', 'C', 'D']
+
+
 def test_a_failed_compile_removes_the_taken_olean(tmp_path, monkeypatch):
     M, m, ol, src = _chain(tmp_path, monkeypatch)
     m.take_oleans(ol, src)

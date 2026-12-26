@@ -279,6 +279,16 @@ def reapply(text, cuts):
     new, _, stale = RP.apply_cuts(text, cuts)
     return new, [c for c in stale if c in text]
 
+DEP = re.compile(rb'^import\s+(?:Definitions|Theorems)\.(\S+)\s*$', re.M)
+
+
+def read_text_deps(path):
+    """(sha1 of the file, [the published-side modules it imports, without their folder])"""
+    with open(path, 'rb') as f:
+        text = f.read()
+    return hashlib.sha1(text).hexdigest(), [x.decode('utf-8', 'replace') for x in DEP.findall(text)]
+
+
 class Measure:
     jobs = 1        # --jobs: pieces of one wave measured at once (nothing imports a piece); Lean's own cap queues them
 
@@ -471,6 +481,17 @@ class Measure:
         measured once more; each later run reuses it while the text and the flags are unchanged."""
         return hashlib.sha1((self.text_key(path, seen) + '\0' + ' '.join(L.VERIFIER_FLAGS)).encode()).hexdigest()
 
+    texts = {}                                  # {path: ((mtime, size, inode), what read_text_deps gave)}
+
+    def text_deps(self, path):
+        """read_text_deps, once while the file is unchanged (q900: every compile read its closure, 1,000 files, again)."""
+        st = os.stat(path)
+        at = (st.st_mtime_ns, st.st_size, st.st_ino)
+        old = self.texts.get(path)
+        if not old or old[0] != at:
+            old = self.texts[path] = (at, read_text_deps(path))
+        return old[1]
+
     def text_key(self, path, seen=None):
         """sha1 of the file and, transitively, of the carve's own modules it imports (out/lib): a re-plan
         that changes an imported bundle invalidates the cached result (oaiq-010: `holderShift` moved out
@@ -479,14 +500,12 @@ class Measure:
         if path in seen:
             return seen[path]
         seen[path] = ''
-        text = open(path, 'rb').read()
-        parts = [hashlib.sha1(text).hexdigest()]
-        for line in text.decode('utf-8', 'replace').split('\n'):
-            mm = re.match(r'import\s+(?:Definitions|Theorems)\.(\S+)\s*$', line)
-            if mm:
-                dep = os.path.join(self.lib, mm.group(1) + '.lean')
-                if os.path.exists(dep):
-                    parts.append(self.text_key(dep, seen))
+        sha, deps = self.text_deps(path)
+        parts = [sha]
+        for d in deps:
+            dep = os.path.join(self.lib, d + '.lean')
+            if dep in seen or os.path.exists(dep):
+                parts.append(self.text_key(dep, seen))
         k = parts[0] if len(parts) == 1 else hashlib.sha1('\0'.join(parts).encode()).hexdigest()
         seen[path] = k
         return k
