@@ -4197,14 +4197,17 @@ def _attribute_list_end(t, a, b):
     return b
 
 
-_BY_TACTIC = re.compile(rb'\bby( +)(?=[^ \n])')
+_BY_TACTIC = re.compile(rb'\bby( +)(?=[^ \n])'
+                        # or a record's first field, the record going on below: Lean reads the later fields by its column
+                        rb'|\{( *)(?=[^\s{}|:]+ *:=[^\n{}]*(?:\{[^\n{}]*\}[^\n{}]*)*(?:\n|$))')
 
 
 def _column_edits(t, end, edits):
     """The line breaks that keep each tactic block opened by `by` behind an edit on the same line at its column, when
     a later line of the command (up to byte `end`) is indented at least as far, so may belong to it: Lean reads a
     block by its first tactic's column (q895: naming `instance (n) : F n := by (` moved the `(` 16 columns to the
-    right of the lines under it)."""
+    right of the lines under it). So it reads the fields of a record `{ a := …,` that goes on below (q900:
+    OAIQ900ERH271)."""
     lines, out = {}, []
     for a, b, new in sorted(edits):
         ls = t.rfind(b'\n', 0, a) + 1
@@ -4220,7 +4223,7 @@ def _column_edits(t, end, edits):
             continue
         reach = None                                         # the largest indent below, read once, if needed
         done = eds[0][0]                                     # edits before this place are made good
-        for m in _BY_TACTIC.finditer(t, eds[0][1], le):
+        for m in _BY_TACTIC.finditer(t, eds[0][1], le + 1):
             q = m.end()
             if any(a < q and b > m.start() for a, b, _ in eds):
                 continue                                     # itself edited
@@ -4230,7 +4233,7 @@ def _column_edits(t, end, edits):
                 reach = max((len(x) - len(x.lstrip(b' ')) for x in t[le + 1:end].split(b'\n') if x.strip()), default=0)
             col = len(t[ls:q].decode('utf-8'))
             if col <= reach:
-                out.append((m.start(1), q, '\n' + ' ' * col))
+                out.append((m.start(m.lastindex), q, '\n' + ' ' * col))
                 done = q
     return out
 

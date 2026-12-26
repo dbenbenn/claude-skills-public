@@ -5327,3 +5327,18 @@ def test_a_scoped_notation_of_an_imported_bundle_is_carried():
     plan = {'bundles': [B('B0', ['arr', 'nota']), B('B1', ['x'], 'B0'), B('B2', ['far'])], 'stubs': {'s': {'bundles': ['B2']}}}
     assert C._carried_notations(g, plan, ['B1']) == {('M', 4)}
     assert C._carried_notations(g, plan, ['B1'], ['s']) == {('M', 4), ('M', 5)}
+
+
+def test_an_edit_keeps_the_column_of_a_record_left_open_on_its_line():
+    # OAIQ900ERH271 (q900, 2026-12-26): naming `instance : Zero (Output z) := ⟨{ Y := …, K := …,` moved the first field
+    # 12 columns to the right of the fields on the next lines: "unexpected identifier; expected '}'"
+    t = (b'instance : Zero (O z) := \xe2\x9f\xa8{ Y := fun _ => 0, K := fun _ => 0,\n'
+         b'                            legalY := h }\xe2\x9f\xa9\n')
+    name = (8, 8, ' instZero')
+    parts, cur = C._apply(t, 0, [name] + C._column_edits(t, len(t), [name]))
+    out = (b''.join(parts) + t[cur:]).decode('utf-8').split('\n')
+    assert out[0] == 'instance instZero : Zero (O z) := ⟨{' and out[1].index('Y :=') == 28 == out[2].index('legalY'), out
+    # a record closed on its line, a binder and a set are left alone
+    for x in (b'instance : A := f { a := 1 } g\n                              h\n', b'instance { a : T } : A :=\n                       h\n',
+              b'instance : A { x | p x } :=\n                          h\n'):
+        assert C._column_edits(x, len(x), [name]) == [], x
