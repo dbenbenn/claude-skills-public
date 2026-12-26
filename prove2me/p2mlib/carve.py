@@ -3410,7 +3410,45 @@ def _resolve_piece(g, plan, n, pos, bimp, names, ext, nodes, cl):
                  size=sum(g.nodes[k].size for k in keep), selfcontained=True)
 
 
-def split_bundles(g, plan, names, cost, budget, bundle_prefix=None, top_keeps_name=False):
+def isolate_modules(g, plan, modules, cost):
+    """The plan with every bundle that mixes a module of `modules` with other modules cut so that the
+    module's declarations are a bundle of their own (config `isolate_modules`; q685 pilot 2026-12-26).
+    Lean names a proof it lifts out of a definition `X._proof_N` only if the file holds no lifted proof of
+    the same proposition yet (the aux-lemma cache is per file and keyed by the type): behind another
+    module's section, a lifted proof the module build created is reused from that section instead, and
+    the following numbers shift, so a text naming `X._proof_N` (`attribute [to_additive self]
+    X._proof_N`, kernel junctions) reads a missing or a different constant. Alone in its file, the
+    module's declarations lift their proofs as in its module build. The parts keep import order:
+    the modules before it, the module, the modules after it."""
+    iso = set(modules or ())
+    frozen = set(plan.get('frozen') or ())       # published bundles keep their shape
+    parts_of = {}
+    for b in plan['bundles']:
+        mods = {g.nodes[k].module for k in b['nodes']}
+        if b['name'] in frozen or not mods & iso or len(mods) == 1:
+            continue
+        groups, cur = [], []
+        for m in g.topo(mods):
+            if m in iso:
+                if cur:
+                    groups.append(cur)
+                    cur = []
+                groups.append([m])
+            else:
+                cur.append(m)
+        if cur:
+            groups.append(cur)
+        gi = {m: i for i, grp in enumerate(groups) for m in grp}
+        parts = [[] for _ in groups]
+        for k in b['nodes']:
+            parts[gi[g.nodes[k].module]].append(k)
+        parts_of[b['name']] = [p for p in parts if p]
+    if not parts_of:
+        return plan
+    return split_bundles(g, plan, set(parts_of), cost, None, parts_of=parts_of)
+
+
+def split_bundles(g, plan, names, cost, budget, bundle_prefix=None, top_keeps_name=False, parts_of=None):
     """The plan with each bundle in `names` cut into balanced parts of cost at most about `budget`
     (in dependency order, so a part rests only on earlier parts), and every other bundle kept as
     it is: same declarations, same name; only import lists and the bundles statements and pieces
@@ -3421,7 +3459,10 @@ def split_bundles(g, plan, names, cost, budget, bundle_prefix=None, top_keeps_na
     `top_keeps_name`: when the last part reaches every other part through its imports (the parts form
     a chain), it keeps the old name instead, and whatever imported the old bundle imports it still,
     getting the other parts through it: no importer's text changes (q172: after publish_early, a
-    split of OAIQ106E011 changed seven importers, each locked as frozen)."""
+    split of OAIQ106E011 changed seven importers, each locked as frozen).
+
+    `parts_of`: {bundle name: [[nodes], …]}, the parts to cut those bundles into instead of balancing them by
+    cost (`isolate_modules`)."""
     prefix = bundle_prefix or plan.get('bundle_prefix', 'Bundle')
     B = {k for b in plan['bundles'] for k in b['nodes']}
     extra = implicit_deps(g, B, B)
@@ -3440,37 +3481,41 @@ def split_bundles(g, plan, names, cost, budget, bundle_prefix=None, top_keeps_na
             cnames.append(b['name'])
             continue
         mine = list(b['nodes'])
-        inside = set(mine)
-        total = sum(cost.get(k, 0.0) for k in mine)
-        k = max(1, -(-int(total * 1000) // int(budget * 1000)))
-        if k == 1:
-            chunks.append(mine)
-            cnames.append(b['name'])
-            continue
-        target = total / k
-        # dependency order (stable): a declaration after everything of this bundle it needs
-        order, seen = [], set()
+        if parts_of and b['name'] in parts_of:
+            parts = [list(p) for p in parts_of[b['name']] if p]
+            top = False
+        else:
+            inside = set(mine)
+            total = sum(cost.get(k, 0.0) for k in mine)
+            k = max(1, -(-int(total * 1000) // int(budget * 1000)))
+            if k == 1:
+                chunks.append(mine)
+                cnames.append(b['name'])
+                continue
+            target = total / k
+            # dependency order (stable): a declaration after everything of this bundle it needs
+            order, seen = [], set()
 
-        def visit(x):
-            if x in seen:
-                return
-            seen.add(x)
-            for d in sorted(g.nodes[x].deps | extra.get(x, set())):
-                if d in inside:
-                    visit(d)
-            order.append(x)
-        for x in mine:
-            visit(x)
-        parts, cur, cc = [], [], 0.0
-        for x in order:
-            c = cost.get(x, 0.0)
-            if cur and cc + c > target * 1.1 and len(parts) < k - 1:
-                parts.append(cur)
-                cur, cc = [], 0.0
-            cur.append(x)
-            cc += c
-        parts.append(cur)
-        top = top_keeps_name and _parts_form_chain(g, parts, extra)
+            def visit(x):
+                if x in seen:
+                    return
+                seen.add(x)
+                for d in sorted(g.nodes[x].deps | extra.get(x, set())):
+                    if d in inside:
+                        visit(d)
+                order.append(x)
+            for x in mine:
+                visit(x)
+            parts, cur, cc = [], [], 0.0
+            for x in order:
+                c = cost.get(x, 0.0)
+                if cur and cc + c > target * 1.1 and len(parts) < k - 1:
+                    parts.append(cur)
+                    cur, cc = [], 0.0
+                cur.append(x)
+                cc += c
+            parts.append(cur)
+            top = top_keeps_name and _parts_form_chain(g, parts, extra)
         mine_names = []
         for i, part in enumerate(parts):
             chunks.append(part)

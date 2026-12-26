@@ -46,6 +46,8 @@ CONFIG.json (paths may use ~):
    "budget": 60, "piece_size": 700000,        # per piece: estimated seconds, bytes
    "local_defs": true,                        # private definitions only proofs use stay in the pieces (a copy
                                               # each), not in bundles: a de-meta'd port's hoisted helpers (q897)
+   "isolate_modules": ["Solutions.F.M"],      # modules whose bundle declarations never share a file with
+                                              # another module's: texts that name their `X._proof_N` (q685)
    "piece_modules": 55,                       # optional: source modules per piece at most; each
                                               # adds attribute lists `piece_size` does not count
    "bundle_budget": 90, "bundle_size": 650000, "band_width": 4,
@@ -709,7 +711,7 @@ def split_many(g, P, specs, cost, cfg, parts=2.0, skip_unsplittable=False):
 
 
 def _make_plan_once(cfg, g, cost, frozen, folded, forced, demoted):
-    return C.make_plan(g, cfg['targets'], forced,
+    P = C.make_plan(g, cfg['targets'], forced,
                        cfg.get('budget', 60),
                        cfg.get('piece_size', 700_000), cfg.get('bundle_budget', 90),
                        cfg.get('bundle_size', 650_000), cfg.get('band_width', 4), cost,
@@ -728,6 +730,9 @@ def _make_plan_once(cfg, g, cost, frozen, folded, forced, demoted):
                        closure_slack=cfg.get('closure_slack'),
                        exclude=sorted(folded | set(cfg.get('no_promote', ())) | set(demoted)),
                        prelude=cfg.get('prelude_modules', ()))
+    if cfg.get('isolate_modules'):
+        P = C.isolate_modules(g, P, cfg['isolate_modules'], cost)
+    return P
 
 
 def main(argv):

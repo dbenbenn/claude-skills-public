@@ -5468,3 +5468,29 @@ def test_a_rederived_piece_keeps_the_plans_local_definitions(g):
     kit = C._PieceKit(g, p, C.size_costs(g), 'schedule')
     for n in p['pieces']:
         assert kit.record(n)['keep'] == p['pieces'][n]['keep']
+
+
+def test_isolate_modules_gives_a_module_a_bundle_of_its_own_in_import_order(g):
+    # q685 pilot 2026-12-26: behind another module's section Lean reuses an earlier lifted proof of the
+    # same proposition (the aux-lemma cache is per file, keyed by the type), so `toyC._proof_1`, named by
+    # a self tag, was never created; alone in its bundle the module lifts its proofs as in its build
+    cost = C.size_costs(g, bytes_per_second=10000)
+    p = C.make_plan(g, TARGETS, budget=0.05, piece_size=10**6, bundle_budget=1e9, bundle_size=10**9,
+                    cost=cost, bundle_prefix='CDB')
+    mods = lambda b: {g.nodes[k].module for k in b['nodes']}
+    (big,) = [b for b in p['bundles'] if {'CarveDev.Base', 'CarveDev.Alt', 'CarveDev.Mid'} <= mods(b)]
+    q = C.isolate_modules(g, p, ['CarveDev.Alt'], cost)
+    assert C.check_plan(g, q) == []
+    alt = [b for b in q['bundles'] if 'CarveDev.Alt' in mods(b)]
+    assert len(alt) == 1 and mods(alt[0]) == {'CarveDev.Alt'}
+    assert sorted(alt[0]['nodes']) == sorted(k for k in big['nodes'] if g.nodes[k].module == 'CarveDev.Alt')
+    assert sorted(k for b in q['bundles'] for k in b['nodes']) == sorted(k for b in p['bundles'] for k in b['nodes'])
+    order = [m for m in g.topo(mods(big))]
+    pos = {b['name']: i for i, b in enumerate(q['bundles'])}
+    first = {m: min(pos[b['name']] for b in q['bundles'] if m in mods(b)) for m in mods(big)}
+    assert [first[m] for m in order] == sorted(first[m] for m in order)    # parts keep import order
+    assert all(pos[i] < pos[b['name']] for b in q['bundles'] for i in b['imports'])
+    # nothing to do: a module not in a mixed bundle, or a frozen bundle, leaves the plan as it is
+    assert C.isolate_modules(g, p, ['CarveDev.NoSuch'], cost) is p
+    pf = dict(p, frozen=[big['name']])
+    assert C.isolate_modules(g, pf, ['CarveDev.Alt'], cost) is pf
