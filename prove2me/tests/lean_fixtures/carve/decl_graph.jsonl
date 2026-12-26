@@ -242,6 +242,10 @@
 {"i":false,"k":"def","m":"CarveDev.InstPriv","n":"CD.PI.fldDefault","p":false,"r":[36,0,36,57],"s":false,"t":["CD.PI.Fld"],"u":[],"v":["CD.PI.Fld","_private.CarveDev.InstPriv.0.CD.PI.fldInh"]}
 {"i":false,"k":"def","m":"CarveDev.InstPriv","n":"_private.CarveDev.InstPriv.0.CD.PI.fldInh","p":false,"r":[33,0,34,49],"s":false,"t":["CD.PI.Fld"],"u":[],"v":["CD.PI.Fld","CD.PI.Fld.mk"]}
 {"i":false,"k":"def","m":"CarveDev.InstPriv","n":"_private.CarveDev.InstPriv.0.CD.PI.fldUnif","p":false,"r":[30,0,31,43],"s":false,"t":["CD.PI.Fld","CD.PI.Unif"],"u":[],"v":["CD.PI.Fld","CD.PI.Unif.mk"]}
+{"i":false,"k":"def","m":"CarveDev.LocDef","n":"CD.LocDef.pub","p":false,"r":[13,0,13,19],"s":false,"t":[],"u":[],"v":["_private.CarveDev.LocDef.0.CD.LocDef.e2"]}
+{"i":false,"k":"def","m":"CarveDev.LocDef","n":"_private.CarveDev.LocDef.0.CD.LocDef.e0","p":false,"r":[8,0,8,38],"s":false,"t":[],"u":[],"v":[]}
+{"i":false,"k":"def","m":"CarveDev.LocDef","n":"_private.CarveDev.LocDef.0.CD.LocDef.e1","p":false,"r":[10,0,10,67],"s":false,"t":[],"u":[],"v":["_private.CarveDev.LocDef.0.CD.LocDef.e0"]}
+{"i":false,"k":"def","m":"CarveDev.LocDef","n":"_private.CarveDev.LocDef.0.CD.LocDef.e2","p":false,"r":[12,0,12,38],"s":false,"t":[],"u":[],"v":[]}
 {"i":false,"k":"def","m":"CarveDev.LocalCtx","n":"CD.LC.Act.act","p":false,"r":[21,2,21,5],"s":false,"t":["CD.LC.Act"],"u":[],"v":["CD.LC.Act"]}
 {"i":false,"k":"def","m":"CarveDev.LocalCtx","n":"CD.LC.Act.casesOn","p":false,"r":[20,0,21,19],"s":false,"t":["CD.LC.Act","CD.LC.Act.mk"],"u":["u"],"v":["CD.LC.Act","CD.LC.Act.mk","CD.LC.Act.rec"]}
 {"i":false,"k":"def","m":"CarveDev.LocalCtx","n":"CD.LC.Act.ctorIdx","p":false,"r":null,"s":false,"t":["CD.LC.Act"],"u":[],"v":["CD.LC.Act"]}
@@ -509,6 +513,10 @@
 {"i":false,"k":"theorem","m":"CarveDev.InstPriv","n":"CD.PI.Fld.mk.sizeOf_spec","p":true,"r":null,"s":false,"t":["CD.PI.Fld","CD.PI.Fld.mk","CD.PI.Fld.rec"],"u":[],"v":[]}
 {"i":false,"k":"theorem","m":"CarveDev.InstPriv","n":"CD.PI.fld_later","p":true,"r":[38,0,38,88],"s":false,"t":["CD.PI.Fld","_private.CarveDev.InstPriv.0.CD.PI.fldInh","_private.CarveDev.InstPriv.0.CD.PI.fldUnif","CD.PI.Fld.x","CD.PI.Unif.u"],"u":[],"v":["CD.PI.Fld","_private.CarveDev.InstPriv.0.CD.PI.fldInh","_private.CarveDev.InstPriv.0.CD.PI.fldUnif","CD.PI.Fld.x","CD.PI.Unif.u"]}
 {"i":false,"k":"theorem","m":"CarveDev.InstPriv","n":"CD.PI.tag_fld","p":true,"r":[26,0,26,52],"s":false,"t":["CD.PI.Fld","_private.CarveDev.InstPriv.0.CD.PI.instTagFld","CD.PI.Tag.t"],"u":[],"v":["CD.PI.Fld","_private.CarveDev.InstPriv.0.CD.PI.instTagFld","CD.PI.Tag.t"]}
+{"i":false,"k":"theorem","m":"CarveDev.LocDef","n":"CD.LocDef.useLoc","p":true,"r":[15,0,15,48],"s":false,"t":[],"u":[],"v":["_private.CarveDev.LocDef.0.CD.LocDef.h1"]}
+{"i":false,"k":"theorem","m":"CarveDev.LocDef","n":"CD.LocDef.usePub","p":true,"r":[17,0,17,31],"s":false,"t":["CD.LocDef.pub"],"u":[],"v":["CD.LocDef.pub"]}
+{"i":false,"k":"theorem","m":"CarveDev.LocDef","n":"_private.CarveDev.LocDef.0.CD.LocDef.h0","p":true,"r":[9,0,9,34],"s":false,"t":["_private.CarveDev.LocDef.0.CD.LocDef.e0"],"u":[],"v":["_private.CarveDev.LocDef.0.CD.LocDef.e0"]}
+{"i":false,"k":"theorem","m":"CarveDev.LocDef","n":"_private.CarveDev.LocDef.0.CD.LocDef.h1","p":true,"r":[11,0,11,76],"s":false,"t":["_private.CarveDev.LocDef.0.CD.LocDef.e1"],"u":[],"v":["_private.CarveDev.LocDef.0.CD.LocDef.e0","_private.CarveDev.LocDef.0.CD.LocDef.h0"]}
 {"i":false,"k":"theorem","m":"CarveDev.LocalCtx","n":"CD.LC.Tower.ok","p":true,"r":[24,2,24,4],"s":false,"t":["CD.LC.Act","CD.LC.Tower","CD.LC.Act.act"],"u":[],"v":["CD.LC.Act","CD.LC.Tower"]}
 {"i":false,"k":"theorem","m":"CarveDev.LocalCtx","n":"CD.LC.Wc.mk.inj","p":true,"r":null,"s":false,"t":["CD.LC.Wc","CD.LC.Wc.mk"],"u":[],"v":["CD.LC.Wc","CD.LC.Wc.mk","CD.LC.Wc.mk.noConfusion"]}
 {"i":false,"k":"theorem","m":"CarveDev.LocalCtx","n":"CD.LC.Wc.mk.injEq","p":true,"r":null,"s":false,"t":["CD.LC.Wc","CD.LC.Wc.mk"],"u":[],"v":["CD.LC.Wc","CD.LC.Wc.mk","CD.LC.Wc.mk.inj"]}
@@ -618,6 +626,7 @@
 {"imports":["Init","Init"],"module":"CarveDev.InstColA"}
 {"imports":["Init","Init"],"module":"CarveDev.InstPre"}
 {"imports":["Init","Init"],"module":"CarveDev.InstPriv"}
+{"imports":["Init","Init"],"module":"CarveDev.LocDef"}
 {"imports":["Init","Init"],"module":"CarveDev.LocalCtx"}
 {"imports":["Init","Init"],"module":"CarveDev.NamedNota"}
 {"imports":["Init","Init"],"module":"CarveDev.NotaVar"}

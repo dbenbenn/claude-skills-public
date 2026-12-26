@@ -5426,3 +5426,45 @@ def test_an_open_private_in_head_becomes_aliases_or_goes(monkeypatch):
     monkeypatch.setattr(C.Carver, '_rename_edits', lambda self, *a: [(i, i + 7, 'toyPriv_p2')])
     assert carver._decl_edits(*args[:3], {'A.B.toyPriv'}, *args[4:]) == [
         (0, len(head.encode('utf-8')), 'open _root_.A.B (toyPriv) in\n')]
+
+
+LD = '_private.CarveDev.LocDef.0.CD.LocDef.'
+
+
+def _local_plan(g, **kw):
+    kw = dict(dict(budget=10, piece_size=10**6, bundle_budget=10, bundle_size=10**6, cost=C.size_costs(g),
+                   bundle_prefix='LD', local_defs=True), **kw)
+    return C.make_plan(g, ['CD.LocDef.useLoc', 'CD.LocDef.usePub'], **kw)
+
+
+def test_local_defs_keep_a_proofs_private_definitions_in_its_piece(g):
+    # q897 (EffectiveZilberPink, de-meta'd): every reachable definition was bundle material, so 139,000 hoisted
+    # helper definitions, used by one proof each, would have gone into bundles every piece imports
+    p = _local_plan(g)
+    B = {k for b in p['bundles'] for k in b['nodes']}
+    assert {LD + 'e0', LD + 'e1'} <= set(p['pieces']['CD.LocDef.useLoc']['keep'])
+    assert not {LD + 'e0', LD + 'e1'} & B
+    assert LD + 'e2' in B and 'CD.LocDef.pub' in B                   # a definition of the paper's needs it
+    assert p['pieces']['CD.LocDef.usePub']['keep'] == ['CD.LocDef.usePub']      # e0 is reducible, yet no extra root
+    assert C.check_plan(g, p) == []
+    text = C.gen_piece(g, p, 'CD.LocDef.useLoc')
+    assert 'def e0' in text and 'def e1' in text
+    q = _local_plan(g, local_defs=False)
+    assert {LD + 'e0', LD + 'e1'} <= {k for b in q['bundles'] for k in b['nodes']}
+
+
+def test_an_oversized_piece_hands_local_definitions_to_a_bundle(g, monkeypatch):
+    # a proof over the 1 MiB cap can be split only at a statement, and its helpers' statements use the local
+    # definitions: those one split needs become bundle material, the others stay
+    monkeypatch.setattr(g.nodes[LD + 'h0'], 'size', 10**6)
+    p = _local_plan(g, budget=10**6, piece_size=10**6 + 20, promote_private=True)
+    assert LD + 'h0' in p['nodes'] and p['over'] == []
+    assert LD + 'e0' in {k for b in p['bundles'] for k in b['nodes']}
+    assert LD + 'e1' in p['pieces']['CD.LocDef.useLoc']['keep'] and C.check_plan(g, p) == []
+
+
+def test_a_rederived_piece_keeps_the_plans_local_definitions(g):
+    p = _local_plan(g)
+    kit = C._PieceKit(g, p, C.size_costs(g), 'schedule')
+    for n in p['pieces']:
+        assert kit.record(n)['keep'] == p['pieces'][n]['keep']

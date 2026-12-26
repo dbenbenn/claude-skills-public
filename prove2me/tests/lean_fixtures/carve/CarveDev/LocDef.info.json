@@ -1,0 +1,1213 @@
+{
+ "commands": [
+  {
+   "attrs": [],
+   "context": [
+    {
+     "cmds": [],
+     "opener": null
+    }
+   ],
+   "declares": [],
+   "declares_kinds": [],
+   "end": {
+    "byte": 286,
+    "col": 111,
+    "line": 4
+   },
+   "heads": [],
+   "idents": [],
+   "ids": [],
+   "inst_keys": [],
+   "insts": [],
+   "kind": "Lean.Parser.Command.moduleDoc",
+   "kinds_used": [],
+   "names": [],
+   "namespace": "",
+   "opens": [],
+   "resolved": [],
+   "sig_insts": [],
+   "sig_used_keys": [],
+   "start": {
+    "byte": 0,
+    "col": 0,
+    "line": 1
+   },
+   "used_keys": []
+  },
+  {
+   "attrs": [],
+   "context": [
+    {
+     "cmds": [],
+     "opener": null
+    }
+   ],
+   "declares": [],
+   "declares_kinds": [],
+   "end": {
+    "byte": 307,
+    "col": 19,
+    "line": 6
+   },
+   "heads": [],
+   "idents": [
+    {
+     "end": 307,
+     "name": "CD.LocDef",
+     "role": "scope",
+     "start": 298
+    }
+   ],
+   "ids": [],
+   "inst_keys": [],
+   "insts": [],
+   "kind": "Lean.Parser.Command.namespace",
+   "kinds_used": [],
+   "names": [],
+   "namespace": "",
+   "opens": [],
+   "resolved": [],
+   "sig_insts": [],
+   "sig_used_keys": [],
+   "start": {
+    "byte": 288,
+    "col": 0,
+    "line": 6
+   },
+   "used_keys": []
+  },
+  {
+   "attrs": [
+    "reducible"
+   ],
+   "context": [
+    {
+     "cmds": [],
+     "opener": null
+    },
+    {
+     "cmds": [],
+     "opener": 1
+    }
+   ],
+   "decl_kind": "Lean.Parser.Command.definition",
+   "declares": [
+    [
+     "_private.CarveDev.LocDef.0.CD.LocDef.e0",
+     "",
+     []
+    ]
+   ],
+   "declares_kinds": [],
+   "end": {
+    "byte": 347,
+    "col": 38,
+    "line": 8
+   },
+   "heads": [],
+   "idents": [
+    {
+     "end": 320,
+     "name": "reducible",
+     "role": "attr",
+     "start": 311
+    },
+    {
+     "end": 336,
+     "name": "e0",
+     "role": "decl",
+     "start": 334
+    },
+    {
+     "end": 342,
+     "name": "Nat",
+     "role": "ref",
+     "start": 339
+    }
+   ],
+   "ids": [
+    {
+     "end": {
+      "byte": 336,
+      "col": 27,
+      "line": 8
+     },
+     "start": {
+      "byte": 334,
+      "col": 25,
+      "line": 8
+     }
+    }
+   ],
+   "inst_keys": [
+    "OfNat Nat"
+   ],
+   "insts": [],
+   "kind": "Lean.Parser.Command.declaration",
+   "kinds_used": [],
+   "names": [
+    "CD.LocDef.e0"
+   ],
+   "namespace": "CD.LocDef",
+   "opens": [],
+   "private": {
+    "end": 329,
+    "start": 322
+   },
+   "resolved": [
+    [
+     334,
+     336,
+     "",
+     "b"
+    ],
+    [
+     334,
+     336,
+     "_private.CarveDev.LocDef.0.CD.LocDef.e0",
+     "b"
+    ],
+    [
+     339,
+     342,
+     "Nat"
+    ]
+   ],
+   "sig_insts": [],
+   "sig_used_keys": [],
+   "start": {
+    "byte": 309,
+    "col": 0,
+    "line": 8
+   },
+   "used_keys": [],
+   "value_start": {
+    "byte": 343,
+    "col": 34,
+    "line": 8
+   }
+  },
+  {
+   "attrs": [],
+   "context": [
+    {
+     "cmds": [],
+     "opener": null
+    },
+    {
+     "cmds": [],
+     "opener": 1
+    }
+   ],
+   "decl_kind": "Lean.Parser.Command.theorem",
+   "declares": [
+    [
+     "_private.CarveDev.LocDef.0.CD.LocDef.h0",
+     "",
+     []
+    ]
+   ],
+   "declares_kinds": [],
+   "end": {
+    "byte": 382,
+    "col": 34,
+    "line": 9
+   },
+   "heads": [],
+   "idents": [
+    {
+     "end": 366,
+     "name": "h0",
+     "role": "decl",
+     "start": 364
+    },
+    {
+     "end": 371,
+     "name": "e0",
+     "role": "ref",
+     "start": 369
+    },
+    {
+     "end": 382,
+     "name": "rfl",
+     "role": "ref",
+     "start": 379
+    }
+   ],
+   "ids": [
+    {
+     "end": {
+      "byte": 366,
+      "col": 18,
+      "line": 9
+     },
+     "start": {
+      "byte": 364,
+      "col": 16,
+      "line": 9
+     }
+    }
+   ],
+   "inst_keys": [
+    "OfNat Nat"
+   ],
+   "insts": [],
+   "kind": "Lean.Parser.Command.declaration",
+   "kinds_used": [],
+   "names": [
+    "CD.LocDef.h0"
+   ],
+   "namespace": "CD.LocDef",
+   "opens": [],
+   "private": {
+    "end": 355,
+    "start": 348
+   },
+   "resolved": [
+    [
+     364,
+     366,
+     "_private.CarveDev.LocDef.0.CD.LocDef.h0",
+     "b"
+    ],
+    [
+     364,
+     366,
+     "",
+     "b"
+    ],
+    [
+     369,
+     371,
+     "_private.CarveDev.LocDef.0.CD.LocDef.e0"
+    ],
+    [
+     379,
+     382,
+     "rfl"
+    ]
+   ],
+   "sig_insts": [],
+   "sig_used_keys": [],
+   "start": {
+    "byte": 348,
+    "col": 0,
+    "line": 9
+   },
+   "used_keys": [],
+   "value_start": {
+    "byte": 376,
+    "col": 28,
+    "line": 9
+   }
+  },
+  {
+   "attrs": [
+    "reducible"
+   ],
+   "context": [
+    {
+     "cmds": [],
+     "opener": null
+    },
+    {
+     "cmds": [],
+     "opener": 1
+    }
+   ],
+   "decl_kind": "Lean.Parser.Command.definition",
+   "declares": [
+    [
+     "_private.CarveDev.LocDef.0.CD.LocDef.e1",
+     "",
+     []
+    ]
+   ],
+   "declares_kinds": [],
+   "end": {
+    "byte": 452,
+    "col": 67,
+    "line": 10
+   },
+   "heads": [],
+   "idents": [
+    {
+     "end": 394,
+     "name": "reducible",
+     "role": "attr",
+     "start": 385
+    },
+    {
+     "end": 410,
+     "name": "e1",
+     "role": "decl",
+     "start": 408
+    },
+    {
+     "end": 416,
+     "name": "Nat",
+     "role": "ref",
+     "start": 413
+    },
+    {
+     "end": 434,
+     "name": "n",
+     "role": "ref",
+     "start": 433
+    },
+    {
+     "end": 439,
+     "name": "n",
+     "role": "ref",
+     "start": 438
+    },
+    {
+     "end": 444,
+     "name": "e0",
+     "role": "ref",
+     "start": 442
+    },
+    {
+     "end": 452,
+     "name": "n",
+     "role": "ref",
+     "start": 451
+    }
+   ],
+   "ids": [
+    {
+     "end": {
+      "byte": 410,
+      "col": 27,
+      "line": 10
+     },
+     "start": {
+      "byte": 408,
+      "col": 25,
+      "line": 10
+     }
+    }
+   ],
+   "inst_keys": [
+    "Add Nat",
+    "HAdd",
+    "HAdd Nat Nat Nat",
+    "OfNat Nat"
+   ],
+   "insts": [],
+   "kind": "Lean.Parser.Command.declaration",
+   "kinds_used": [],
+   "names": [
+    "CD.LocDef.e1"
+   ],
+   "namespace": "CD.LocDef",
+   "opens": [],
+   "private": {
+    "end": 403,
+    "start": 396
+   },
+   "resolved": [
+    [
+     408,
+     410,
+     "_private.CarveDev.LocDef.0.CD.LocDef.e1",
+     "b"
+    ],
+    [
+     408,
+     410,
+     "",
+     "b"
+    ],
+    [
+     413,
+     416,
+     "Nat"
+    ],
+    [
+     433,
+     434,
+     "",
+     "b"
+    ],
+    [
+     438,
+     439,
+     ""
+    ],
+    [
+     442,
+     444,
+     "_private.CarveDev.LocDef.0.CD.LocDef.e0"
+    ],
+    [
+     451,
+     452,
+     ""
+    ]
+   ],
+   "sig_insts": [],
+   "sig_used_keys": [],
+   "start": {
+    "byte": 383,
+    "col": 0,
+    "line": 10
+   },
+   "used_keys": [],
+   "value_start": {
+    "byte": 426,
+    "col": 41,
+    "line": 10
+   }
+  },
+  {
+   "attrs": [],
+   "context": [
+    {
+     "cmds": [],
+     "opener": null
+    },
+    {
+     "cmds": [],
+     "opener": 1
+    }
+   ],
+   "decl_kind": "Lean.Parser.Command.theorem",
+   "declares": [
+    [
+     "_private.CarveDev.LocDef.0.CD.LocDef.h1",
+     "",
+     []
+    ]
+   ],
+   "declares_kinds": [],
+   "end": {
+    "byte": 529,
+    "col": 76,
+    "line": 11
+   },
+   "heads": [],
+   "idents": [
+    {
+     "end": 471,
+     "name": "h1",
+     "role": "decl",
+     "start": 469
+    },
+    {
+     "end": 474,
+     "name": "n",
+     "role": "binder",
+     "start": 473
+    },
+    {
+     "end": 480,
+     "name": "Nat",
+     "role": "ref",
+     "start": 477
+    },
+    {
+     "end": 486,
+     "name": "e1",
+     "role": "ref",
+     "start": 484
+    },
+    {
+     "end": 488,
+     "name": "n",
+     "role": "ref",
+     "start": 487
+    },
+    {
+     "end": 500,
+     "name": "[anonymous]",
+     "role": "ref",
+     "start": 500
+    },
+    {
+     "end": 505,
+     "name": "h0",
+     "role": "ref",
+     "start": 503
+    },
+    {
+     "end": 525,
+     "name": "Nat.add_comm",
+     "role": "ref",
+     "start": 513
+    },
+    {
+     "end": 527,
+     "name": "n",
+     "role": "ref",
+     "start": 526
+    }
+   ],
+   "ids": [
+    {
+     "end": {
+      "byte": 471,
+      "col": 18,
+      "line": 11
+     },
+     "start": {
+      "byte": 469,
+      "col": 16,
+      "line": 11
+     }
+    }
+   ],
+   "inst_keys": [
+    "OfNat Nat"
+   ],
+   "insts": [],
+   "kind": "Lean.Parser.Command.declaration",
+   "kinds_used": [],
+   "names": [
+    "CD.LocDef.h1"
+   ],
+   "namespace": "CD.LocDef",
+   "opens": [],
+   "private": {
+    "end": 460,
+    "start": 453
+   },
+   "resolved": [
+    [
+     469,
+     471,
+     "_private.CarveDev.LocDef.0.CD.LocDef.h1",
+     "b"
+    ],
+    [
+     469,
+     471,
+     "",
+     "b"
+    ],
+    [
+     473,
+     474,
+     "",
+     "b"
+    ],
+    [
+     477,
+     480,
+     "Nat"
+    ],
+    [
+     484,
+     486,
+     "_private.CarveDev.LocDef.0.CD.LocDef.e1"
+    ],
+    [
+     487,
+     488,
+     ""
+    ],
+    [
+     503,
+     505,
+     "_private.CarveDev.LocDef.0.CD.LocDef.h0"
+    ],
+    [
+     513,
+     525,
+     "Nat.add_comm"
+    ],
+    [
+     526,
+     527,
+     ""
+    ]
+   ],
+   "sig_insts": [],
+   "sig_used_keys": [],
+   "start": {
+    "byte": 453,
+    "col": 0,
+    "line": 11
+   },
+   "used_keys": [],
+   "value_start": {
+    "byte": 489,
+    "col": 36,
+    "line": 11
+   }
+  },
+  {
+   "attrs": [
+    "reducible"
+   ],
+   "context": [
+    {
+     "cmds": [],
+     "opener": null
+    },
+    {
+     "cmds": [],
+     "opener": 1
+    }
+   ],
+   "decl_kind": "Lean.Parser.Command.definition",
+   "declares": [
+    [
+     "_private.CarveDev.LocDef.0.CD.LocDef.e2",
+     "",
+     []
+    ]
+   ],
+   "declares_kinds": [],
+   "end": {
+    "byte": 568,
+    "col": 38,
+    "line": 12
+   },
+   "heads": [],
+   "idents": [
+    {
+     "end": 541,
+     "name": "reducible",
+     "role": "attr",
+     "start": 532
+    },
+    {
+     "end": 557,
+     "name": "e2",
+     "role": "decl",
+     "start": 555
+    },
+    {
+     "end": 563,
+     "name": "Nat",
+     "role": "ref",
+     "start": 560
+    }
+   ],
+   "ids": [
+    {
+     "end": {
+      "byte": 557,
+      "col": 27,
+      "line": 12
+     },
+     "start": {
+      "byte": 555,
+      "col": 25,
+      "line": 12
+     }
+    }
+   ],
+   "inst_keys": [
+    "OfNat Nat"
+   ],
+   "insts": [],
+   "kind": "Lean.Parser.Command.declaration",
+   "kinds_used": [],
+   "names": [
+    "CD.LocDef.e2"
+   ],
+   "namespace": "CD.LocDef",
+   "opens": [],
+   "private": {
+    "end": 550,
+    "start": 543
+   },
+   "resolved": [
+    [
+     555,
+     557,
+     "",
+     "b"
+    ],
+    [
+     555,
+     557,
+     "_private.CarveDev.LocDef.0.CD.LocDef.e2",
+     "b"
+    ],
+    [
+     560,
+     563,
+     "Nat"
+    ]
+   ],
+   "sig_insts": [],
+   "sig_used_keys": [],
+   "start": {
+    "byte": 530,
+    "col": 0,
+    "line": 12
+   },
+   "used_keys": [],
+   "value_start": {
+    "byte": 564,
+    "col": 34,
+    "line": 12
+   }
+  },
+  {
+   "attrs": [],
+   "context": [
+    {
+     "cmds": [],
+     "opener": null
+    },
+    {
+     "cmds": [],
+     "opener": 1
+    }
+   ],
+   "decl_kind": "Lean.Parser.Command.definition",
+   "declares": [
+    [
+     "CD.LocDef.pub",
+     "",
+     []
+    ]
+   ],
+   "declares_kinds": [],
+   "end": {
+    "byte": 588,
+    "col": 19,
+    "line": 13
+   },
+   "heads": [],
+   "idents": [
+    {
+     "end": 576,
+     "name": "pub",
+     "role": "decl",
+     "start": 573
+    },
+    {
+     "end": 582,
+     "name": "Nat",
+     "role": "ref",
+     "start": 579
+    },
+    {
+     "end": 588,
+     "name": "e2",
+     "role": "ref",
+     "start": 586
+    }
+   ],
+   "ids": [
+    {
+     "end": {
+      "byte": 576,
+      "col": 7,
+      "line": 13
+     },
+     "start": {
+      "byte": 573,
+      "col": 4,
+      "line": 13
+     }
+    }
+   ],
+   "inst_keys": [],
+   "insts": [],
+   "kind": "Lean.Parser.Command.declaration",
+   "kinds_used": [],
+   "names": [
+    "CD.LocDef.pub"
+   ],
+   "namespace": "CD.LocDef",
+   "opens": [],
+   "resolved": [
+    [
+     573,
+     576,
+     "CD.LocDef.pub",
+     "b"
+    ],
+    [
+     573,
+     576,
+     "",
+     "b"
+    ],
+    [
+     579,
+     582,
+     "Nat"
+    ],
+    [
+     586,
+     588,
+     "_private.CarveDev.LocDef.0.CD.LocDef.e2"
+    ]
+   ],
+   "sig_insts": [],
+   "sig_used_keys": [],
+   "start": {
+    "byte": 569,
+    "col": 0,
+    "line": 13
+   },
+   "used_keys": [],
+   "value_start": {
+    "byte": 583,
+    "col": 14,
+    "line": 13
+   }
+  },
+  {
+   "attrs": [],
+   "context": [
+    {
+     "cmds": [],
+     "opener": null
+    },
+    {
+     "cmds": [],
+     "opener": 1
+    }
+   ],
+   "decl_kind": "Lean.Parser.Command.theorem",
+   "declares": [
+    [
+     "CD.LocDef.useLoc",
+     "",
+     []
+    ]
+   ],
+   "declares_kinds": [],
+   "end": {
+    "byte": 638,
+    "col": 48,
+    "line": 15
+   },
+   "heads": [],
+   "idents": [
+    {
+     "end": 604,
+     "name": "useLoc",
+     "role": "decl",
+     "start": 598
+    },
+    {
+     "end": 607,
+     "name": "n",
+     "role": "binder",
+     "start": 606
+    },
+    {
+     "end": 613,
+     "name": "Nat",
+     "role": "ref",
+     "start": 610
+    },
+    {
+     "end": 618,
+     "name": "n",
+     "role": "ref",
+     "start": 617
+    },
+    {
+     "end": 630,
+     "name": "n",
+     "role": "ref",
+     "start": 629
+    },
+    {
+     "end": 636,
+     "name": "h1",
+     "role": "ref",
+     "start": 634
+    },
+    {
+     "end": 638,
+     "name": "n",
+     "role": "ref",
+     "start": 637
+    }
+   ],
+   "ids": [
+    {
+     "end": {
+      "byte": 604,
+      "col": 14,
+      "line": 15
+     },
+     "start": {
+      "byte": 598,
+      "col": 8,
+      "line": 15
+     }
+    }
+   ],
+   "inst_keys": [
+    "Add Nat",
+    "HAdd",
+    "HAdd Nat Nat Nat",
+    "OfNat Nat"
+   ],
+   "insts": [],
+   "kind": "Lean.Parser.Command.declaration",
+   "kinds_used": [],
+   "names": [
+    "CD.LocDef.useLoc"
+   ],
+   "namespace": "CD.LocDef",
+   "opens": [],
+   "resolved": [
+    [
+     598,
+     604,
+     "CD.LocDef.useLoc",
+     "b"
+    ],
+    [
+     598,
+     604,
+     "",
+     "b"
+    ],
+    [
+     606,
+     607,
+     "",
+     "b"
+    ],
+    [
+     610,
+     613,
+     "Nat"
+    ],
+    [
+     617,
+     618,
+     ""
+    ],
+    [
+     629,
+     630,
+     ""
+    ],
+    [
+     634,
+     636,
+     "_private.CarveDev.LocDef.0.CD.LocDef.h1"
+    ],
+    [
+     637,
+     638,
+     ""
+    ]
+   ],
+   "sig_insts": [],
+   "sig_used_keys": [],
+   "start": {
+    "byte": 590,
+    "col": 0,
+    "line": 15
+   },
+   "used_keys": [],
+   "value_start": {
+    "byte": 631,
+    "col": 41,
+    "line": 15
+   }
+  },
+  {
+   "attrs": [],
+   "context": [
+    {
+     "cmds": [],
+     "opener": null
+    },
+    {
+     "cmds": [],
+     "opener": 1
+    }
+   ],
+   "decl_kind": "Lean.Parser.Command.theorem",
+   "declares": [
+    [
+     "CD.LocDef.usePub",
+     "",
+     []
+    ]
+   ],
+   "declares_kinds": [],
+   "end": {
+    "byte": 671,
+    "col": 31,
+    "line": 17
+   },
+   "heads": [],
+   "idents": [
+    {
+     "end": 654,
+     "name": "usePub",
+     "role": "decl",
+     "start": 648
+    },
+    {
+     "end": 660,
+     "name": "pub",
+     "role": "ref",
+     "start": 657
+    },
+    {
+     "end": 671,
+     "name": "rfl",
+     "role": "ref",
+     "start": 668
+    }
+   ],
+   "ids": [
+    {
+     "end": {
+      "byte": 654,
+      "col": 14,
+      "line": 17
+     },
+     "start": {
+      "byte": 648,
+      "col": 8,
+      "line": 17
+     }
+    }
+   ],
+   "inst_keys": [
+    "OfNat Nat"
+   ],
+   "insts": [],
+   "kind": "Lean.Parser.Command.declaration",
+   "kinds_used": [],
+   "names": [
+    "CD.LocDef.usePub"
+   ],
+   "namespace": "CD.LocDef",
+   "opens": [],
+   "resolved": [
+    [
+     648,
+     654,
+     "CD.LocDef.usePub",
+     "b"
+    ],
+    [
+     648,
+     654,
+     "",
+     "b"
+    ],
+    [
+     657,
+     660,
+     "CD.LocDef.pub"
+    ],
+    [
+     668,
+     671,
+     "rfl"
+    ]
+   ],
+   "sig_insts": [],
+   "sig_used_keys": [],
+   "start": {
+    "byte": 640,
+    "col": 0,
+    "line": 17
+   },
+   "used_keys": [],
+   "value_start": {
+    "byte": 665,
+    "col": 25,
+    "line": 17
+   }
+  },
+  {
+   "attrs": [],
+   "context": [
+    {
+     "cmds": [],
+     "opener": null
+    },
+    {
+     "cmds": [],
+     "opener": 1
+    }
+   ],
+   "declares": [],
+   "declares_kinds": [],
+   "end": {
+    "byte": 686,
+    "col": 13,
+    "line": 19
+   },
+   "heads": [],
+   "idents": [
+    {
+     "end": 686,
+     "name": "CD.LocDef",
+     "role": "scope",
+     "start": 677
+    }
+   ],
+   "ids": [],
+   "inst_keys": [],
+   "insts": [],
+   "kind": "Lean.Parser.Command.end",
+   "kinds_used": [],
+   "names": [],
+   "namespace": "CD.LocDef",
+   "opens": [],
+   "resolved": [],
+   "sig_insts": [],
+   "sig_used_keys": [],
+   "start": {
+    "byte": 673,
+    "col": 0,
+    "line": 19
+   },
+   "used_keys": []
+  },
+  {
+   "attrs": [],
+   "context": [
+    {
+     "cmds": [],
+     "opener": null
+    }
+   ],
+   "declares": [],
+   "declares_kinds": [],
+   "end": {
+    "byte": 687,
+    "col": 0,
+    "line": 20
+   },
+   "heads": [],
+   "idents": [],
+   "ids": [],
+   "inst_keys": [],
+   "insts": [],
+   "kind": "Lean.Parser.Command.eoi",
+   "kinds_used": [],
+   "names": [],
+   "namespace": "",
+   "opens": [],
+   "resolved": [],
+   "sig_insts": [],
+   "sig_used_keys": [],
+   "start": {
+    "byte": 687,
+    "col": 0,
+    "line": 20
+   },
+   "used_keys": []
+  }
+ ],
+ "decls": [],
+ "file": "CarveDev/LocDef.lean",
+ "messages": [],
+ "mode": "elaborate"
+}

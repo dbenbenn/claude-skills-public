@@ -44,6 +44,8 @@ CONFIG.json (paths may use ~):
    "out": "DIR",                              # lib/ and solutions/ (OpenAI code: do not commit)
    "bundle_prefix": "OAIErdos3B",             # bundles OAIErdos3B000, B001, …
    "budget": 60, "piece_size": 700000,        # per piece: estimated seconds, bytes
+   "local_defs": true,                        # private definitions only proofs use stay in the pieces (a copy
+                                              # each), not in bundles: a de-meta'd port's hoisted helpers (q897)
    "piece_modules": 55,                       # optional: source modules per piece at most; each
                                               # adds attribute lists `piece_size` does not count
    "bundle_budget": 90, "bundle_size": 650000, "band_width": 4,
@@ -716,6 +718,7 @@ def _make_plan_once(cfg, g, cost, frozen, folded, forced, demoted):
                        statement_suffix=cfg.get('statement_suffix', ''),
                        external=cfg.get('external', ()),
                        piece_modules=cfg.get('piece_modules'),
+                       local_defs=bool(cfg.get('local_defs')),
                        chunker=cfg.get('chunker', 'bands'),
                        pinned=cfg.get('pinned'),
                        bundles_import_statements=cfg.get('bundles_import_statements', True),

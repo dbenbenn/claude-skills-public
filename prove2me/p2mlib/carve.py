@@ -1774,6 +1774,16 @@ class Graph:
                     changed = True
         return added
 
+    def quiet_private(self):
+        """Private definitions that act only where a term names them: no instance, and no attribute but a
+        reducibility one. What typeclass search and `simp` can never use by themselves (config `local_defs`)."""
+        if getattr(self, '_quiet', None) is None:
+            self._quiet = {k for k, nd in self.nodes.items() if nd.private and not nd.theorem and not nd.instance
+                           and nd.kind == 'def' and all(
+                               a.split()[-1] in ('reducible', 'semireducible', 'irreducible', 'inline', 'noinline', 'expose')
+                               for a in self.infos[nd.module].commands[nd.cmd].attrs or ())}
+        return self._quiet
+
     def collision_renames(self):
         if getattr(self, '_collision_renames', None) is None:
             self._collision_renames = collision_renames(self)
@@ -2635,7 +2645,8 @@ def make_plan(g, targets, forced=(), budget=60.0, piece_size=700_000, bundle_bud
               bundle_size=650_000, band_width=4.0, cost=None, frozen=None, bundle_prefix='Bundle',
               external_defs=None, statement_suffix='', external=(), chunker='bands', pinned=None,
               bundles_import_statements=True, promote_private=(), bundle_theorems=(),
-              promote_shared=False, closure_slack=None, exclude=(), prelude=(), piece_modules=None):
+              promote_shared=False, closure_slack=None, exclude=(), prelude=(), piece_modules=None,
+              local_defs=False, _shared_defs=frozenset()):
     """The split: bundles, nodes (published statements) and each node's piece.
 
     - Bundle material B: every reachable non-theorem, what reachable statements need, their
@@ -2690,16 +2701,25 @@ def make_plan(g, targets, forced=(), budget=60.0, piece_size=700_000, bundle_bud
       priorities and simp set-up of library declarations, which no carved declaration names, so
       bundle GRHLean006 lost them: "failed to synthesize DecidableEq n"). All their declarations,
       theorems included, are bundle material pinned first, and every other bundle, statement and
-      piece imports those bundles."""
+      piece imports those bundles.
+    - `local_defs`: a private definition no statement and no public definition needs stays with the proofs
+      that use it, a copy in each piece, instead of being bundle material (q897: a de-meta'd port's 139,000
+      hoisted helper definitions, nearly each used by one proof, would have been most of every import).
+      When a piece is over `piece_size` and nothing in it can be a statement, the local definitions that one
+      of its lemmas' statements needs become bundle material (`_shared_defs`) and the plan is made again."""
+    args = dict(locals())
     cost = cost if cost is not None else size_costs(g)
     targets, forced = list(targets), list(forced)
     for t in targets + forced:
         if t not in g.nodes:
             raise CarveError('unknown target %s' % t)
     reach = g.closure(targets + forced)
-    seeds = {k for k in reach if not g.nodes[k].theorem}
+    quiet = (g.quiet_private() - _shared_defs) if local_defs else set()
+    seeds = {k for k in reach if not g.nodes[k].theorem and k not in quiet}
     for k in reach:
-        seeds |= g.nodes[k].sig
+        if not (local_defs and g.nodes[k].private):
+            seeds |= g.nodes[k].sig
+    seeds |= _shared_defs & reach
     seeds |= {k for k in bundle_theorems if k in reach and k not in targets and k not in forced}
     pre = set()
     if prelude:
@@ -2739,7 +2759,7 @@ def make_plan(g, targets, forced=(), budget=60.0, piece_size=700_000, bundle_bud
         if k not in g.nodes:
             raise CarveError('unknown external definition %s' % k)
     B = g.closure(seeds) | {k for ch in fz_chunks for k in ch}
-    B |= g.extra_roots(B, set())
+    B |= g.extra_roots(B, set(), skip=quiet)
     B -= set(ext)
     stmts = set()
     for t in targets + forced:
@@ -2750,7 +2770,7 @@ def make_plan(g, targets, forced=(), budget=60.0, piece_size=700_000, bundle_bud
     if stmts:
         # the bundles import these statements instead of proving them
         B = g.closure(seeds, stop=stmts) | {k for ch in fz_chunks for k in ch}
-        B |= g.extra_roots(B, set())
+        B |= g.extra_roots(B, set(), skip=quiet)
         B -= set(ext) | stmts
     extra = implicit_deps(g, B, B) if chunker in ('schedule', 'closure') else _Implicit([], {})
     for ch in fz_chunks:
@@ -2861,7 +2881,7 @@ def make_plan(g, targets, forced=(), budget=60.0, piece_size=700_000, bundle_bud
             if c in s:
                 continue
             s.add(c)
-            todo += [d for d in kids[c] if d not in nodes]
+            todo += [d for d in kids[c] if d not in nodes and d not in spilled]
         return s
 
     def pcost(s):
@@ -2869,6 +2889,35 @@ def make_plan(g, targets, forced=(), budget=60.0, piece_size=700_000, bundle_bud
 
     def psize(s):
         return sum(g.nodes[x].size for x in s)
+
+    spilled = set()                       # local definitions handed to the bundles (local_defs)
+
+    def spill(n, s):
+        """Make a split of the oversized piece s of n possible: the local definitions the statement of one of
+        its lemmas needs become bundle material, the lemma being the one whose statement then takes most out
+        of the piece; with none, the largest definition that stands without a published statement."""
+        def rest(xs):
+            return {x for x in g.closure(xs, stop=b_or_ext) if x not in b_or_ext}
+        best = None
+        for x in sorted(s):
+            nd = g.nodes[x]
+            if x == n or x in nodes or x in excluded or nd.theorem and (
+                    x in renames or not ascii_ok(x) or instance_command(g, x) or max_only_universes(g, x)):
+                continue
+            need = rest(nd.sig) if nd.theorem else rest([x])
+            if not need or need & nodes or any(g.nodes[y].sorry for y in need):
+                continue
+            gain = psize((fresh(x) | need) & s) - (psize(need) if nd.theorem else 0)
+            if nd.theorem:
+                gain *= 4                 # a statement takes its proof out as well, and its definitions are few
+            if best is None or gain > best[0]:
+                best = (gain, need)
+        if best is None or best[0] <= 0:
+            return False
+        spilled.update(best[1])
+        b_or_ext.update(best[1])
+        return True
+
     def mods(s):
         return len({g.nodes[x].module for x in s})
 
@@ -2890,6 +2939,9 @@ def make_plan(g, targets, forced=(), budget=60.0, piece_size=700_000, bundle_bud
                     by = pcost
                 if crowded and pcost(s) <= budget:
                     by = mods
+                if not cand and local_defs and psize(s) > piece_size and spill(n, s):
+                    s = fresh(n)
+                    continue
                 if not cand:
                     if pcost(s) > budget or psize(s) > piece_size:
                         over.append(n)
@@ -2914,6 +2966,9 @@ def make_plan(g, targets, forced=(), budget=60.0, piece_size=700_000, bundle_bud
         nodes.clear()
         nodes.update(set(targets) | set(forced) | shared)
         over = promote()
+    if spilled:
+        args['_shared_defs'] = _shared_defs | {k for k in spilled if k in quiet}
+        return make_plan(**args)
     if chunker == 'schedule':
         chunks = chunk_bundles_schedule(g, B, cost, bundle_budget, bundle_size, fz_chunks + pin_chunks, extra)
     elif chunker == 'closure':
@@ -2974,7 +3029,7 @@ def make_plan(g, targets, forced=(), budget=60.0, piece_size=700_000, bundle_bud
         avail = {k for j in in_bundles for k in chunks[j] if k in B} | imps | set(ext)
         # an external declaration is imported, never kept (DiamondDistortion 2026-10-19: the
         # published `@[reducible] def Edge` came back as an extra root and clashed)
-        keep |= {k for k in g.extra_roots(keep, avail, skip=nodes, before=True) if k not in B and k not in ext}
+        keep |= {k for k in g.extra_roots(keep, avail, skip=nodes | quiet, before=True) if k not in B and k not in ext}
         bks = need(keep - B)
         pieces[n] = {'keep': sorted(keep), 'imports': sorted(imps),
                      'bundles': [names[i] for i in sorted(_reduce(bimp, bks, reach_b))],
@@ -2990,6 +3045,8 @@ def make_plan(g, targets, forced=(), budget=60.0, piece_size=700_000, bundle_bud
     st = sorted(n for n in nodes if getattr(g.nodes[n], 'stated', False))
     if st:
         plan['stated'] = st
+    if local_defs:
+        plan['local_defs'] = True
     if frozen:
         plan['frozen'] = list(frozen[1])
     mu = {n: max_only_universes(g, n) for n in sorted(nodes) if max_only_universes(g, n)}
@@ -3023,6 +3080,11 @@ def import_prelude(plan, pre):
         have = _bundle_closure(bimp, [pos[x] for x in d['bundles'] if x in pos])
         if not P <= have:
             d['bundles'] = [names[j] for j in sorted(_reduce(bimp, {pos[x] for x in d['bundles'] if x in pos} | P))]
+
+
+def _local(g, plan):
+    """The definitions never added to a piece for typeclass search or `simp` (plan made with `local_defs`)."""
+    return g.quiet_private() if plan.get('local_defs') else set()
 
 
 class _PieceKit:
@@ -3070,7 +3132,8 @@ class _PieceKit:
         bks = self.need(keep) - {bidx[x] for x in keep if x in bidx}
         in_bundles = _bundle_closure(bimp, bks)
         avail = {k for j in in_bundles for k in bundles[j]['nodes']} | imps | ext
-        keep |= {k for k in g.extra_roots(keep, avail, skip=nodes, before=True) if k not in B and k not in ext}
+        keep |= {k for k in g.extra_roots(keep, avail, skip=nodes | _local(g, self.plan), before=True)
+                 if k not in B and k not in ext}
         bks = self.need(keep - B)
         return {'keep': sorted(keep), 'imports': sorted(imps),
                 'bundles': [bundles[i]['name'] for i in sorted(_reduce(bimp, bks))],
@@ -3327,7 +3390,7 @@ def _resolve_piece(g, plan, n, pos, bimp, names, ext, nodes, cl):
         avail = {k for j in have_b for k in plan['bundles'][j]['nodes']} | ext
         stop = avail | safe
         keep = {k for k in g.closure([n], stop=stop) if k == n or k not in stop}
-        keep |= {k for k in g.extra_roots(keep, stop, skip=nodes, before=True) if k not in stop}
+        keep |= {k for k in g.extra_roots(keep, stop, skip=nodes | _local(g, plan), before=True) if k not in stop}
         bad = sorted(k for k in keep if g.nodes[k].sorry)
         if bad:
             raise CarveError('self-contained piece %s would contain sorry: %s' % (n, bad))
