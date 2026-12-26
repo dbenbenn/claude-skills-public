@@ -607,6 +607,17 @@ def test_publish_prep_writes_the_gated_run_and_clears_a_release(tmp_path):
     assert not (P / 'release.json').exists()
 
 
+def test_publish_prep_hands_the_parents_of_an_extension_to_every_run(tmp_path):
+    P = _prep_dir(tmp_path)
+    CP.publish_prep(str(tmp_path), 'src', ['t'])
+    assert 'parents' not in json.load(open(P / 'run_stream.json'))
+    parents = [{'plan': '/x/plan.json', 'state': '/x/run_state.json'}]
+    (tmp_path / 'config.json').write_text(json.dumps({'parents': parents}))
+    CP.publish_prep(str(tmp_path), 'src', ['t'], sync=True)
+    for f in ('run.json', 'run_early.json', 'run_stream.json', 'run_1_bundles.json'):
+        assert json.load(open(P / f))['parents'] == parents
+
+
 def test_publish_prep_sync_updates_pieces_and_adds_items_but_never_changes_a_published_file(tmp_path):
     # overlap mode: a publisher may be reading publish/ while pieces are re-measured or a remedy
     # re-plans; a sync copies new and changed files in place (each atomically) and refuses, writing

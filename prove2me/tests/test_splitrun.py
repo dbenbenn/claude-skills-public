@@ -1328,3 +1328,75 @@ def test_wrap_carve_lines_wraps_measures_and_restores_a_failure(split, tmp_path)
     low = (d / 'out' / 'solutions' / 'Sol_A_low_s2.lean').read_text()
     assert max(map(len, low.split('\n'))) <= 20000 and (gen_out / 'solutions' / 'Sol_A_low_s2.lean').read_text() == low
     assert (d / 'out' / 'solutions' / 'Sol_A_mid_s2.lean').read_text() == 'import Mathlib\n\n' + long_term + '\n'
+
+
+# ---------------------------------------------------------------- an extension of a carve that is still publishing
+def _parent(d, cfg, state):
+    """The split extends another carve (`parents`): XB000 and A.low's statement are that carve's."""
+    import hashlib
+    p = d / 'parent'
+    p.mkdir(exist_ok=True)
+    (p / 'plan.json').write_text(json.dumps({'bundles': [PLAN['bundles'][0], {'name': 'XB777', 'imports': [], 'nodes': []}],
+                                             'stubs': {'A.low': {'bundles': ['XB000']}}, 'pieces': {}}))
+    sha = lambda f: hashlib.sha1((d / 'out' / 'lib' / f).read_bytes()).hexdigest()
+    rec = {'bundle:XB000': dict(id='P0', sha=sha('Def_XB000.lean')), 'statement:A.low': dict(id='P1', sha=sha('Thm_A_low_s2.lean'))}
+    (p / 'run_state.json').write_text(json.dumps({x: dict(rec[x], state=s) for x, s in state.items()}))
+    plan = json.loads(json.dumps(PLAN))
+    del plan['pieces']['A.low']                                # a `stated` leaf: the parent proves it
+    (d / 'plan.json').write_text(json.dumps(plan))
+    return dict(cfg, parents=[{'plan': str(p / 'plan.json'), 'state': str(p / 'run_state.json')}])
+
+
+def test_an_extension_never_sends_its_parents_items_and_waits_for_them(split):
+    # q900 (EllipticRH extends q895's ShaAV, whose publisher is still at it): both plans hold the frozen bundles and
+    # stated leaves, so two publishers would have posted the same names
+    d, cfg = split
+    cfg = _parent(d, cfg, {'bundle:XB000': 'inflight'})
+    api = FakeApi()
+    passes = []
+
+    def sleep(s):                                              # the parent's publisher gets on while this one waits
+        passes.append([x for x in api.posted])
+        if len(passes) == 2:
+            api.published['XB000'] = 'P0'
+            _parent(d, cfg, {'bundle:XB000': 'live'})
+        if len(passes) == 5:
+            api.published['A.low_s2'] = 'P1'
+            _parent(d, cfg, {'bundle:XB000': 'live', 'statement:A.low': 'live'})
+        assert len(passes) < 60
+    r = R.Runner(cfg, api, sleep=sleep)
+    s = r.run()
+    assert passes[1] == [] and ('def', 'XB001') in passes[4]
+    assert ('def', 'XB000') not in api.posted and ('thm', 'A.low_s2') not in api.posted
+    assert ('verify', 'A.mid_s2') in api.posted and ('verify', 'A.mid_s2') not in passes[4]    # it imports A.low
+    st = json.loads((d / 'run_state.json').read_text())
+    assert (st['bundle:XB000']['id'], st['bundle:XB000']['state']) == ('P0', 'live')
+    assert s['live'] == s['total'] and not s['stopped']
+
+
+def test_a_parents_live_item_with_another_text_is_not_adopted(split):
+    d, cfg = split
+    cfg = _parent(d, cfg, {'bundle:XB000': 'live', 'statement:A.low': 'live'})
+    (d / 'out' / 'lib' / 'Def_XB000.lean').write_text('import Mathlib\n\ndef XB000.k : Nat := 2\n')
+    r = R.Runner(cfg, FakeApi(), sleep=lambda s: None)
+    with pytest.raises(R.LiveMismatch):
+        r.run()
+    assert r.api.posted == []
+
+
+def test_the_run_ends_when_the_parents_publisher_has_been_silent_for_long(split):
+    d, cfg = split
+    cfg = _parent(d, cfg, {'bundle:XB000': 'inflight'})
+    old = os.path.getmtime(cfg['parents'][0]['state']) - R.RELEASE_OPEN_HOURS * 3600 - 60
+    os.utime(cfg['parents'][0]['state'], (old, old))
+    r, s = run(cfg, FakeApi())
+    assert s['live'] == 0 and r.api.posted == []
+    assert 'parent' in s['blocked']['bundle:XB000']
+
+
+def test_a_dry_run_asks_no_prose_for_a_parents_items(split):
+    d, cfg = split
+    cfg = _parent(d, cfg, {'bundle:XB000': 'inflight'})
+    os.remove(d / 'prose' / 'XB000.md')
+    out = R.Runner(cfg, FakeApi()).dry_run(read=False)
+    assert out['unsendable'] == {} and out['ready'] == []

@@ -34,6 +34,10 @@ statements as they are measured, publish/run_stream.json), bundles and statement
 way until the release's `items` ("all" | [item, ...]) lists them; a missing release, or one for
 another plan, holds them all.
 
+With `parents` in the config ([{"plan": PLAN.json, "state": run_state.json}]: an extension of carves that may still be
+publishing), an item of a parent's plan is never sent nor looked up: it is live here once the parent's state says so,
+and the run goes on while the parent's publisher does and an item of ours waits.
+
 The platform is an object with `theorem_id(name)`, `existing(kind, name)` (the live statement or
 bundle under that name: adopted only when its text is ours, whitespace aside, else the item stops
 as "name taken"), `submit_definition(body) -> job`,
@@ -136,7 +140,64 @@ class Runner:
         self._released = None
         self._items = 'all'      # the bundles and statements the gate lets go (released(), with `gate_items`)
         self._metrics = (None, {})   # (times.json stamp, verifierlimits.metrics) for the outcome log
+        self.parent_of = self._parent_items()
+        self._parent_seen = {}
         self._restart_changed()
+
+    # ------------------------------------------------------------------ the parents of an extension
+    def _parent_items(self):
+        """{item: the parent's state file} for `parents` ([{"plan", "state"}]): an extension's plan holds the frozen
+        bundles and stated leaves of the carve it extends, which that carve's own publisher sends."""
+        out = {}
+        for p in self.cfg.get('parents') or ():
+            plan = json.load(open(os.path.expanduser(p['plan']), encoding='utf-8'))
+            theirs = {'bundle:' + b['name'] for b in plan.get('bundles') or ()} | \
+                {'%s:%s' % (k, n) for k, f in (('statement', 'stubs'), ('piece', 'pieces')) for n in plan.get(f) or ()}
+            out.update({x: os.path.expanduser(p['state']) for x in self.items if x in theirs})
+        return out
+
+    def sync_parents(self):
+        """Adopt what the parents' publishers have made live since the last look; [mismatch] for a live one whose text
+        is not the file here (reconcile's records)."""
+        bad, new = [], 0
+        for path in sorted(set(self.parent_of.values())):
+            try:
+                stamp = os.stat(path).st_mtime_ns
+                if self._parent_seen.get(path) == stamp:
+                    continue
+                theirs = json.load(open(path, encoding='utf-8'))
+            except (OSError, ValueError):
+                continue                                   # not there yet, or being written: the next pass reads it
+            self._parent_seen[path] = stamp
+            for x, p in self.parent_of.items():
+                rec = theirs.get(x) or {}
+                if p != path or self.live(x) or rec.get('state') != 'live' or not rec.get('id'):
+                    continue
+                if rec.get('sha') and rec['sha'] != self.file_sha(x):
+                    f = self.info(x)
+                    bad.append({'item': x, 'kind': f['kind'], 'name': f['name'], 'id': rec['id'], 'author': 'the parent carve',
+                                'file': f['file'], 'diff': 'its text is not the one %s records' % path})
+                    continue
+                self.st(x).update(state='live', id=rec['id'])
+                self.log(x, 'parent live', rec['id'])
+                new += 1
+        if new:
+            self.save()
+        return bad
+
+    def parents_open(self):
+        """Is an item of ours still to go while a parent's publisher is at work (its state file written within
+        RELEASE_OPEN_HOURS) on something we wait for?"""
+        def fresh(p):
+            try:
+                return self.clock() - os.path.getmtime(p) < RELEASE_OPEN_HOURS * 3600
+            except OSError:
+                return False
+        todo = lambda x: self.state.get(x, {}).get('state', 'todo') == 'todo'
+        if not any(todo(x) and fresh(p) for x, p in self.parent_of.items()):
+            return False
+        rel = self.released()
+        return any(todo(x) and x not in self.parent_of and not self.held(x, rel) for x in self.items)
 
     def file_sha(self, item):
         f = self.info(item)
@@ -315,6 +376,10 @@ class Runner:
         rel = self._released = self.released()
         for x in self.items:
             s = self.state.get(x, {}).get('state', 'todo')
+            if x in self.parent_of:
+                if s == 'todo':
+                    self.blocked[x] = "the parent carve's publisher sends it"
+                continue
             if s != 'todo' or x.split(':', 1)[0] not in self.kinds or \
                     (self.held(x, rel) and not self.state.get(x, {}).get('recheck')):
                 continue
@@ -485,7 +550,7 @@ class Runner:
         rel = self.released()
         for x in self.items:
             if self.state.get(x, {}).get('state', 'todo') != 'todo' or x.split(':', 1)[0] not in self.kinds \
-                    or self.held(x, rel):
+                    or x in self.parent_of or self.held(x, rel):
                 continue
             why = self.check(x)
             if why:
@@ -504,15 +569,16 @@ class Runner:
         proofs = getattr(self.api, 'live_proofs', None)
         rel = self.released()
         if write:
+            bad += self.sync_parents()
             # q150: 2-3 s a lookup, so a restart with many unsent items is silent for minutes
             n = sum(1 for x in self.items if self.state.get(x, {}).get('state') not in ('live', 'inflight')
-                    and not self.held(x, rel))
+                    and x not in self.parent_of and not self.held(x, rel))
             if n:
                 self.note('reconcile', 'looking up %d items not yet live on the platform before sending anything '
                           '(a few seconds each, %d at once)' % (n, RECONCILE_THREADS))
         todo = []
         for x in self.items:
-            if self.state.get(x, {}).get('state') in ('live', 'inflight') or self.held(x, rel):
+            if x in self.parent_of or self.state.get(x, {}).get('state') in ('live', 'inflight') or self.held(x, rel):
                 continue
             f = self.info(x)
             if not os.path.exists(f['file']) or (x.startswith('piece:') and proofs is None):
@@ -985,6 +1051,9 @@ class Runner:
     def step(self):
         """Poll what is in flight, then send what is ready. True while there is anything to wait for."""
         self.poll()
+        bad = self.sync_parents()
+        if bad:
+            raise LiveMismatch(mismatch_message(bad))
         self._recheck_pending = self.stale_checks()
         ready = self.ready()
         sent = self.submit(ready)
@@ -1029,7 +1098,7 @@ class Runner:
                 if self.inflight() or getattr(self, '_recheck_pending', False):
                     self.sleep(self.poll_every)
                 continue
-            if not self.release_open():
+            if not self.release_open() and not self.parents_open():
                 break
             # carve_pipeline streams the pieces: more of them are released as they are measured
             self.sleep(self.poll_every * 3)

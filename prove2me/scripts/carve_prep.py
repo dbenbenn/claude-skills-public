@@ -616,6 +616,10 @@ def publish_prep(d, source, tags, sync=False):
             'explanations': P + '/explanations', 'state': P + '/run_state.json',
             'log': P + '/PROGRESS.log', 'source': source, 'tags': tags, 'jobs': PUBLISH_JOBS,
             'frozen_lib': os.path.join(d, 'published', 'lib')}   # a heartbeat raise updates the frozen copy too
+    conf = os.path.join(d, 'config.json')
+    parents = (json.load(open(conf, encoding='utf-8')) if os.path.exists(conf) else {}).get('parents')
+    if parents:                                     # an extension: the parent's publisher sends its own items
+        base['parents'] = parents
     _atomic_write(os.path.join(P, 'run.json'), json.dumps(base, indent=1, ensure_ascii=False))
     for i, k, nm in ((1, 'bundle', 'bundles'), (2, 'statement', 'statements'), (3, 'piece', 'pieces')):
         _atomic_write(os.path.join(P, 'run_%d_%s.json' % (i, nm)), json.dumps(dict(base, kinds=[k]), indent=1,
