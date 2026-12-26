@@ -5166,6 +5166,22 @@ def test_an_omit_head_loses_the_whole_binder_of_a_dropped_variable():
     assert _apply_edits(t, edits).startswith('omit [CommRing R] in')
 
 
+def test_an_omit_head_goes_with_the_variable_its_dotted_class_is_on():
+    # q901: `omit [A.BoxCompact] in` stayed on a lifted helper proof whose file has no variable `A`
+    from types import SimpleNamespace as N
+    head = b'omit [A.BoxCompact] in'
+    t = head + b'\nlemma x : True := trivial'
+    ids = [{'role': 'ref', 'name': 'A.BoxCompact', 'start': 6, 'end': 18}]
+    cv = C.Carver.__new__(C.Carver)
+    cv.g = N()
+    cv._gone = lambda *a, **k: False
+    cv._rename_edits = cv._pin_edits = lambda *a, **k: []
+    c = N(heads=[{'kind': 'Lean.Parser.Command.omit', 'start': 0, 'end': len(head)}], idents=ids, namespace='',
+          private=None, doc=None, value_start=None, end=N(byte=len(t)))
+    edits = cv._decl_edits(N(text_bytes=t), c, 'M', set(), set(), [], {'A'}, False, False, {})
+    assert _apply_edits(t, edits).strip() == 'lemma x : True := trivial'
+
+
 def test_a_scoped_attribute_on_a_library_constant_stays_with_its_namespace(g):
     keep = {'CD.AS.K', 'CD.AS.kNat'}
     txt = C.Carver(g).carve(keep, g.have_names(keep))

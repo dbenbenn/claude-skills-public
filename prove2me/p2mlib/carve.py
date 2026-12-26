@@ -4450,6 +4450,12 @@ def _notation_name_edits(t, c):
     return [(m.start(), m.end(), '')] if m else []
 
 
+def _names_dropped(name, dropped_vars):
+    """Does the identifier of an `include`/`omit` rest on a dropped variable: the variable itself, or a dotted name
+    on it (`omit [A.BoxCompact]` with `{A : Arena}` gone, q901)?"""
+    return name in dropped_vars or name.split('.')[0] in dropped_vars
+
+
 def _binder_cut_edits(t, a, b, bad):
     """Edits removing the identifiers `bad` from the `include`/`omit` command t[a:b], and whether
     nothing is left of it. An identifier inside a `[…]` instance binder takes the whole binder with
@@ -4949,7 +4955,7 @@ class Carver:
                 continue
             if k in ('include', 'omit'):
                 ids = [i for i in c.idents or [] if i['role'] in ('ref', 'binder')]
-                bad = [i for i in ids if i['name'] in dropped_vars or
+                bad = [i for i in ids if _names_dropped(i['name'], dropped_vars) or
                        self._gone(i['name'], c, m, have, opens, idn=i)]
                 if bad:
                     edits, empty = _binder_cut_edits(t, c.start.byte, c.end.byte, bad)
@@ -5786,7 +5792,7 @@ class Carver:
             ids = [i for i in c.idents or [] if span[0] <= i['start'] < span[1]]
             if hk in ('omit', 'include'):
                 refs = [i for i in ids if i['role'] in ('ref', 'binder')]
-                bad = [i for i in refs if i['name'] in dropped_vars or
+                bad = [i for i in refs if _names_dropped(i['name'], dropped_vars) or
                        self._gone(i['name'], c, m, have, opens, idn=i)]
                 if refs and len(bad) == len(refs):
                     cut.append(span)
