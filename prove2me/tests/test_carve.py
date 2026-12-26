@@ -5348,6 +5348,22 @@ def test_an_edit_keeps_the_column_of_a_record_left_open_on_its_line():
         assert C._column_edits(x, len(x), [name]) == [], x
 
 
+def test_generate_flattens_let_chains_in_pieces_only(g, plan, tmp_path):
+    # q895: a nested chain of 1,628 lets ran past the verifier's time limit; bundles keep their text
+    seen = []
+    from p2mlib import letchains
+    real = letchains.flatten
+    try:
+        letchains.flatten = lambda t: seen.append(t) or t + '-- flat\n'
+        res = C.generate(g, plan, str(tmp_path))
+    finally:
+        letchains.flatten = real
+    sols = [f for f in res['files'] if '/solutions/' in f]
+    assert sols and len(seen) == len(sols)
+    for f in res['files']:
+        assert open(f).read().endswith('-- flat\n') == (f in sols), f
+
+
 def test_a_name_after_a_unary_operator_is_read_as_itself():
     from types import SimpleNamespace as NS
     # OAIQ900ERH554 (q900): Lean records Neg.neg on `-W` and Igneous.W on `W`, both ending at the same byte. The

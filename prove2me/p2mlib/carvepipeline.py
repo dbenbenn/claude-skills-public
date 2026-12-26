@@ -877,7 +877,7 @@ SNAPSHOT_RULES = {
     'graph': ('LeanInfo tool', ['lean/LeanInfo.lean', 'lean/DeclGraph.lean']),
     # q145 (2026-11-01): a carver fix reached the staged files only with `--redo gen`; leantext holds the
     # guard rules gen stops on. Kept like the port once publishing has started
-    'gen': ('carver', ['p2mlib/carve.py', 'scripts/carve.py', 'p2mlib/leantext.py']),
+    'gen': ('carver', ['p2mlib/carve.py', 'scripts/carve.py', 'p2mlib/leantext.py', 'p2mlib/letchains.py']),
 }
 GRAPH_READERS = ('extdefs', 'plan', 'gen')     # the steps that load the graph (and LeanInfo's readings)
 # q131 (2026-10-30): the steps that read the files gen writes, with the parts of `out/` each reads; a re-run

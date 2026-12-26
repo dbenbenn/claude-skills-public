@@ -1,0 +1,102 @@
+"""Long `let` chains under `exact`, turned into tactic `let`s.
+
+OpenAI's dumped proofs hold chains of hundreds of `let`s. Written as one term, `exact (let a := …; let b := …; body)`,
+Lean abstracts the whole rest of the term again at every `let`, so the time grows with the square of the length: 1,628
+`let`s took 58 s here and ran past the verifier's 300 s (q895, settle_gates, 2026-12-26). As tactics,
+`(let a := …; let b := …; exact (body))`, the same proof takes 7 s. The kernel sees the same term either way.
+
+A module of its own: the carve's graph cache is keyed on the text of carve.py, leantext.py and their siblings.
+"""
+import re
+
+MIN_LETS = 50
+
+_HEAD = re.compile(r"(?<![\w.'!?])exact \((?=\s*let\s)")
+_LET = re.compile(r"let\s+(?:\w+)\s*(?::=|:)")
+_CHAR = re.compile(r"'(?:\\(?:x[0-9a-fA-F]{2}|u[0-9a-fA-F]{4}|.)|[^\\'])'")
+# what may follow the closing parenthesis when it ends the `exact`
+_END = re.compile(r'[ ]*(?:\n(?!\s*(?:\.\w|⁻¹|▸|<\||\|>))|\Z|[;)⟩,}]|<;>|--|/-|\|(?![|>]))')
+_OPEN, _CLOSE = '([{⟨⦃', ')]}⟩⦄'
+
+
+def _skip(s, i):
+    """The index after a comment, string or character literal starting at `i`, or `i` itself."""
+    if s.startswith('--', i):
+        j = s.find('\n', i)
+        return len(s) if j < 0 else j
+    if s.startswith('/-', i):
+        depth, j = 1, i + 2
+        while depth and j < len(s):
+            if s.startswith('/-', j):
+                depth, j = depth + 1, j + 2
+            elif s.startswith('-/', j):
+                depth, j = depth - 1, j + 2
+            else:
+                j += 1
+        return j
+    if s[i] == '"':
+        j = i + 1
+        while j < len(s) and s[j] != '"':
+            j += 2 if s[j] == '\\' else 1
+        return j + 1
+    if s[i] == "'" and not (i and (s[i - 1].isalnum() or s[i - 1] in "_'!?")):
+        m = _CHAR.match(s, i)
+        if m:
+            return m.end()
+    return i
+
+
+def _chain(s, i):
+    """The chain of `let`s whose text starts at `i`, inside a parenthesis: (their number, the index of the body, the index
+    of the closing parenthesis), or None when it does not read as `let x := v;` one after the other."""
+    n, body, depth, at_item, inner = 0, None, 0, True, 0
+    while i < len(s):
+        j = _skip(s, i)
+        if j > i:
+            i = j
+            continue
+        c = s[i]
+        if at_item and not c.isspace():
+            at_item = False
+            if _LET.match(s, i):
+                n, i = n + 1, i + 3
+                continue
+            body = i
+        if c in _OPEN:
+            depth += 1
+        elif c in _CLOSE:
+            if depth == 0:
+                return (n, body, i) if c == ')' and body is not None else None
+            depth -= 1
+        elif body is None and depth == 0:
+            if c == ';':
+                if inner:
+                    inner -= 1   # it ends a `let` inside the value: `fun x ↦ let y := v; …`
+                else:
+                    at_item = True
+            elif (c.isalpha() or c == '_') and not (s[i - 1].isalnum() or s[i - 1] in "_.'!?"):
+                word = re.compile(r"[\w'!?]+").match(s, i).group()
+                if word in ('by', 'do', 'calc'):
+                    return None   # a tactic block would take the next `;` as its own
+                inner += word in ('let', 'have', 'letI', 'haveI', 'suffices')
+                i += len(word)
+                continue
+        i += 1
+    return None
+
+
+def flatten(text, min_lets=MIN_LETS):
+    """`text` with every `exact (let …; body)` of at least `min_lets` `let`s written as `(let …; exact (body))`."""
+    out, at = [], 0
+    for m in _HEAD.finditer(text):
+        if m.start() < at:
+            continue
+        got = _chain(text, m.end())
+        if not got or got[0] < min_lets:
+            continue
+        n, body, close = got
+        if not _END.match(text, close + 1):
+            continue   # `(…).1`, `(…) x`, `(…) <| …`: the parenthesis is part of a larger term
+        out += [text[at:m.start()], '(', text[m.end():body], 'exact (', text[body:close], '))']
+        at = close + 1
+    return ''.join(out) + text[at:]

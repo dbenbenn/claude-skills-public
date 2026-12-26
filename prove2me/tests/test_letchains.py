@@ -1,0 +1,59 @@
+"""p2mlib.letchains: long `exact (let …; body)` chains as tactic `let`s."""
+from p2mlib import letchains as LC
+
+
+def chain(n, body='c1', value='c0', head='  exact ('):
+    return head + '\n' + ''.join(' let c%d := %s;\n' % (i, value) for i in range(n)) + ' ' + body + ')'
+
+
+def test_a_long_chain_becomes_tactic_lets():
+    s = 'theorem t : True := by\n' + chain(60, body='f c1') + '\n\nend X\n'
+    t = LC.flatten(s)
+    assert 'exact (\n let' not in t
+    assert t.startswith('theorem t : True := by\n  (\n let c0 := c0;\n')
+    assert t.endswith(' let c59 := c0;\n exact (f c1))\n\nend X\n')
+    assert LC.flatten(t) == t
+
+
+def test_a_short_chain_stays():
+    s = 'theorem t : True := by\n' + chain(5)
+    assert LC.flatten(s) == s
+    assert LC.flatten(s, 5) != s
+
+
+def test_a_semicolon_inside_a_value_does_not_end_it():
+    # settle_gates: `fun … ↦ let c := v; …` in values and in the body, without parentheses around it
+    s = chain(60, value='fun (m : c8) ↦ let d := g m; d', body='h fun x ↦ let e := x; e')
+    t = LC.flatten(s)
+    assert t.count('let d := g m; d;') == 60
+    assert t.endswith(' exact (h fun x ↦ let e := x; e))')
+
+
+def test_brackets_comments_strings_and_chars_are_skipped():
+    s = chain(60, value="g (a; b) \");\" ';' ')' x' /- ); -/ h' -- ) ;\n   z")
+    t = LC.flatten(s)
+    assert t != s and t.count('(') == s.count('(') + 1 and t.endswith('exact (c1))')
+
+
+def test_a_chain_that_is_part_of_a_larger_term_stays():
+    s = chain(60)
+    for after in ('.1', '⁻¹', ' x', ' ▸ h', ' <| h', ' |>.1'):
+        assert LC.flatten(s + after) == s + after, after
+    for after in ('\n', ')', '⟩', ' <;> simp', '; simp', ' }', ' | skip'):
+        assert LC.flatten(s + after) != s + after, after
+
+
+def test_a_tactic_block_in_a_value_is_left_alone():
+    s = chain(60, value='by simp')
+    assert LC.flatten(s) == s
+    assert LC.flatten(chain(60, value='(by simp; rfl)')) != chain(60, value='(by simp; rfl)')
+
+
+def test_a_word_ending_in_exact_is_not_the_tactic():
+    s = chain(60, head='  my.exact (')
+    assert LC.flatten(s) == s
+
+
+def test_an_unclosed_chain_stays():
+    s = chain(60)[:-1]
+    assert LC.flatten(s) == s
