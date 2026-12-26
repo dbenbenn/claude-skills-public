@@ -17,7 +17,8 @@ What the other machine needs: the same Lean toolchain (elan fetches it), and the
 with the same lake-manifest.json, its .lake/packages built. The rest of a file's import closure (carve modules,
 workspace builds) is sent when missing or changed, by size and mtime: the worker (WORKER, sent along with each call,
 nothing to install) answers which files it lacks. After a failed connection the host is left alone for DOWN_SECS; when
-its own Lean slots are all taken (lean-cap has waiters: other work runs there too) it answers "busy", and is left alone
+its own Lean slots are all taken (lean-cap has waiters: other work runs there too), or its disk stalls (I/O pressure over
+20% for a minute: q900 waited 329 s for 12 s of Lean), it answers "busy", and is left alone
 for BUSY_SECS, since waiting there gains nothing.
 
 Every remote compile is one line of ~/.local/state/p2m/remote-lean.jsonl; `python3 remotelean.py status` sums it up.
@@ -42,7 +43,7 @@ DIRECT = re.compile(r'"directImports":(\[(?:\["[^"]*"(?:,(?:true|false))*\],?)*\
 
 # Runs on the other machine: python3 -c WORKER ROOT. Requests and replies are one JSON line each, file bytes follow raw.
 WORKER = r'''
-import hashlib, json, os, resource, signal, shutil, subprocess, sys, tempfile, threading
+import hashlib, json, os, re, resource, signal, shutil, subprocess, sys, tempfile, threading
 ROOT = sys.argv[1]                       # '' in use; the tests put "the other machine" under a directory
 I, O = sys.stdin.buffer, sys.stdout.buffer
 def say(d): O.write(json.dumps(d).encode() + b'\n'); O.flush()
@@ -55,7 +56,9 @@ if man != q['manifest_sha']: refuse('lake-manifest.json differs')
 if shutil.disk_usage(at(q['home'])).free < 15 * 2 ** 30 and not ROOT: refuse('under 15 GiB of disk free')
 try: waiting = os.listdir(at('/tmp/lean-cap-%d/queue' % os.getuid()))      # lean-cap's queue: every Lean slot is taken
 except OSError: waiting = []
-if waiting: refuse('busy')
+try: stall = float(re.search(r'some .*?avg60=([\d.]+)', open(at('/proc/pressure/io')).read())[1])
+except (OSError, TypeError): stall = 0
+if waiting or stall > 20: refuse('busy')       # a stalling disk: the import closure is read at a crawl
 def sha(p):
     with open(p, 'rb') as f: return hashlib.file_digest(f, 'sha1').hexdigest()
 missing, touched = [], {}

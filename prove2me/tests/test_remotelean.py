@@ -156,6 +156,19 @@ def test_a_busy_machine_is_left_alone(rig, monkeypatch):
     assert not rig('import Definitions.Def_B\nok')['here']
 
 
+def test_a_machine_whose_disk_stalls_is_left_alone(rig, monkeypatch):
+    # q900 (2026-12-26): beelink, its memory full of other work, took 329 s of wall time over 12 s of Lean, and the
+    # whole wave of the carve waited for it
+    f = rig.other / 'proc/pressure/io'
+    f.parent.mkdir(parents=True)
+    f.write_text('some avg10=24.65 avg60=31.89 avg300=27.62 total=1\nfull avg10=20.00 avg60=25.00 avg300=20.00 total=1\n')
+    r = rig('import Definitions.Def_B\nok')
+    assert r['here'] and r['olean'] and r['log']['why'] == 'busy'
+    monkeypatch.setattr(R, 'BUSY_SECS', 0)
+    f.write_text('some avg10=30.00 avg60=9.50 avg300=27.62 total=1\n')
+    assert not rig('import Definitions.Def_B\nok')['here']
+
+
 def test_full_slots_or_no_config_compile_here(rig):
     with R._slot(2) as a, R._slot(2) as b:
         assert {a, b} == {0, 1}
