@@ -5494,3 +5494,28 @@ def test_isolate_modules_gives_a_module_a_bundle_of_its_own_in_import_order(g):
     assert C.isolate_modules(g, p, ['CarveDev.NoSuch'], cost) is p
     pf = dict(p, frozen=[big['name']])
     assert C.isolate_modules(g, pf, ['CarveDev.Alt'], cost) is pf
+
+
+def test_an_attribute_naming_a_lifted_proof_goes_with_its_owner(g):
+    # q685 2026-12-26: r12-n's Runs tags a lifted proof, `attribute [to_additive self] x._proof_1`. Lean's reading of
+    # the target is the auxiliary constant, which no node owns, so `_gone` took it for a name outside the project:
+    # the command went into every part of a split bundle, and the part without x failed with "Unknown constant"
+    p = C.make_plan(g, ['CD.Warm.warmUser_val', 'CD.Warm.warmTagged_val'], budget=0.05, piece_size=10**6,
+                    bundle_budget=1e9, bundle_size=10**9, cost=C.size_costs(g, bytes_per_second=10000),
+                    bundle_prefix='W')
+    assert g.project_name('CD.Warm.warmTagged._proof_1') == 'CD.Warm.warmTagged'
+    assert g.project_name('CD.Warm.warmTagged') == 'CD.Warm.warmTagged'
+    assert g.project_name('CD.Warm.nothing._proof_1') is None
+    assert g.project_name('CD.Warm.warmReal.proof_1') == 'CD.Warm.warmReal.proof_1'   # a real declaration wins
+    (b,) = [b for b in p['bundles'] if 'CD.Warm.warmTagged' in b['nodes']]
+    assert 'CD.Warm.warmUser' in b['nodes']
+    parts = [[k for k in b['nodes'] if k != 'CD.Warm.warmTagged'], ['CD.Warm.warmTagged']]
+    q = C.split_bundles(g, p, {b['name']}, {}, None, parts_of={b['name']: parts})
+    assert C.check_plan(g, q) == []
+    tagged = []
+    for x in q['bundles']:
+        t = C.gen_bundle(g, q, x['name'])
+        t = t if isinstance(t, str) else t[0]
+        if 'warmTagged._proof_1' in t:
+            tagged.append(x['name'])
+    assert tagged == [x['name'] for x in q['bundles'] if 'CD.Warm.warmTagged' in x['nodes']]

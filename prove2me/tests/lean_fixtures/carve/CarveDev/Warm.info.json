@@ -1,0 +1,1698 @@
+{
+ "commands": [
+  {
+   "attrs": [],
+   "context": [
+    {
+     "cmds": [],
+     "opener": null
+    }
+   ],
+   "declares": [],
+   "declares_kinds": [],
+   "end": {
+    "byte": 470,
+    "col": 13,
+    "line": 7
+   },
+   "heads": [],
+   "idents": [],
+   "ids": [],
+   "inst_keys": [],
+   "insts": [],
+   "kind": "Lean.Parser.Command.moduleDoc",
+   "kinds_used": [],
+   "names": [],
+   "namespace": "",
+   "opens": [],
+   "resolved": [],
+   "sig_insts": [],
+   "sig_used_keys": [],
+   "start": {
+    "byte": 22,
+    "col": 0,
+    "line": 3
+   },
+   "used_keys": []
+  },
+  {
+   "attrs": [],
+   "context": [
+    {
+     "cmds": [],
+     "opener": null
+    }
+   ],
+   "declares": [],
+   "declares_kinds": [],
+   "end": {
+    "byte": 489,
+    "col": 17,
+    "line": 9
+   },
+   "heads": [],
+   "idents": [
+    {
+     "end": 489,
+     "name": "CD.Warm",
+     "role": "scope",
+     "start": 482
+    }
+   ],
+   "ids": [],
+   "inst_keys": [],
+   "insts": [],
+   "kind": "Lean.Parser.Command.namespace",
+   "kinds_used": [],
+   "names": [],
+   "namespace": "",
+   "opens": [],
+   "resolved": [],
+   "sig_insts": [],
+   "sig_used_keys": [],
+   "start": {
+    "byte": 472,
+    "col": 0,
+    "line": 9
+   },
+   "used_keys": []
+  },
+  {
+   "attrs": [],
+   "context": [
+    {
+     "cmds": [],
+     "opener": null
+    },
+    {
+     "cmds": [],
+     "opener": 1
+    }
+   ],
+   "decl_kind": "Lean.Parser.Command.definition",
+   "declares": [
+    [
+     "_private.CarveDev.Warm.0.CD.Warm.warmUp",
+     "",
+     []
+    ]
+   ],
+   "declares_kinds": [],
+   "end": {
+    "byte": 555,
+    "col": 60,
+    "line": 11
+   },
+   "heads": [],
+   "idents": [
+    {
+     "end": 509,
+     "name": "warmUp",
+     "role": "decl",
+     "start": 503
+    },
+    {
+     "end": 512,
+     "name": "n",
+     "role": "binder",
+     "start": 511
+    },
+    {
+     "end": 518,
+     "name": "Nat",
+     "role": "ref",
+     "start": 515
+    },
+    {
+     "end": 525,
+     "name": "Fin",
+     "role": "ref",
+     "start": 522
+    },
+    {
+     "end": 527,
+     "name": "[anonymous]",
+     "role": "ref",
+     "start": 527
+    },
+    {
+     "end": 528,
+     "name": "n",
+     "role": "ref",
+     "start": 527
+    },
+    {
+     "end": 542,
+     "name": "n",
+     "role": "ref",
+     "start": 541
+    }
+   ],
+   "ids": [
+    {
+     "end": {
+      "byte": 509,
+      "col": 18,
+      "line": 11
+     },
+     "start": {
+      "byte": 503,
+      "col": 12,
+      "line": 11
+     }
+    }
+   ],
+   "inst_keys": [
+    "Add Nat",
+    "Decidable LT.lt",
+    "HAdd",
+    "HAdd Nat Nat Nat",
+    "LT Nat",
+    "OfNat Nat"
+   ],
+   "insts": [],
+   "kind": "Lean.Parser.Command.declaration",
+   "kinds_used": [],
+   "names": [
+    "CD.Warm.warmUp"
+   ],
+   "namespace": "CD.Warm",
+   "opens": [],
+   "private": {
+    "end": 498,
+    "start": 491
+   },
+   "resolved": [
+    [
+     503,
+     509,
+     "_private.CarveDev.Warm.0.CD.Warm.warmUp",
+     "b"
+    ],
+    [
+     503,
+     509,
+     "",
+     "b"
+    ],
+    [
+     511,
+     512,
+     "",
+     "b"
+    ],
+    [
+     515,
+     518,
+     "Nat"
+    ],
+    [
+     522,
+     525,
+     "Fin"
+    ],
+    [
+     527,
+     528,
+     ""
+    ],
+    [
+     541,
+     542,
+     ""
+    ]
+   ],
+   "sig_insts": [],
+   "sig_used_keys": [],
+   "start": {
+    "byte": 491,
+    "col": 0,
+    "line": 11
+   },
+   "used_keys": [],
+   "value_start": {
+    "byte": 535,
+    "col": 44,
+    "line": 11
+   }
+  },
+  {
+   "attrs": [],
+   "context": [
+    {
+     "cmds": [],
+     "opener": null
+    },
+    {
+     "cmds": [],
+     "opener": 1
+    }
+   ],
+   "decl_kind": "Lean.Parser.Command.definition",
+   "declares": [
+    [
+     "CD.Warm.warmUser",
+     "",
+     []
+    ]
+   ],
+   "declares_kinds": [],
+   "end": {
+    "byte": 615,
+    "col": 54,
+    "line": 13
+   },
+   "heads": [],
+   "idents": [
+    {
+     "end": 569,
+     "name": "warmUser",
+     "role": "decl",
+     "start": 561
+    },
+    {
+     "end": 572,
+     "name": "n",
+     "role": "binder",
+     "start": 571
+    },
+    {
+     "end": 578,
+     "name": "Nat",
+     "role": "ref",
+     "start": 575
+    },
+    {
+     "end": 585,
+     "name": "Fin",
+     "role": "ref",
+     "start": 582
+    },
+    {
+     "end": 587,
+     "name": "[anonymous]",
+     "role": "ref",
+     "start": 587
+    },
+    {
+     "end": 588,
+     "name": "n",
+     "role": "ref",
+     "start": 587
+    },
+    {
+     "end": 602,
+     "name": "n",
+     "role": "ref",
+     "start": 601
+    }
+   ],
+   "ids": [
+    {
+     "end": {
+      "byte": 569,
+      "col": 12,
+      "line": 13
+     },
+     "start": {
+      "byte": 561,
+      "col": 4,
+      "line": 13
+     }
+    }
+   ],
+   "inst_keys": [
+    "Add Nat",
+    "Decidable LT.lt",
+    "HAdd",
+    "HAdd Nat Nat Nat",
+    "LT Nat",
+    "OfNat Nat"
+   ],
+   "insts": [],
+   "kind": "Lean.Parser.Command.declaration",
+   "kinds_used": [],
+   "names": [
+    "CD.Warm.warmUser"
+   ],
+   "namespace": "CD.Warm",
+   "opens": [],
+   "resolved": [
+    [
+     561,
+     569,
+     "CD.Warm.warmUser",
+     "b"
+    ],
+    [
+     561,
+     569,
+     "",
+     "b"
+    ],
+    [
+     571,
+     572,
+     "",
+     "b"
+    ],
+    [
+     575,
+     578,
+     "Nat"
+    ],
+    [
+     582,
+     585,
+     "Fin"
+    ],
+    [
+     587,
+     588,
+     ""
+    ],
+    [
+     601,
+     602,
+     ""
+    ]
+   ],
+   "sig_insts": [],
+   "sig_used_keys": [],
+   "start": {
+    "byte": 557,
+    "col": 0,
+    "line": 13
+   },
+   "used_keys": [],
+   "value_start": {
+    "byte": 595,
+    "col": 38,
+    "line": 13
+   }
+  },
+  {
+   "attrs": [],
+   "context": [
+    {
+     "cmds": [],
+     "opener": null
+    },
+    {
+     "cmds": [],
+     "opener": 1
+    }
+   ],
+   "decl_kind": "Lean.Parser.Command.theorem",
+   "declares": [
+    [
+     "CD.Warm.warmUser_val",
+     "",
+     []
+    ]
+   ],
+   "declares_kinds": [],
+   "end": {
+    "byte": 677,
+    "col": 60,
+    "line": 15
+   },
+   "heads": [],
+   "idents": [
+    {
+     "end": 637,
+     "name": "warmUser_val",
+     "role": "decl",
+     "start": 625
+    },
+    {
+     "end": 640,
+     "name": "n",
+     "role": "binder",
+     "start": 639
+    },
+    {
+     "end": 646,
+     "name": "Nat",
+     "role": "ref",
+     "start": 643
+    },
+    {
+     "end": 651,
+     "name": "[anonymous]",
+     "role": "ref",
+     "start": 651
+    },
+    {
+     "end": 659,
+     "name": "warmUser",
+     "role": "ref",
+     "start": 651
+    },
+    {
+     "end": 661,
+     "name": "n",
+     "role": "ref",
+     "start": 660
+    },
+    {
+     "end": 666,
+     "name": "val",
+     "role": "ref",
+     "start": 663
+    },
+    {
+     "end": 670,
+     "name": "n",
+     "role": "ref",
+     "start": 669
+    },
+    {
+     "end": 677,
+     "name": "rfl",
+     "role": "ref",
+     "start": 674
+    }
+   ],
+   "ids": [
+    {
+     "end": {
+      "byte": 637,
+      "col": 20,
+      "line": 15
+     },
+     "start": {
+      "byte": 625,
+      "col": 8,
+      "line": 15
+     }
+    }
+   ],
+   "inst_keys": [
+    "Add Nat",
+    "HAdd",
+    "HAdd Nat Nat Nat",
+    "OfNat Nat"
+   ],
+   "insts": [],
+   "kind": "Lean.Parser.Command.declaration",
+   "kinds_used": [],
+   "names": [
+    "CD.Warm.warmUser_val"
+   ],
+   "namespace": "CD.Warm",
+   "opens": [],
+   "resolved": [
+    [
+     625,
+     637,
+     "CD.Warm.warmUser_val",
+     "b"
+    ],
+    [
+     625,
+     637,
+     "",
+     "b"
+    ],
+    [
+     639,
+     640,
+     "",
+     "b"
+    ],
+    [
+     643,
+     646,
+     "Nat"
+    ],
+    [
+     651,
+     659,
+     "CD.Warm.warmUser"
+    ],
+    [
+     660,
+     661,
+     ""
+    ],
+    [
+     663,
+     666,
+     "Fin.val"
+    ],
+    [
+     669,
+     670,
+     ""
+    ],
+    [
+     674,
+     677,
+     "rfl"
+    ]
+   ],
+   "sig_insts": [],
+   "sig_used_keys": [],
+   "start": {
+    "byte": 617,
+    "col": 0,
+    "line": 15
+   },
+   "used_keys": [],
+   "value_start": {
+    "byte": 671,
+    "col": 54,
+    "line": 15
+   }
+  },
+  {
+   "attrs": [],
+   "context": [
+    {
+     "cmds": [],
+     "opener": null
+    },
+    {
+     "cmds": [],
+     "opener": 1
+    }
+   ],
+   "decl_kind": "Lean.Parser.Command.theorem",
+   "declares": [
+    [
+     "CD.Warm.warmThm",
+     "",
+     []
+    ]
+   ],
+   "declares_kinds": [],
+   "end": {
+    "byte": 756,
+    "col": 73,
+    "line": 17
+   },
+   "heads": [],
+   "idents": [
+    {
+     "end": 694,
+     "name": "warmThm",
+     "role": "decl",
+     "start": 687
+    },
+    {
+     "end": 697,
+     "name": "n",
+     "role": "binder",
+     "start": 696
+    },
+    {
+     "end": 703,
+     "name": "Nat",
+     "role": "ref",
+     "start": 700
+    },
+    {
+     "end": 708,
+     "name": "[anonymous]",
+     "role": "ref",
+     "start": 708
+    },
+    {
+     "end": 712,
+     "name": "n",
+     "role": "ref",
+     "start": 711
+    },
+    {
+     "end": 731,
+     "name": "Fin",
+     "role": "ref",
+     "start": 728
+    },
+    {
+     "end": 733,
+     "name": "[anonymous]",
+     "role": "ref",
+     "start": 733
+    },
+    {
+     "end": 734,
+     "name": "n",
+     "role": "ref",
+     "start": 733
+    },
+    {
+     "end": 745,
+     "name": "val",
+     "role": "ref",
+     "start": 742
+    },
+    {
+     "end": 749,
+     "name": "n",
+     "role": "ref",
+     "start": 748
+    },
+    {
+     "end": 756,
+     "name": "rfl",
+     "role": "ref",
+     "start": 753
+    }
+   ],
+   "ids": [
+    {
+     "end": {
+      "byte": 694,
+      "col": 15,
+      "line": 17
+     },
+     "start": {
+      "byte": 687,
+      "col": 8,
+      "line": 17
+     }
+    }
+   ],
+   "inst_keys": [
+    "Add Nat",
+    "Decidable LT.lt",
+    "HAdd",
+    "HAdd Nat Nat Nat",
+    "LT Nat",
+    "OfNat Nat"
+   ],
+   "insts": [],
+   "kind": "Lean.Parser.Command.declaration",
+   "kinds_used": [],
+   "names": [
+    "CD.Warm.warmThm"
+   ],
+   "namespace": "CD.Warm",
+   "opens": [],
+   "resolved": [
+    [
+     687,
+     694,
+     "CD.Warm.warmThm",
+     "b"
+    ],
+    [
+     687,
+     694,
+     "",
+     "b"
+    ],
+    [
+     696,
+     697,
+     "",
+     "b"
+    ],
+    [
+     700,
+     703,
+     "Nat"
+    ],
+    [
+     711,
+     712,
+     ""
+    ],
+    [
+     728,
+     731,
+     "Fin"
+    ],
+    [
+     733,
+     734,
+     ""
+    ],
+    [
+     742,
+     745,
+     "Fin.val"
+    ],
+    [
+     748,
+     749,
+     ""
+    ],
+    [
+     753,
+     756,
+     "rfl"
+    ]
+   ],
+   "sig_insts": [],
+   "sig_used_keys": [],
+   "start": {
+    "byte": 679,
+    "col": 0,
+    "line": 17
+   },
+   "used_keys": [],
+   "value_start": {
+    "byte": 750,
+    "col": 67,
+    "line": 17
+   }
+  },
+  {
+   "attrs": [],
+   "context": [
+    {
+     "cmds": [],
+     "opener": null
+    },
+    {
+     "cmds": [],
+     "opener": 1
+    }
+   ],
+   "decl_kind": "Lean.Parser.Command.definition",
+   "declares": [
+    [
+     "CD.Warm.warmDef",
+     "",
+     []
+    ]
+   ],
+   "declares_kinds": [],
+   "end": {
+    "byte": 815,
+    "col": 53,
+    "line": 19
+   },
+   "heads": [],
+   "idents": [
+    {
+     "end": 769,
+     "name": "warmDef",
+     "role": "decl",
+     "start": 762
+    },
+    {
+     "end": 772,
+     "name": "n",
+     "role": "binder",
+     "start": 771
+    },
+    {
+     "end": 778,
+     "name": "Nat",
+     "role": "ref",
+     "start": 775
+    },
+    {
+     "end": 785,
+     "name": "Fin",
+     "role": "ref",
+     "start": 782
+    },
+    {
+     "end": 787,
+     "name": "[anonymous]",
+     "role": "ref",
+     "start": 787
+    },
+    {
+     "end": 788,
+     "name": "n",
+     "role": "ref",
+     "start": 787
+    },
+    {
+     "end": 802,
+     "name": "n",
+     "role": "ref",
+     "start": 801
+    }
+   ],
+   "ids": [
+    {
+     "end": {
+      "byte": 769,
+      "col": 11,
+      "line": 19
+     },
+     "start": {
+      "byte": 762,
+      "col": 4,
+      "line": 19
+     }
+    }
+   ],
+   "inst_keys": [
+    "Add Nat",
+    "Decidable LT.lt",
+    "HAdd",
+    "HAdd Nat Nat Nat",
+    "LT Nat",
+    "OfNat Nat"
+   ],
+   "insts": [],
+   "kind": "Lean.Parser.Command.declaration",
+   "kinds_used": [],
+   "names": [
+    "CD.Warm.warmDef"
+   ],
+   "namespace": "CD.Warm",
+   "opens": [],
+   "resolved": [
+    [
+     762,
+     769,
+     "CD.Warm.warmDef",
+     "b"
+    ],
+    [
+     762,
+     769,
+     "",
+     "b"
+    ],
+    [
+     771,
+     772,
+     "",
+     "b"
+    ],
+    [
+     775,
+     778,
+     "Nat"
+    ],
+    [
+     782,
+     785,
+     "Fin"
+    ],
+    [
+     787,
+     788,
+     ""
+    ],
+    [
+     801,
+     802,
+     ""
+    ]
+   ],
+   "sig_insts": [],
+   "sig_used_keys": [],
+   "start": {
+    "byte": 758,
+    "col": 0,
+    "line": 19
+   },
+   "used_keys": [],
+   "value_start": {
+    "byte": 795,
+    "col": 37,
+    "line": 19
+   }
+  },
+  {
+   "attrs": [],
+   "context": [
+    {
+     "cmds": [],
+     "opener": null
+    },
+    {
+     "cmds": [],
+     "opener": 1
+    }
+   ],
+   "decl_kind": "Lean.Parser.Command.definition",
+   "declares": [
+    [
+     "CD.Warm.warmTagged",
+     "",
+     []
+    ]
+   ],
+   "declares_kinds": [],
+   "doc": {
+    "end": 932,
+    "start": 817
+   },
+   "end": {
+    "byte": 993,
+    "col": 56,
+    "line": 22
+   },
+   "heads": [],
+   "idents": [
+    {
+     "end": 947,
+     "name": "warmTagged",
+     "role": "decl",
+     "start": 937
+    },
+    {
+     "end": 950,
+     "name": "n",
+     "role": "binder",
+     "start": 949
+    },
+    {
+     "end": 956,
+     "name": "Nat",
+     "role": "ref",
+     "start": 953
+    },
+    {
+     "end": 963,
+     "name": "Fin",
+     "role": "ref",
+     "start": 960
+    },
+    {
+     "end": 965,
+     "name": "[anonymous]",
+     "role": "ref",
+     "start": 965
+    },
+    {
+     "end": 966,
+     "name": "n",
+     "role": "ref",
+     "start": 965
+    },
+    {
+     "end": 980,
+     "name": "n",
+     "role": "ref",
+     "start": 979
+    }
+   ],
+   "ids": [
+    {
+     "end": {
+      "byte": 947,
+      "col": 14,
+      "line": 22
+     },
+     "start": {
+      "byte": 937,
+      "col": 4,
+      "line": 22
+     }
+    }
+   ],
+   "inst_keys": [
+    "Add Nat",
+    "Decidable LT.lt",
+    "HAdd",
+    "HAdd Nat Nat Nat",
+    "LT Nat",
+    "OfNat Nat"
+   ],
+   "insts": [],
+   "kind": "Lean.Parser.Command.declaration",
+   "kinds_used": [],
+   "names": [
+    "CD.Warm.warmTagged"
+   ],
+   "namespace": "CD.Warm",
+   "opens": [],
+   "resolved": [
+    [
+     937,
+     947,
+     "CD.Warm.warmTagged",
+     "b"
+    ],
+    [
+     937,
+     947,
+     "",
+     "b"
+    ],
+    [
+     949,
+     950,
+     "",
+     "b"
+    ],
+    [
+     953,
+     956,
+     "Nat"
+    ],
+    [
+     960,
+     963,
+     "Fin"
+    ],
+    [
+     965,
+     966,
+     ""
+    ],
+    [
+     979,
+     980,
+     ""
+    ]
+   ],
+   "sig_insts": [],
+   "sig_used_keys": [],
+   "start": {
+    "byte": 817,
+    "col": 0,
+    "line": 21
+   },
+   "used_keys": [],
+   "value_start": {
+    "byte": 973,
+    "col": 40,
+    "line": 22
+   }
+  },
+  {
+   "attrs": [
+    "simp"
+   ],
+   "context": [
+    {
+     "cmds": [],
+     "opener": null
+    },
+    {
+     "cmds": [],
+     "opener": 1
+    }
+   ],
+   "declares": [],
+   "declares_kinds": [],
+   "end": {
+    "byte": 1031,
+    "col": 36,
+    "line": 24
+   },
+   "heads": [],
+   "idents": [
+    {
+     "end": 1031,
+     "name": "warmTagged._proof_1",
+     "role": "ref",
+     "start": 1012
+    }
+   ],
+   "ids": [],
+   "inst_keys": [],
+   "insts": [],
+   "kind": "Lean.Parser.Command.attribute",
+   "kinds_used": [],
+   "names": [],
+   "namespace": "CD.Warm",
+   "opens": [],
+   "resolved": [
+    [
+     1012,
+     1031,
+     "CD.Warm.warmTagged._proof_1"
+    ]
+   ],
+   "sig_insts": [],
+   "sig_used_keys": [],
+   "start": {
+    "byte": 995,
+    "col": 0,
+    "line": 24
+   },
+   "used_keys": []
+  },
+  {
+   "attrs": [],
+   "context": [
+    {
+     "cmds": [],
+     "opener": null
+    },
+    {
+     "cmds": [],
+     "opener": 1
+    }
+   ],
+   "decl_kind": "Lean.Parser.Command.theorem",
+   "declares": [
+    [
+     "CD.Warm.warmTagged_val",
+     "",
+     []
+    ]
+   ],
+   "declares_kinds": [],
+   "end": {
+    "byte": 1097,
+    "col": 64,
+    "line": 26
+   },
+   "heads": [],
+   "idents": [
+    {
+     "end": 1055,
+     "name": "warmTagged_val",
+     "role": "decl",
+     "start": 1041
+    },
+    {
+     "end": 1058,
+     "name": "n",
+     "role": "binder",
+     "start": 1057
+    },
+    {
+     "end": 1064,
+     "name": "Nat",
+     "role": "ref",
+     "start": 1061
+    },
+    {
+     "end": 1069,
+     "name": "[anonymous]",
+     "role": "ref",
+     "start": 1069
+    },
+    {
+     "end": 1079,
+     "name": "warmTagged",
+     "role": "ref",
+     "start": 1069
+    },
+    {
+     "end": 1081,
+     "name": "n",
+     "role": "ref",
+     "start": 1080
+    },
+    {
+     "end": 1086,
+     "name": "val",
+     "role": "ref",
+     "start": 1083
+    },
+    {
+     "end": 1090,
+     "name": "n",
+     "role": "ref",
+     "start": 1089
+    },
+    {
+     "end": 1097,
+     "name": "rfl",
+     "role": "ref",
+     "start": 1094
+    }
+   ],
+   "ids": [
+    {
+     "end": {
+      "byte": 1055,
+      "col": 22,
+      "line": 26
+     },
+     "start": {
+      "byte": 1041,
+      "col": 8,
+      "line": 26
+     }
+    }
+   ],
+   "inst_keys": [
+    "Add Nat",
+    "HAdd",
+    "HAdd Nat Nat Nat",
+    "OfNat Nat"
+   ],
+   "insts": [],
+   "kind": "Lean.Parser.Command.declaration",
+   "kinds_used": [],
+   "names": [
+    "CD.Warm.warmTagged_val"
+   ],
+   "namespace": "CD.Warm",
+   "opens": [],
+   "resolved": [
+    [
+     1041,
+     1055,
+     "CD.Warm.warmTagged_val",
+     "b"
+    ],
+    [
+     1041,
+     1055,
+     "",
+     "b"
+    ],
+    [
+     1057,
+     1058,
+     "",
+     "b"
+    ],
+    [
+     1061,
+     1064,
+     "Nat"
+    ],
+    [
+     1069,
+     1079,
+     "CD.Warm.warmTagged"
+    ],
+    [
+     1080,
+     1081,
+     ""
+    ],
+    [
+     1083,
+     1086,
+     "Fin.val"
+    ],
+    [
+     1089,
+     1090,
+     ""
+    ],
+    [
+     1094,
+     1097,
+     "rfl"
+    ]
+   ],
+   "sig_insts": [],
+   "sig_used_keys": [],
+   "start": {
+    "byte": 1033,
+    "col": 0,
+    "line": 26
+   },
+   "used_keys": [],
+   "value_start": {
+    "byte": 1091,
+    "col": 58,
+    "line": 26
+   }
+  },
+  {
+   "attrs": [],
+   "context": [
+    {
+     "cmds": [],
+     "opener": null
+    },
+    {
+     "cmds": [],
+     "opener": 1
+    }
+   ],
+   "decl_kind": "Lean.Parser.Command.definition",
+   "declares": [
+    [
+     "CD.Warm.warmReal",
+     "",
+     []
+    ]
+   ],
+   "declares_kinds": [],
+   "doc": {
+    "end": 1194,
+    "start": 1099
+   },
+   "end": {
+    "byte": 1232,
+    "col": 37,
+    "line": 29
+   },
+   "heads": [],
+   "idents": [
+    {
+     "end": 1207,
+     "name": "warmReal",
+     "role": "decl",
+     "start": 1199
+    },
+    {
+     "end": 1210,
+     "name": "n",
+     "role": "binder",
+     "start": 1209
+    },
+    {
+     "end": 1216,
+     "name": "Nat",
+     "role": "ref",
+     "start": 1213
+    },
+    {
+     "end": 1223,
+     "name": "Nat",
+     "role": "ref",
+     "start": 1220
+    },
+    {
+     "end": 1228,
+     "name": "n",
+     "role": "ref",
+     "start": 1227
+    }
+   ],
+   "ids": [
+    {
+     "end": {
+      "byte": 1207,
+      "col": 12,
+      "line": 29
+     },
+     "start": {
+      "byte": 1199,
+      "col": 4,
+      "line": 29
+     }
+    }
+   ],
+   "inst_keys": [
+    "Add Nat",
+    "HAdd",
+    "HAdd Nat Nat Nat",
+    "OfNat Nat"
+   ],
+   "insts": [],
+   "kind": "Lean.Parser.Command.declaration",
+   "kinds_used": [],
+   "names": [
+    "CD.Warm.warmReal"
+   ],
+   "namespace": "CD.Warm",
+   "opens": [],
+   "resolved": [
+    [
+     1199,
+     1207,
+     "CD.Warm.warmReal",
+     "b"
+    ],
+    [
+     1199,
+     1207,
+     "",
+     "b"
+    ],
+    [
+     1209,
+     1210,
+     "",
+     "b"
+    ],
+    [
+     1213,
+     1216,
+     "Nat"
+    ],
+    [
+     1220,
+     1223,
+     "Nat"
+    ],
+    [
+     1227,
+     1228,
+     ""
+    ]
+   ],
+   "sig_insts": [],
+   "sig_used_keys": [],
+   "start": {
+    "byte": 1099,
+    "col": 0,
+    "line": 28
+   },
+   "used_keys": [],
+   "value_start": {
+    "byte": 1224,
+    "col": 29,
+    "line": 29
+   }
+  },
+  {
+   "attrs": [],
+   "context": [
+    {
+     "cmds": [],
+     "opener": null
+    },
+    {
+     "cmds": [],
+     "opener": 1
+    }
+   ],
+   "decl_kind": "Lean.Parser.Command.theorem",
+   "declares": [
+    [
+     "CD.Warm.warmReal.proof_1",
+     "",
+     []
+    ]
+   ],
+   "declares_kinds": [],
+   "end": {
+    "byte": 1307,
+    "col": 73,
+    "line": 31
+   },
+   "heads": [],
+   "idents": [
+    {
+     "end": 1258,
+     "name": "warmReal.proof_1",
+     "role": "decl",
+     "start": 1242
+    },
+    {
+     "end": 1261,
+     "name": "n",
+     "role": "binder",
+     "start": 1260
+    },
+    {
+     "end": 1267,
+     "name": "Nat",
+     "role": "ref",
+     "start": 1264
+    },
+    {
+     "end": 1272,
+     "name": "n",
+     "role": "ref",
+     "start": 1271
+    },
+    {
+     "end": 1283,
+     "name": "warmReal",
+     "role": "ref",
+     "start": 1275
+    },
+    {
+     "end": 1285,
+     "name": "n",
+     "role": "ref",
+     "start": 1284
+    },
+    {
+     "end": 1305,
+     "name": "Nat.lt_succ_self",
+     "role": "ref",
+     "start": 1289
+    },
+    {
+     "end": 1307,
+     "name": "n",
+     "role": "ref",
+     "start": 1306
+    }
+   ],
+   "ids": [
+    {
+     "end": {
+      "byte": 1258,
+      "col": 24,
+      "line": 31
+     },
+     "start": {
+      "byte": 1242,
+      "col": 8,
+      "line": 31
+     }
+    }
+   ],
+   "inst_keys": [
+    "LT Nat"
+   ],
+   "insts": [],
+   "kind": "Lean.Parser.Command.declaration",
+   "kinds_used": [],
+   "names": [
+    "CD.Warm.warmReal.proof_1"
+   ],
+   "namespace": "CD.Warm",
+   "opens": [],
+   "resolved": [
+    [
+     1242,
+     1258,
+     "CD.Warm.warmReal.proof_1",
+     "b"
+    ],
+    [
+     1242,
+     1258,
+     "",
+     "b"
+    ],
+    [
+     1260,
+     1261,
+     "",
+     "b"
+    ],
+    [
+     1264,
+     1267,
+     "Nat"
+    ],
+    [
+     1271,
+     1272,
+     ""
+    ],
+    [
+     1275,
+     1283,
+     "CD.Warm.warmReal"
+    ],
+    [
+     1284,
+     1285,
+     ""
+    ],
+    [
+     1289,
+     1305,
+     "Nat.lt_succ_self"
+    ],
+    [
+     1306,
+     1307,
+     ""
+    ]
+   ],
+   "sig_insts": [],
+   "sig_used_keys": [],
+   "start": {
+    "byte": 1234,
+    "col": 0,
+    "line": 31
+   },
+   "used_keys": [],
+   "value_start": {
+    "byte": 1286,
+    "col": 52,
+    "line": 31
+   }
+  },
+  {
+   "attrs": [],
+   "context": [
+    {
+     "cmds": [],
+     "opener": null
+    },
+    {
+     "cmds": [],
+     "opener": 1
+    }
+   ],
+   "declares": [],
+   "declares_kinds": [],
+   "end": {
+    "byte": 1320,
+    "col": 11,
+    "line": 33
+   },
+   "heads": [],
+   "idents": [
+    {
+     "end": 1320,
+     "name": "CD.Warm",
+     "role": "scope",
+     "start": 1313
+    }
+   ],
+   "ids": [],
+   "inst_keys": [],
+   "insts": [],
+   "kind": "Lean.Parser.Command.end",
+   "kinds_used": [],
+   "names": [],
+   "namespace": "CD.Warm",
+   "opens": [],
+   "resolved": [],
+   "sig_insts": [],
+   "sig_used_keys": [],
+   "start": {
+    "byte": 1309,
+    "col": 0,
+    "line": 33
+   },
+   "used_keys": []
+  },
+  {
+   "attrs": [],
+   "context": [
+    {
+     "cmds": [],
+     "opener": null
+    }
+   ],
+   "declares": [],
+   "declares_kinds": [],
+   "end": {
+    "byte": 1321,
+    "col": 0,
+    "line": 34
+   },
+   "heads": [],
+   "idents": [],
+   "ids": [],
+   "inst_keys": [],
+   "insts": [],
+   "kind": "Lean.Parser.Command.eoi",
+   "kinds_used": [],
+   "names": [],
+   "namespace": "",
+   "opens": [],
+   "resolved": [],
+   "sig_insts": [],
+   "sig_used_keys": [],
+   "start": {
+    "byte": 1321,
+    "col": 0,
+    "line": 34
+   },
+   "used_keys": []
+  }
+ ],
+ "decls": [],
+ "file": "CarveDev/Warm.lean",
+ "messages": [],
+ "mode": "elaborate"
+}

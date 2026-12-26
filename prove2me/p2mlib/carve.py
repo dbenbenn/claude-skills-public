@@ -65,6 +65,11 @@ RESTRICTED_ATTRIBUTES = {'reducible', 'irreducible', 'semireducible', 'instance_
                          'implemented_by', 'extern', 'computed_field'}
 
 
+# the last name component of an auxiliary constant Lean declares under a declaration x (`x._proof_1`, the aux-lemma
+# cache's `x._proof_1_2`, `x.proof_3`, `x.match_2`)
+AUX_COMPONENT = re.compile(r'_proof_\d+(?:_\d+)*|proof_\d+|match_\d+')
+
+
 def attribute_entries(txt):
     """The comma-separated entries of an `attribute [...] targets` command's list, or None."""
     m = re.search(r'\battribute\s*\[', txt)
@@ -1176,6 +1181,22 @@ class Graph:
 
     def is_project(self, n):
         return n in self.owner
+
+    def project_name(self, n):
+        """n when it is a project name; for an auxiliary constant Lean declares under a project declaration
+        (`x._proof_1`, `x._proof_1_2`, `x.match_2`), which DeclGraph leaves out of the nodes' names, x; else None.
+        A command naming the auxiliary (`attribute [to_additive self] x._proof_1`, q685 2026-12-26) needs x:
+        without it the command counted as naming nothing of the project and went into every part of a split
+        bundle, and the part without x failed with "Unknown constant"."""
+        if n in self.owner:
+            return n
+        parts = n.split('.')
+        while len(parts) > 1 and AUX_COMPONENT.fullmatch(parts[-1]):
+            parts.pop()
+            x = '.'.join(parts)
+            if x in self.owner:
+                return x
+        return None
 
     def note_fallback(self, info, c, idn):
         self.fallbacks.append((info.path, c.start.line, idn['name']))
@@ -4672,7 +4693,7 @@ class Carver:
         if idn is not None:
             r = g.reading(g.infos[m], c, idn)
             if r is not None:
-                return any(g.is_project(n) and pubname(n) not in have for n in r.consts)
+                return any(x is not None and pubname(x) not in have for x in map(g.project_name, r.consts))
         if tok.split('.')[0] in bound:
             return False
         hits = g.resolve_lean(tok, c.namespace, opens, m)

@@ -331,6 +331,11 @@
 {"i":false,"k":"def","m":"CarveDev.SimpRflA","n":"CD.SR.f","p":false,"r":[10,0,10,30],"s":false,"t":[],"u":[],"v":[]}
 {"i":false,"k":"def","m":"CarveDev.SimpRflA","n":"CD.SR.g","p":false,"r":[12,0,12,30],"s":false,"t":[],"u":[],"v":[]}
 {"i":false,"k":"def","m":"CarveDev.Top","n":"CD.Aux.laterConst","p":false,"r":[44,0,44,25],"s":false,"t":[],"u":[],"v":[]}
+{"i":false,"k":"def","m":"CarveDev.Warm","n":"CD.Warm.warmDef","p":false,"r":[19,0,19,53],"s":false,"t":[],"u":[],"v":[]}
+{"i":false,"k":"def","m":"CarveDev.Warm","n":"CD.Warm.warmReal","p":false,"r":[28,0,29,37],"s":false,"t":[],"u":[],"v":[]}
+{"i":false,"k":"def","m":"CarveDev.Warm","n":"CD.Warm.warmTagged","p":false,"r":[21,0,22,56],"s":false,"t":[],"u":[],"v":[]}
+{"i":false,"k":"def","m":"CarveDev.Warm","n":"CD.Warm.warmUser","p":false,"r":[13,0,13,54],"s":false,"t":[],"u":[],"v":["_private.CarveDev.Warm.0.CD.Warm.warmUp._proof_2"]}
+{"i":false,"k":"def","m":"CarveDev.Warm","n":"_private.CarveDev.Warm.0.CD.Warm.warmUp","p":false,"r":[11,0,11,60],"s":false,"t":[],"u":[],"v":["_private.CarveDev.Warm.0.CD.Warm.warmUp._proof_2"]}
 {"i":false,"k":"inductive","m":"CarveDev.AttrScope","n":"CD.AS.K","p":false,"r":[14,0,15,11],"s":false,"t":[],"u":[],"v":["CD.AS.K.mk"]}
 {"i":false,"k":"inductive","m":"CarveDev.Base","n":"CD.Space","p":false,"r":[10,0,13,14],"s":false,"t":[],"u":[],"v":["CD.Space.mk"]}
 {"i":false,"k":"inductive","m":"CarveDev.Base","n":"CD.Wide","p":false,"r":[37,0,39,9],"s":false,"t":[],"u":[],"v":["CD.Wide.mk"]}
@@ -583,6 +588,12 @@
 {"i":false,"k":"theorem","m":"CarveDev.UnivMax","mu":["u","v"],"n":"CD.UM.maxOnly","p":true,"r":[12,0,12,77],"s":false,"t":[],"u":["u","v"],"v":[]}
 {"i":false,"k":"theorem","m":"CarveDev.UnivMax","mu":["v"],"n":"CD.UM.umTop","p":true,"r":[16,0,19,28],"s":false,"t":[],"u":["u","v"],"v":["CD.UM.bare","CD.UM.maxOnly"]}
 {"i":false,"k":"theorem","m":"CarveDev.UnivMax","n":"CD.UM.bare","p":true,"r":[14,0,14,66],"s":false,"t":[],"u":["u"],"v":[]}
+{"i":false,"k":"theorem","m":"CarveDev.Warm","n":"CD.Warm.warmReal.proof_1","p":true,"r":[31,0,31,73],"s":false,"t":["CD.Warm.warmReal"],"u":[],"v":[]}
+{"i":false,"k":"theorem","m":"CarveDev.Warm","n":"CD.Warm.warmTagged_val","p":true,"r":[26,0,26,64],"s":false,"t":["CD.Warm.warmTagged"],"u":[],"v":["CD.Warm.warmTagged"]}
+{"i":false,"k":"theorem","m":"CarveDev.Warm","n":"CD.Warm.warmThm","p":true,"r":[17,0,17,73],"s":false,"t":[],"u":[],"v":[]}
+{"i":false,"k":"theorem","m":"CarveDev.Warm","n":"CD.Warm.warmUser_val","p":true,"r":[15,0,15,60],"s":false,"t":["CD.Warm.warmUser"],"u":[],"v":["CD.Warm.warmUser"]}
+{"i":false,"k":"theorem","m":"CarveDev.Warm","n":"_private.CarveDev.Warm.0.CD.Warm.warmUp._proof_1","p":true,"r":null,"s":false,"t":[],"u":[],"v":[]}
+{"i":false,"k":"theorem","m":"CarveDev.Warm","n":"_private.CarveDev.Warm.0.CD.Warm.warmUp._proof_2","p":true,"r":null,"s":false,"t":[],"u":[],"v":["_private.CarveDev.Warm.0.CD.Warm.warmUp._proof_1"]}
 {"i":true,"k":"def","m":"CarveDev.Coer","n":"CD.Co.coeFnFn","p":false,"r":[27,0,27,63],"s":false,"t":["CD.Co.Fn"],"u":[],"v":["CD.Co.Fn","CD.Co.Fn.toFun"]}
 {"i":true,"k":"def","m":"CarveDev.Coer","n":"CD.Co.instCoeFunTstForallNat","p":false,"r":[38,0,38,62],"s":false,"t":["CD.Co.Tst"],"u":[],"v":["CD.Co.Tst"]}
 {"i":true,"k":"def","m":"CarveDev.Coer","n":"CD.Co.instCoeSortPackType","p":false,"r":[17,0,17,46],"s":false,"t":["CD.Co.Pack"],"u":[],"v":["CD.Co.Pack","CD.Co.Pack.carrier"]}
@@ -597,6 +608,7 @@
 {"imports":["Init","Init","CarveDev.Base"],"module":"CarveDev.Fields"}
 {"imports":["Init","Init","CarveDev.Base"],"module":"CarveDev.InstBase"}
 {"imports":["Init","Init","CarveDev.Base"],"module":"CarveDev.Mid"}
+{"imports":["Init","Init","CarveDev.Base"],"module":"CarveDev.Warm"}
 {"imports":["Init","Init","CarveDev.DupA"],"module":"CarveDev.DupUseA"}
 {"imports":["Init","Init","CarveDev.DupA"],"module":"CarveDev.DupUseA2"}
 {"imports":["Init","Init","CarveDev.DupUseZ","CarveDev.DupUseA","CarveDev.DupUseA2"],"module":"CarveDev.DupTop"}
