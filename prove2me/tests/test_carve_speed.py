@@ -633,3 +633,31 @@ def test_extra_roots_does_not_go_through_the_quiet_definitions_again():
         assert roots(quiet=quiet) == want and roots(quiet=quiet, skip={'simp'}) == {'inst'}
     assert len(seen) < 60 and reads[0] == 0
     assert roots() >= quiet | want                  # another choice of what is left out: worked out again
+
+
+def test_a_forced_private_lemma_takes_the_local_definitions_of_its_statement_into_the_bundles():
+    """q904: seven private lemmas kept 2.5 MB pieces whole (definitions rest on them, and a bundle imports only a forced
+    statement); forcing them failed: "its statement needs" the local definitions."""
+    import copy
+    import os
+    fix = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'lean_fixtures', 'carve')
+    g = copy.copy(C.Graph.load(os.path.join(fix, 'decl_graph.jsonl'), fix))
+    P = '_private.CarveDev.LocDef.0.CD.LocDef.'
+    assert g.nodes[P + 'h0'].sig & g.quiet_private()
+    p = C.make_plan(g, ['CD.LocDef.useLoc'], [P + 'h0'], budget=10, piece_size=10**6, bundle_budget=10, bundle_size=10**6,
+                    cost=C.size_costs(g), bundle_prefix='LD', local_defs=True, promote_private=True)
+    B = {k for b in p['bundles'] for k in b['nodes']}
+    assert P + 'h0' in p['nodes'] and P + 'e0' in B and P + 'e1' not in B and C.check_plan(g, p) == []
+
+
+def test_extra_roots_asks_what_is_available_instead_of_copying_it():
+    """q904: for each of 5,218 pieces planning built, then copied, the set of all the 500,000 declarations its bundles hold."""
+    N = lambda deps, simp=False: NS(module='M', cmd=0 if simp else 1, deps=set(deps), attributed=simp, instance=False)
+    g = NS(nodes={'use': N([]), 'a': N([]), 's1': N(['a'], True), 's2': N(['s1'], True), 's3': N(['gone'], True), 'gone': N([])},
+           closure_mask={'M': 1}, mod_index={'M': 0})
+
+    class Avail:                                   # neither iterable nor sized
+        def __contains__(self, k):
+            return k == 'a'
+    want = C.Graph.extra_roots(g, {'use'}, {'a'})
+    assert want == {'s1', 's2'} and C.Graph.extra_roots(g, {'use'}, Avail()) == want

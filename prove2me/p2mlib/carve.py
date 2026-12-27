@@ -1807,7 +1807,8 @@ class Graph:
         piece): one declared after everything `keep` has of its module is left out (q900: a 160 kB instance after
         `menu` took its piece over 1 MiB). `quiet`: more to skip, the same set object every time (the private
         definitions of config `local_defs`: q904 has 1.09 million, too many to go through for each piece)."""
-        have = set(keep) | set(avail)
+        have = set(keep)
+        there = lambda k: k in have or k in avail         # avail is asked, not copied: planning's holds 500,000
         mask, last = 0, {}                        # modules imported by a kept one; a module's last kept command
         for k in keep:
             nd = self.nodes[k]
@@ -1819,13 +1820,13 @@ class Graph:
             got = self._silent = (self.nodes, len(self.nodes), quiet,
                                   [(k, nd) for k, nd in self.nodes.items()
                                    if k not in quiet and (nd.instance or nd.attributed)])
-        cand = [k for k, nd in got[3] if k not in have and k not in skip
-                and (mask >> self.mod_index[nd.module] & 1 or nd.cmd < last.get(nd.module, -1))]
+        cand = [k for k, nd in got[3] if (mask >> self.mod_index[nd.module] & 1 or nd.cmd < last.get(nd.module, -1))
+                and k not in skip and not there(k)]
         added, changed = set(), True
         while changed:
             changed = False
             for k in cand:
-                if k not in have and self.nodes[k].deps <= have:
+                if k not in have and all(map(there, self.nodes[k].deps)):
                     have.add(k)
                     added.add(k)
                     changed = True
@@ -2892,7 +2893,9 @@ def _plan_round(g, targets, forced=(), budget=60.0, piece_size=700_000, bundle_b
         if t not in g.nodes:
             raise CarveError('unknown target %s' % t)
     reach = g.closure(targets + forced)
-    quiet = (g.quiet_private() - _shared_defs) if local_defs else set()
+    # what a forced statement mentions is bundle material, a local definition too (q904)
+    given = {d for t in targets + forced if g.nodes[t].theorem for d in g.nodes[t].sig}
+    quiet = (g.quiet_private() - _shared_defs - given) if local_defs else set()
     seeds = {k for k in reach if not g.nodes[k].theorem and k not in quiet}
     for k in reach:
         if not (local_defs and g.nodes[k].private):
@@ -3220,7 +3223,7 @@ def _plan_round(g, targets, forced=(), budget=60.0, piece_size=700_000, bundle_b
         imps = {d for x in keep for d in g.nodes[x].deps if d in nodes and d not in keep}
         bks = need(keep) - {bidx[x] for x in keep if x in bidx}
         in_bundles = _bundle_closure(bimp, bks)
-        avail = {k for j in in_bundles for k in chunks[j] if k in B} | imps | set(ext)
+        avail = _Avail(B, bidx, in_bundles, imps, ext)
         # an external declaration is imported, never kept (DiamondDistortion 2026-10-19: the
         # published `@[reducible] def Edge` came back as an extra root and clashed)
         keep |= {k for k in g.extra_roots(keep, avail, skip=nodes, quiet=quiet, before=True) if k not in B and k not in ext}
@@ -3822,6 +3825,16 @@ def _to_tops(ks, cnames, top_of, own=None):
     idx = {n: i for i, n in enumerate(cnames)}
     own_top = top_of.get(own, own)
     return {idx[top_of[cnames[i]]] if cnames[i] in top_of and top_of[cnames[i]] != own_top else i for i in ks}
+
+
+class _Avail:
+    """What a piece can use without keeping it, for extra_roots: `k in` it, no set made (q904: 500,000 names a piece)."""
+
+    def __init__(self, B, bidx, in_bundles, *more):
+        self.B, self.bidx, self.in_bundles, self.more = B, bidx, in_bundles, more
+
+    def __contains__(self, k):
+        return (k in self.B and self.bidx.get(k) in self.in_bundles) or any(k in m for m in self.more)
 
 
 def _bundle_closure(bimp, ks):
