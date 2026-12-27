@@ -640,6 +640,19 @@ def generate(g, plan, out, kinds, names, *args, workers=None, **kw):
     return _merge_gen(rs, patches)
 
 
+def foreign_names(cfg, g):
+    """Names the bundles of the carves this one extends (config `parents`) declare and this graph does not know: a
+    parent's bundle holds modules outside our closure too, and a file importing it reads their names as it reads the
+    library's (q902 2026-12-27: `Vec` under `open ShaFiniteness Cone`, with ShaFiniteness.Vec from a module of the
+    parent that nothing of ours imports: "Ambiguous term")."""
+    out = set()
+    for q in cfg.get('parents') or ():
+        path = os.path.expanduser(q['plan'] if isinstance(q, dict) else q)
+        if os.path.exists(path):
+            out |= {C.pubname(k) for b in json.load(open(path, encoding='utf-8'))['bundles'] for k in b['nodes']}
+    return out - set(g.pub)
+
+
 def library_hider(cfg, g, P):
     """The text -> text function of config `hide_library_instances` (p2mlib/libhide.py), or None."""
     wanted = cfg.get('hide_library_instances')
@@ -664,7 +677,7 @@ def library_hider(cfg, g, P):
 def run_gen(cfg, g, P, kinds, names):
     """`gen`: write the plan's files (`names`: only those bundles and nodes); exits 1 on a file over the
     cap or a stale patch."""
-    g.library_names = libnames.shared_names(libnames.library_names(leaninfo.workspace()), g.pub)
+    g.library_names = libnames.shared_names((libnames.library_names(leaninfo.workspace()) or set()) | foreign_names(cfg, g), g.pub)
     g.library_hider = library_hider(cfg, g, P)
     frozen_text = published_frozen(cfg, P, names) if 'bundles' in kinds else {}
     frozen_stubs = published_frozen_stubs(cfg, P, names) if 'stubs' in kinds else {}
