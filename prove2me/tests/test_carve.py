@@ -4586,6 +4586,30 @@ def test_cli_generate_writes_the_bundles_above_a_loss_in_several_processes_and_o
     assert written(frozen_text={'IC0': text}) == len(P['bundles'])
 
 
+def test_cli_generate_of_many_files_makes_the_graphs_indexes_before_the_workers_start(g, plan, tmp_path, monkeypatch):
+    # q904 2026-12-27: every worker made them again, 8 GB each beside a graph of 31
+    CLI = _cli()
+    a, b, log = str(tmp_path / 'a'), str(tmp_path / 'b'), tmp_path / 'calls'
+    kinds = ('bundles', 'stubs', 'pieces')
+    one = C.generate(g, plan, a, kinds)
+    real = C.generate
+
+    def spy(g, plan, out, what, names, *args, **kw):
+        with open(log, 'a') as f:
+            f.write('%s %s\n' % (os.getpid(), what[0]))
+        g.fallbacks.append('x')
+        return real(g, plan, out, what, names, *args, **kw)
+    monkeypatch.setattr(C, 'generate', spy)
+    monkeypatch.setattr(CLI, 'GEN_PARALLEL', 1)
+    before = len(g.fallbacks)
+    r = CLI.generate(g, plan, b, kinds, None, workers=2)
+    calls = [x.split() for x in log.read_text().splitlines()]
+    assert calls[0] == [str(os.getpid()), 'bundles'] and [w for p, w in calls if p == str(os.getpid())] == ['bundles', 'stubs']
+    assert _written(a) == _written(b) and len(r['files']) == len(one['files'])
+    assert len(g.fallbacks) - before == len(calls) - 2           # the workers' reports, not the first writing's
+    del g.fallbacks[before:]
+
+
 def test_cli_generate_survives_a_killed_worker_and_takes_up_an_interrupted_run(g, plan, tmp_path, monkeypatch, capsys):
     # q904 2026-12-27: six workers held 110 GB, the system killed one an hour in, and nothing of the hour was kept
     CLI = _cli()

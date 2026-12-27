@@ -164,6 +164,7 @@ Lessons (references/openai-ports.md, "Splitting a large ported proof"): a piece 
 definition re-elaborated by every piece costs every piece); no macro or syntax commands (the
 carver refuses to keep one; notation is fine).
 """
+import gc
 import hashlib
 import json
 import os
@@ -708,6 +709,14 @@ def generate(g, plan, out, kinds, names, *args, workers=None, key=None, **kw):
             g.lost_instances.extend(lost)
             if log:
                 journal.add(log, sorted(job[1]), [r], fb, lost)
+        if len(items) >= GEN_PARALLEL:
+            # one file written here first: the indexes the graph keeps are made once, not in every worker (q904: a
+            # worker's own memory 3.5 GB instead of 9, its first file 7 s instead of 27)
+            n = len(g.fallbacks), len(g.lost_instances)
+            C.generate(g, _GEN['plan'], os.path.join(tmp, 'warm'), what, {items[len(items) // 2]}, *args, **kw)
+            del g.fallbacks[n[0]:], g.lost_instances[n[1]:]
+            gc.collect()
+            gc.freeze()
         gen_jobs([(what, b, os.path.join(tmp, str(i)) if apart else out) for i, b in enumerate(blocks)], workers, done)
 
     def take_up(kind):
@@ -770,6 +779,7 @@ def generate(g, plan, out, kinds, names, *args, workers=None, key=None, **kw):
         if nodes:
             have = take_up('nodes')
             run(rest, [n for n in nodes if n not in have], 'nodes')
+            shutil.rmtree(tmp, ignore_errors=True)
         journal.end()
     finally:
         _GEN.clear()
