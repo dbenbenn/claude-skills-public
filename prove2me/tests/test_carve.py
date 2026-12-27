@@ -5974,3 +5974,20 @@ def test_import_closures_takes_a_plan_whose_bundles_are_not_listed_imports_first
     plan['bundles'][-1]['imports'] = ['B0']
     with pytest.raises(ValueError, match='import cycle'):
         C.import_closures(plan)
+
+
+def test_a_statement_or_renamed_piece_of_an_iff_alias_is_the_implication_written_out():
+    # q904 (2026-12-27): `alias ⟨Standard.limited, Limited.standard⟩ := standard_iff_limited`, its second name a
+    # published statement: gen stopped after hours with "no value to replace by sorry".
+    alias = 'alias ⟨Standard.limited, Limited.standard⟩ := standard_iff_limited'
+    thm = 'theorem standard_iff_limited (h : A ↔ B) : Standard x ↔ Limited x '
+    f = C.iff_alias_theorem
+    assert f(alias, thm, 'Limited.standard', 'standard_s2', True) == \
+        'theorem Limited.standard_s2 (h : A ↔ B) : (Limited x) → (Standard x) := by\n  sorry'
+    out = f(alias, thm, 'Standard.limited', 'limited_oai', False)
+    assert out.startswith('theorem Standard.limited_oai (h : A ↔ B) : (Standard x) → (Limited x) := by')
+    assert 'standard_iff_limited' in out and '.1' in out and 'sorry' not in out
+    # a statement that is no plain iff, or a name the alias does not give, is refused
+    assert f(alias, 'theorem standard_iff_limited : ∀ x, P x ↔ Q x ', 'Limited.standard', 's', True) is None
+    assert f(alias, 'theorem standard_iff_limited : P → Q ', 'Limited.standard', 's', True) is None
+    assert f(alias, thm, 'Limited.other', 's', True) is None

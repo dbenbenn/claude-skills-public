@@ -4680,6 +4680,38 @@ def library_ns(g, x):
     return x in (getattr(g, 'library_namespaces', None) or ())
 
 
+def iff_alias_theorem(alias_text, thm_text, name, short, sorry):
+    """`alias ⟨a, b⟩ := T` as the theorem `name` (a or b as the command writes it) that a statement or a renamed
+    piece needs, its last name part written `short`: T's binders (`thm_text`: T's command up to its value) and one
+    direction of its iff. None when T's type is no plain `P ↔ Q` or the command does not give `name`
+    (q904 2026-12-27: `alias ⟨Standard.limited, Limited.standard⟩ := standard_iff_limited`)."""
+    m = re.search(r'alias\s*⟨\s*([^,⟩\s]+)\s*,\s*([^,⟩\s]+)\s*⟩\s*:=\s*(\S+)', alias_text)
+    d = re.search(r"(?<![\w.'])(?:theorem|lemma)\s+[^\s:({\[⦃]+", thm_text)
+    if not m or not d or name not in m.group(1, 2):
+        return None
+    c = _type_colon(thm_text, d.end())
+    if c < 0:
+        return None
+    typ, depth, at = thm_text[c + 1:].strip(), 0, []
+    for i, ch in enumerate(typ):
+        depth += (ch in '([{⦃⟨') - (ch in ')]}⦄⟩')
+        if ch == '↔' and depth == 0:
+            at.append(i)
+        elif depth == 0 and (ch in '∀∃λ' or typ.startswith('fun ', i)):
+            return None
+    if len(at) != 1:
+        return None
+    p, q = typ[:at[0]].strip(), typ[at[0] + 1:].strip()
+    first = name == m.group(1)
+    if not first:
+        p, q = q, p
+    side, thm = '.1' if first else '.2', m.group(3)
+    new = '.'.join(name.split('.')[:-1] + [short])
+    return 'theorem %s%s : (%s) → (%s) := by\n  %s' % (
+        new, (' ' + thm_text[d.end():c].strip()).rstrip(), p, q,
+        'sorry' if sorry else 'first | exact %s%s | exact (%s ..)%s' % (thm, side, thm, side))
+
+
 class Carver:
     """Cut declarations out of a development's modules, keeping the context they need.
 
@@ -5979,8 +6011,31 @@ class Carver:
                 edits.append((i['start'], i['end'], '.'.join(parts)))
         return edits
 
+    def _iff_alias(self, info, c, m, node, sorry, rename):
+        """The theorem to write for an `alias ⟨a, b⟩ := T` command whose `node` is a statement or gets a new name
+        (`iff_alias_theorem`; T of the same module), or None."""
+        text = info.text_bytes[c.start.byte:c.end.byte].decode('utf-8')
+        got = re.search(r':=\s*(\S+)', text)
+        full = pubname(node)
+        name = next((n for n in re.findall(r'[^\s,⟨⟩]+', text.split(':=')[0]) if full.endswith('.' + n) or n == full), None)
+        thm = next((n for n in self.g.nodes[node].deps if n in self.g.nodes and self.g.nodes[n].module == m
+                    and got and ('.' + pubname(n)).endswith('.' + got.group(1))), None)
+        if not name or not thm:
+            return None
+        tc = info.commands[self.g.nodes[thm].cmd]
+        if tc.value_start is None:
+            return None
+        return iff_alias_theorem(text, info.text_bytes[tc.start.byte:tc.value_start.byte].decode('utf-8'), name,
+                                 rename.get(node, full.rsplit('.', 1)[-1]), sorry)
+
     def _decl_edits(self, info, c, m, have, alive, opens, dropped_vars, deprivatize, sorry, rename):
         t = info.text_bytes
+        if getattr(c, 'short_kind', None) == 'aliasLR':
+            node = self.g.cmd_node.get((m, c.index))
+            if sorry or node in (rename or {}):
+                txt = self._iff_alias(info, c, m, node, sorry, rename or {})
+                if txt:
+                    return [(c.start.byte, c.end.byte, txt)]
         edits = []
         cut = []                 # heads removed whole
         held = []                # `open private … in` heads: replaced or removed, no other edit inside
