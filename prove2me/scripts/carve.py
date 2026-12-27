@@ -164,6 +164,7 @@ Lessons (references/openai-ports.md, "Splitting a large ported proof"): a piece 
 definition re-elaborated by every piece costs every piece); no macro or syntax commands (the
 carver refuses to keep one; notation is fine).
 """
+import hashlib
 import json
 import os
 import re
@@ -536,6 +537,8 @@ def warn_leaks(g, P, limit=30):
 GEN_PARALLEL = 400           # from this many files on, `gen` works in several processes
 GEN_WORKERS = 6
 GEN_WORKER_BYTES = 4 << 30   # what a worker's copy of the graph's touched pages takes (q895: 16 GB graph)
+GEN_JOB_FILES = 24           # files a worker process writes before a fresh one takes over
+GEN_KILLED = 5               # workers the system may kill before `gen` gives up
 
 
 def gen_workers(n):
@@ -555,6 +558,101 @@ def _gen_part(job):
     return r, g.fallbacks[n[0]:], g.lost_instances[n[1]:]
 
 
+def _gen_child(job, conn):
+    try:
+        conn.send((True, _gen_part(job)))
+    except BaseException as e:
+        try:
+            conn.send((False, e))
+        except Exception:                      # an error that does not pickle
+            conn.send((False, C.CarveError('%s: %s' % (type(e).__name__, e))))
+    sys.stdout.flush()
+
+
+def gen_jobs(jobs, workers, done):
+    """`_gen_part` of each job, up to `workers` at a time, each in a process of its own: a fork copies the graph's
+    pages as it reads them (reference counts), so one that lives long ends up with a graph of its own (q904: 110 GB
+    in six processes, killed after an hour). `done(job, result)` in this process as each ends. A process the system
+    killed is run again, with one fewer beside it; an error is raised here."""
+    import multiprocessing
+    from multiprocessing.connection import wait
+    ctx = multiprocessing.get_context('fork')
+    todo, running, killed = list(reversed(jobs)), {}, 0
+    try:
+        while todo or running:
+            while todo and len(running) < workers and (not running or C.mem_available() > GEN_WORKER_BYTES):
+                job = todo.pop()
+                mine, theirs = ctx.Pipe(duplex=False)
+                sys.stdout.flush()
+                p = ctx.Process(target=_gen_child, args=(job, theirs))
+                p.start()
+                theirs.close()
+                running[mine] = p, job
+            for conn in wait(list(running), 30):
+                p, job = running.pop(conn)
+                try:
+                    ok, r = conn.recv()
+                except EOFError:
+                    ok, r = None, None
+                p.join()
+                conn.close()
+                if ok is None:
+                    killed += 1
+                    if killed > GEN_KILLED:
+                        raise C.CarveError('gen: a worker died (exit code %s), %d in all: out of memory?' % (p.exitcode, killed))
+                    workers = max(1, workers - 1)
+                    print('gen: a worker died (exit code %s); its files are written again, with %d workers' % (
+                        p.exitcode, workers), flush=True)
+                    todo.append(job)
+                elif ok:
+                    done(job, r)
+                else:
+                    raise r
+    finally:
+        for p, _ in running.values():
+            p.terminate()
+            p.join()
+
+
+class GenJournal:
+    """What an interrupted `gen` had written, for the next one of the same inputs (`key`): the results of its jobs, one
+    pickle each, in out/.gen_journal. A result counts while its files are there with their sizes. (q904: five hours
+    of writing, killed twice.)"""
+
+    def __init__(self, out, key):
+        import pickle
+        self.pickle, self.path, self.key, self.old = pickle, os.path.join(out, '.gen_journal'), key, []
+        if key and os.path.exists(self.path):
+            with open(self.path, 'rb') as f:
+                try:
+                    if pickle.load(f) == key:
+                        while True:
+                            self.old.append(pickle.load(f))
+                except (EOFError, pickle.UnpicklingError):
+                    pass
+        self.old = [x for x in self.old if x[0] == 'absent' or all(
+            os.path.exists(f) and os.path.getsize(f) == n for r in x[2] for f, n in r['sizes'].items())]
+        if key:
+            os.makedirs(out, exist_ok=True)
+            with open(self.path + '.new', 'wb') as f:
+                pickle.dump(key, f)
+                for x in self.old:
+                    pickle.dump(x, f)
+            os.replace(self.path + '.new', self.path)
+
+    def add(self, *record):
+        if self.key:
+            with open(self.path, 'ab') as f:
+                self.pickle.dump(record, f)
+
+    def of(self, kind):
+        return [x[1:] for x in self.old if x[0] == kind]
+
+    def end(self):
+        if self.key and os.path.exists(self.path):
+            os.remove(self.path)
+
+
 def _merge_gen(rs, patches):
     """The results of several `C.generate` calls, as one's. A patch is used if any call used it."""
     out = {k: [x for r in rs for x in r[k]] for k in
@@ -569,14 +667,13 @@ def _merge_gen(rs, patches):
     return out
 
 
-def generate(g, plan, out, kinds, names, *args, workers=None, **kw):
+def generate(g, plan, out, kinds, names, *args, workers=None, key=None, **kw):
     """C.generate, in several processes for a large plan (q895: 12,500 files took 2.5 hours in one). Same files:
     a bundle's text depends on earlier ones only through a local instance their text lost
     (`C.absent_instances`), so the bundles are written apart, each worker in its own folder, with the losses
     read off the published texts and the last run's files, and those above a loss that came out otherwise are
-    written again (q904: in one process, five hours); statements and pieces read the finished bundles."""
-    from concurrent.futures import ProcessPoolExecutor
-    import multiprocessing
+    written again (q904: in one process, five hours); statements and pieces read the finished bundles.
+    `key` names the inputs: a run of the same ones that was interrupted is taken up where it stood (`GenJournal`)."""
     import shutil
     bundles = [b['name'] for b in plan['bundles'] if 'bundles' in kinds and (names is None or b['name'] in names)]
     rest = tuple(k for k in kinds if k != 'bundles')
@@ -586,25 +683,46 @@ def generate(g, plan, out, kinds, names, *args, workers=None, **kw):
         return C.generate(g, plan, out, kinds, names, *args, **kw)
     patches = args[2] if len(args) > 2 else kw.get('patches', ())
     _GEN.update(g=g, plan=plan, args=args, kw=kw)
-    rs = []
+    seen = len(g.fallbacks), len(g.lost_instances)
+    rs, journal = [], GenJournal(out, key)
+    lib, tmp = os.path.join(out, 'lib'), os.path.join(out, '.gen')
+    at = lambda f: os.path.join(lib, os.path.basename(f))
 
-    def run(what, items, outs):
-        # blocks of neighbors, dealt round: neighbors share readings the graph caches, and no worker gets all the heavy ones
-        parts = [set() for _ in outs]
-        size = max(1, min(10, len(items) // (4 * len(outs))))
-        for i in range(0, len(items), size):
-            parts[i // size % len(outs)] |= set(items[i:i + size])
-        jobs = [(what, p, o) for p, o in zip(parts, outs) if p]
-        with ProcessPoolExecutor(len(jobs), mp_context=multiprocessing.get_context('fork')) as ex:
-            for r, fb, lost in ex.map(_gen_part, jobs):
-                rs.append(r)
-                g.fallbacks.extend(fb)
-                g.lost_instances.extend(lost)
+    def run(what, items, log=None):
+        # blocks of neighbors (they share readings the graph caches); each block of bundles in a folder of its own
+        size = max(1, min(GEN_JOB_FILES, len(items) // (4 * workers)))
+        blocks = [set(items[i:i + size]) for i in range(0, len(items), size)]
+        apart = what == ('bundles',)
+
+        def done(job, result):
+            r, fb, lost = result
+            if apart:
+                os.makedirs(lib, exist_ok=True)
+                for f in r['files']:
+                    os.replace(f, at(f))
+                r.update(files=[at(f) for f in r['files']], over_cap=[at(f) for f in r['over_cap']],
+                         sizes={at(f): n for f, n in r['sizes'].items()})
+                shutil.rmtree(job[2], ignore_errors=True)
+            rs.append(r)
+            g.fallbacks.extend(fb)
+            g.lost_instances.extend(lost)
+            if log:
+                journal.add(log, sorted(job[1]), [r], fb, lost)
+        gen_jobs([(what, b, os.path.join(tmp, str(i)) if apart else out) for i, b in enumerate(blocks)], workers, done)
+
+    def take_up(kind):
+        # the results an interrupted run left; returns the names they cover
+        have = set()
+        for names, r, fb, lost in journal.of(kind):
+            have |= set(names)
+            rs.extend(r)
+            g.fallbacks.extend(fb)
+            g.lost_instances.extend(lost)
+        return have
     sys.stdout.flush()
     try:
-        if bundles:
-            lib = os.path.join(out, 'lib')
-            tmp = [os.path.join(out, '.gen%d' % i) for i in range(workers)]
+        shutil.rmtree(tmp, ignore_errors=True)
+        if bundles and not take_up('all bundles'):
             known = kw.get('frozen_text') or {}
 
             def losses(among):
@@ -618,20 +736,17 @@ def generate(g, plan, out, kinds, names, *args, workers=None, **kw):
                             found[n] = sorted(lost)
                 return found
             names_of = [b['name'] for b in plan['bundles']]
-            absent, todo = losses(names_of), bundles
+            absent = journal.of('absent')
+            absent = absent[0][0] if absent else losses(names_of)
+            if not journal.old:
+                journal.add('absent', absent)
+            todo, log = bundles, 'bundles'
             while todo:
-                for d in tmp:
-                    shutil.rmtree(d, ignore_errors=True)
                 _GEN['plan'] = dict(plan, absent_instances=absent)
                 before = len(rs)
-                run(('bundles',), todo, tmp)
-                os.makedirs(lib, exist_ok=True)
-                at = lambda f: os.path.join(lib, os.path.basename(f))
-                for r in rs[before:]:
-                    for f in r['files']:
-                        os.replace(f, at(f))
-                    r.update(files=[at(f) for f in r['files']], over_cap=[at(f) for f in r['over_cap']],
-                             sizes={at(f): n for f, n in r['sizes'].items()})
+                have = take_up('bundles') if log else set()
+                run(('bundles',), [n for n in todo if n not in have], log)
+                log = None
                 new = {f for r in rs[before:] for f in r['sizes']}
                 base = {os.path.basename(f) for f in new}
                 for q in rs[:before]:                         # the last writing counts
@@ -649,11 +764,13 @@ def generate(g, plan, out, kinds, names, *args, workers=None, **kw):
                         above.add(b['name'])
                 absent, todo = now, [n for n in bundles if n in above - off or n in off and above & set(
                     next(b for b in plan['bundles'] if b['name'] == n)['imports'])]
-            for d in tmp:
-                shutil.rmtree(d, ignore_errors=True)
+            shutil.rmtree(tmp, ignore_errors=True)
             _GEN['plan'] = plan
+            journal.add('all bundles', bundles, rs[:], g.fallbacks[seen[0]:], g.lost_instances[seen[1]:])
         if nodes:
-            run(rest, nodes, [out] * workers)
+            have = take_up('nodes')
+            run(rest, [n for n in nodes if n not in have], 'nodes')
+        journal.end()
     finally:
         _GEN.clear()
     return _merge_gen(rs, patches)
@@ -696,6 +813,19 @@ def library_hider(cfg, g, P):
     return libhide.hider(wanted, lib, reach, libhide.item_imports(mods, below, reach))
 
 
+def gen_key(cfg, P, kinds, names, *texts):
+    """The hash of all `gen` writes from: the plan, the config and the files it names, the graph's file, the code."""
+    h = hashlib.sha256(json.dumps([cfg, P, list(kinds), sorted(names or ()), names is None, recorded_repairs(cfg), texts], sort_keys=True,
+                                  default=str).encode())
+    here = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    files = [os.path.join(here, 'p2mlib', f) for f in sorted(os.listdir(os.path.join(here, 'p2mlib'))) if f.endswith('.py')]
+    patches = [os.path.expanduser(cfg['patches'])] if cfg.get('patches') else []
+    for f in files + [os.path.abspath(__file__), graph_path(cfg)] + patches:
+        with open(f, 'rb') as fh:
+            h.update(hashlib.file_digest(fh, 'sha256').digest())
+    return h.hexdigest()
+
+
 def run_gen(cfg, g, P, kinds, names):
     """`gen`: write the plan's files (`names`: only those bundles and nodes); exits 1 on a file over the
     cap or a stale patch."""
@@ -709,7 +839,8 @@ def run_gen(cfg, g, P, kinds, names):
                  patches, repairs=recorded_repairs(cfg), frozen_text=frozen_text,
                  frozen_stubs=frozen_stubs, monomorphic=set(cfg.get('monomorphic', ())),
                  target_stubs=target_stubs(cfg, P), noncomputable=bool(cfg.get('noncomputable')),
-                 keep_private_theorems=bool(cfg.get('keep_private_theorems')))
+                 keep_private_theorems=bool(cfg.get('keep_private_theorems')),
+                 key=gen_key(cfg, P, kinds, names, frozen_text, frozen_stubs))
     for f in r['files']:
         print('%9d  %s' % (r['sizes'][f], f))
     for f, c in r['stale_repairs']:

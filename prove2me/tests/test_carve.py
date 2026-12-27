@@ -4586,6 +4586,59 @@ def test_cli_generate_writes_the_bundles_above_a_loss_in_several_processes_and_o
     assert written(frozen_text={'IC0': text}) == len(P['bundles'])
 
 
+def test_cli_generate_survives_a_killed_worker_and_takes_up_an_interrupted_run(g, plan, tmp_path, monkeypatch, capsys):
+    # q904 2026-12-27: six workers held 110 GB, the system killed one an hour in, and nothing of the hour was kept
+    CLI = _cli()
+    a, b, log = str(tmp_path / 'a'), str(tmp_path / 'b'), tmp_path / 'calls'
+    kinds = ('bundles', 'stubs', 'pieces')
+    one = C.generate(g, plan, a, kinds)
+    real, mode = C.generate, {}
+    monkeypatch.setattr(C, 'mem_available', lambda: 0)           # one worker at a time, whatever the memory
+
+    def flaky(g, plan, out, what, names, *args, **kw):
+        before = log.read_text().splitlines()
+        with open(log, 'a') as f:
+            f.write(' '.join([what[0]] + sorted(names)) + '\n')
+        if len(before) in mode['kill']:
+            os.kill(os.getpid(), 9)
+        # one block of these files is written, and the next stops the run
+        if what[0] == mode['stop'] and any(x.startswith(what[0]) for x in before):
+            raise C.CarveError('stopped')
+        return real(g, plan, out, what, names, *args, **kw)
+    monkeypatch.setattr(C, 'generate', flaky)
+
+    def run(stop=None, kill=(), key='k'):
+        mode.update(stop=stop, kill=kill)
+        log.write_text('')
+        r = CLI.generate(g, plan, b, kinds, None, workers=2, key=key)
+        assert _written(a) == _written(b)
+        assert {f.replace(b, ''): n for f, n in r['sizes'].items()} == {f.replace(a, ''): n for f, n in one['sizes'].items()}
+        return [x.split() for x in log.read_text().splitlines()]
+    run(kill=(1,))
+    assert 'a worker died (exit code -9); its files are written again, with 1 workers' in capsys.readouterr().out
+    monkeypatch.setattr(CLI, 'GEN_KILLED', 2)
+    with pytest.raises(C.CarveError, match='out of memory'):
+        run(kill=range(100))
+    shutil.rmtree(b)
+    # stopped in the bundles, then in the pieces: what was written is not written again
+    everything = [x['name'] for x in plan['bundles']] + list(plan['nodes'])
+    for stop in ('bundles', 'stubs'):
+        with pytest.raises(C.CarveError, match='stopped'):
+            run(stop=stop)
+    rest = [x for r in run() for x in r[1:]]
+    assert 0 < len(rest) < len(plan['nodes']) and set(rest) < set(plan['nodes'])
+    whole = [x for r in run() for x in r[1:]]                    # a finished run leaves nothing to take up
+    assert sorted(whole) == sorted(everything)
+    # other inputs, or a file changed since: written again
+    for key, change in (('other', False), ('k', True)):
+        with pytest.raises(C.CarveError, match='stopped'):
+            run(stop='stubs')
+        if change:
+            open(b + '/lib/Def_%s.lean' % plan['bundles'][0]['name'], 'w').write('x')
+        again = [x for r in run(key=key) for x in r[1:]]
+        assert plan['bundles'][0]['name'] in again
+
+
 def _proves_plan(g, node='CD.main', name='Pub.main_theorem', **kw):
     P = C.make_plan(g, TARGETS, budget=0.05, piece_size=10**6, bundle_budget=0.005,
                     bundle_size=10**6, cost=C.size_costs(g, bytes_per_second=10000),
