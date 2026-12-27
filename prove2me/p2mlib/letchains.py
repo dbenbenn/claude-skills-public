@@ -163,3 +163,64 @@ def flatten(text, min_lets=MIN_LETS):
             out += [rest[:block.start()].rstrip(' '), '\n', ' ' * col(at + block.start())]
             at += block.start()
     return ''.join(out) + text[at:]
+
+
+_DECL = re.compile(r"(?m)^(?:(?:private|protected|noncomputable) )*(?:theorem|lemma) \S+")
+_STOP = re.compile(r"\n(?:end|theorem|lemma|def|abbrev|instance|section|namespace|@\[|set_option|open|variable)\b")
+
+
+def _conclusion(text, i):
+    """For a declaration whose header ends at `i` (just after its name): (start, end) of its conclusion, the text
+    between the binders' colon and the `:=` of a tactic proof, or None (a term proof, or no colon found)."""
+    depth, colon = 0, None
+    while i < len(text):
+        j = _skip(text, i)
+        if j > i:
+            i = j
+            continue
+        c = text[i]
+        if c in _OPEN:
+            depth += 1
+        elif c in _CLOSE:
+            depth -= 1
+        elif depth == 0:
+            if _STOP.match(text, i):
+                return None
+            if colon is None and text.startswith(' :', i) and not text.startswith(' :=', i):
+                colon = i + 2
+            elif colon is not None and text.startswith(':=', i):
+                if re.match(r'\s*by[\s{(]', text[i + 2:i + 40]):
+                    return colon, i
+        i += 1
+    return None
+
+
+def flatten_conclusions(text, min_lets=MIN_LETS):
+    """`text` with every theorem whose conclusion is a chain of at least `min_lets` `let`s written with the
+    conclusion `(by (let …; exact (body)) : Prop)`: the same elaborated type (Expr-equal), but the chain is no
+    longer abstracted again at every `let`. q901, ec_U45437_4: a 92-let conclusion timed out on the verifier four
+    times, as a statement and as a hypothesis; written this way it published (private probe, 188 s)."""
+    out, at = [], 0
+    for m in _DECL.finditer(text):
+        if m.start() < at:
+            continue
+        got = _conclusion(text, m.end())
+        if not got:
+            continue
+        a, b = got
+        concl = text[a:b].strip()
+        if not concl.startswith('let '):
+            continue
+        w = '(' + concl + ')'
+        ch = _chain(w, 1)
+        if not ch or ch[0] < min_lets:
+            continue
+        n, body, close, left = ch
+        lead = w[1:body].rstrip()
+        first, rest = (lead.split('\n', 1) + [''])[:2]
+        lead = ' ' * (left or 0) + first.strip() + ('\n' + rest if rest else '')
+        own = '\n' + ' ' * (body - (w.rfind('\n', 0, body) + 1)) if '\n' in w[body:close] else ''
+        out += [text[at:a].rstrip(), '\n    (by (\n', lead, '\n', ' ' * (left or 0), 'exact (', own, w[body:close].rstrip(),
+                ')) : Prop) ']
+        at = b
+    return ''.join(out) + text[at:]

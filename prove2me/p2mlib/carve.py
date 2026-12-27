@@ -6771,6 +6771,8 @@ def generate(g, plan, out, what=('bundles', 'stubs', 'pieces'), names=None, exte
             txt = noncomputable_definitions(txt)
         if base.startswith('Sol_') and published is None:
             txt = LC.flatten(txt)    # quadratic `let` chains (q895); bundles keep the text others have compiled
+        if base.startswith(('Sol_', 'Thm_')) and published is None:
+            txt = LC.flatten_conclusions(txt)    # the same in a statement's conclusion (q901)
         # q259: prove2.me's token scanner times out on very long lines; break them before the repairs, which
         # measure recorded from the file it compiled (this one), and never in a frozen file (written as published)
         wrapped, left = wrap_long_lines(txt)

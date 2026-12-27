@@ -113,3 +113,35 @@ def test_a_chain_under_refine_fun_becomes_tactic_lets():
     # applied to a term, or a short chain: left alone
     assert LC.flatten(s.replace('?_', 'h')) == s.replace('?_', 'h')
     assert LC.flatten(s, 100) == s
+
+
+def concl(n, body='P c1', proof=' := by\n  sorry\n'):
+    lets = '\n'.join(('    ' if i == 0 else '') + 'let c%d := v%d;' % (i, i) for i in range(n))
+    return 'theorem _root_.ec_U1_4_q895\n    (x : A) (h : B x) :\n' + lets + '\n  ' + body + proof + '\nend X\n'
+
+
+def test_a_long_let_conclusion_becomes_tactic_lets():
+    # q901, ec_U45437_4: a 92-let conclusion timed out on the verifier four times; as tactic lets it published (same Expr)
+    s = concl(60)
+    t = LC.flatten_conclusions(s)
+    assert '(h : B x) :\n    (by (\nlet c0 := v0;\nlet c1 := v1;\n' in t
+    assert t.endswith('let c59 := v59;\nexact (P c1)) : Prop) := by\n  sorry\n\nend X\n')
+    assert LC.flatten_conclusions(t) == t
+
+
+def test_a_short_let_conclusion_stays():
+    s = concl(5)
+    assert LC.flatten_conclusions(s) == s
+    assert LC.flatten_conclusions(s, 5) != s
+
+
+def test_a_piece_copy_of_the_conclusion_is_flattened_and_its_proof_kept():
+    s = concl(60, proof=' :=\n  by {\nlet d := 1;\nexact foo }\n').replace('_q895\n', '_q895_oai\n')
+    t = LC.flatten_conclusions(s)
+    assert 'exact (P c1)) : Prop) :=\n  by {\nlet d := 1;\nexact foo }\n' in t
+
+
+def test_a_term_proof_or_a_plain_conclusion_stays():
+    assert LC.flatten_conclusions(concl(60, proof=' := foo\n')) == concl(60, proof=' := foo\n')
+    plain = 'theorem t (x : A) : P x := by\n  sorry\n'
+    assert LC.flatten_conclusions(plain) == plain

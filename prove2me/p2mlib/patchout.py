@@ -61,6 +61,8 @@ def apply_rows(out, rows, frozen=()):
                 continue
             if f.startswith('Sol_'):
                 txt = LC.flatten(txt)
+            if f.startswith(('Sol_', 'Thm_')):
+                txt = LC.flatten_conclusions(txt)
             txt = wrap_long_lines(txt)[0]
             if len(txt.encode('utf-8')) > SIZE_CAP and not f.startswith('Def_'):
                 txt = strip(txt)

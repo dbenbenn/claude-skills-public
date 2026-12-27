@@ -5800,3 +5800,19 @@ def test_kept_private_theorems_compile(g, tmp_path):
 def test_kept_private_theorems_compile_in_one_bundle(g, tmp_path):
     # tagged stays private beside its own `attribute [simp] tagged._proof_1`
     _compile_in_publish_order(g, _privkeep_plan(g, split=False), tmp_path, keep_private_theorems=True)
+
+
+def test_generate_flattens_let_conclusions_in_statements_and_pieces(g, plan, tmp_path):
+    # q901: a long `let` conclusion timed out as a published statement; bundles keep their text
+    seen = []
+    from p2mlib import letchains
+    real = letchains.flatten_conclusions
+    try:
+        letchains.flatten_conclusions = lambda t, *a: seen.append(t) or t + '-- concl\n'
+        res = C.generate(g, plan, str(tmp_path))
+    finally:
+        letchains.flatten_conclusions = real
+    want = [f for f in res['files'] if os.path.basename(f).startswith(('Sol_', 'Thm_'))]
+    assert want and len(seen) == len(want)
+    for f in res['files']:
+        assert open(f).read().endswith('-- concl\n') == (f in want), f
