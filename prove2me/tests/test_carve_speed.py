@@ -445,3 +445,52 @@ def test_the_best_spill_ends_on_a_graph_with_a_cycle():
     got = C._best_spill([('a', False)], lambda x: [x], deps.__getitem__, deps.__getitem__, lambda y: False,
                         {'n', 'a', 'b', 'c'}, lambda y: 1)
     assert got == {'a', 'b', 'c'}
+
+
+def test_a_spilled_definition_may_mention_a_forced_statement():
+    """A bundle can import a target or forced statement, so a local definition mentioning one may leave an oversized
+    piece. It was refused: q897's pieces of 2.8 MB, 2.3 MB of it such definitions, could not be split at all."""
+    import copy
+    import dataclasses
+    import os
+    fix = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'lean_fixtures', 'carve')
+    g = copy.copy(C.Graph.load(os.path.join(fix, 'decl_graph.jsonl'), fix))
+    g.nodes = dict(g.nodes)
+    P = '_private.CarveDev.LocDef.0.CD.LocDef.'
+    pub = 'CD.LocDef.usePub'
+    g.nodes[P + 'e1'] = dataclasses.replace(g.nodes[P + 'e1'], deps=g.nodes[P + 'e1'].deps | {pub}, size=10**6)
+    g._quiet = None
+    kw = dict(budget=10**6, piece_size=10**6 + 20, bundle_budget=10, bundle_size=2 * 10**6, cost=C.size_costs(g),
+              bundle_prefix='LD', local_defs=True, promote_private=True)
+    p = C.make_plan(g, ['CD.LocDef.useLoc'], [pub], **kw)
+    (b,) = [b for b in p['bundles'] if P + 'e1' in b['nodes']]
+    assert p['over'] == [] and b['statements'] == [pub]
+    assert C.check_plan(g, p) == []
+
+
+def _spill_through_a_promoted_lemma(proof_size):
+    """useLoc's piece is over the cap by e1, a local definition mentioning the lemma `small`, itself promoted."""
+    import copy
+    import dataclasses
+    import os
+    fix = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'lean_fixtures', 'carve')
+    g = copy.copy(C.Graph.load(os.path.join(fix, 'decl_graph.jsonl'), fix))
+    g.nodes, g._quiet = dict(g.nodes), None
+    P, small, own = '_private.CarveDev.LocDef.0.CD.LocDef.', 'CD.LocDef.usePub', 'CD.LocDef.useLoc'
+    g.nodes[P + 'e1'] = dataclasses.replace(g.nodes[P + 'e1'], deps=g.nodes[P + 'e1'].deps | {small}, size=10**6)
+    g.nodes[small] = dataclasses.replace(g.nodes[small], size=proof_size)
+    p = C.make_plan(g, [own], budget=10**6, piece_size=10**6 + 20, bundle_budget=10, bundle_size=2 * 10**6,
+                    cost=C.size_costs(g), bundle_prefix='LD', local_defs=True, promote_private=True)
+    return g, p, P + 'e1', small
+
+
+def test_a_spilled_definition_takes_a_small_promoted_lemma_along():
+    """q897: 100 hoisted lemmas of 2-6 KB, each promoted, kept thousands of local definitions in pieces of 2.8 MB."""
+    g, p, e1, small = _spill_through_a_promoted_lemma(5000)
+    B = {k for b in p['bundles'] for k in b['nodes']}
+    assert {e1, small} <= B and p['over'] == [] and C.check_plan(g, p) == []
+
+
+def test_a_large_promoted_lemma_never_goes_into_a_bundle():
+    g, p, e1, small = _spill_through_a_promoted_lemma(900000)
+    assert small not in {k for b in p['bundles'] for k in b['nodes']} and C.check_plan(g, p) == []

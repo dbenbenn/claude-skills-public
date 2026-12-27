@@ -3030,6 +3030,26 @@ def _plan_round(g, targets, forced=(), budget=60.0, piece_size=700_000, bundle_b
         return sum(g.nodes[x].size for x in s)
 
     spilled = set()                       # local definitions handed to the bundles (local_defs)
+    # a bundle may import a target or forced statement, not one this round promoted
+    fixed = (set(targets) | set(forced)) if bundles_import_statements else set()
+    light = {}
+
+    def outside(y):
+        return [d for d in g.nodes[y].deps if d not in b_or_ext and d not in fixed]
+
+    def heavy(y):
+        """May the promoted statement y not go into a bundle with a local definition naming it? Its whole proof
+        goes with it, so that must be small (q897: hoisted lemmas of 2-6 KB held 2.8 MB pieces together)."""
+        if y not in light:
+            seen, todo, left = {y}, [y], piece_size // 4
+            while todo and left >= 0:
+                c = todo.pop()
+                left -= g.nodes[c].size
+                new = [d for d in outside(c) if d not in seen]
+                seen.update(new)
+                todo += new
+            light[y] = left >= 0
+        return not light[y]
 
     def spill(n, s):
         """Make a split of the oversized piece s of n possible: the local definitions the statement of one of
@@ -3039,11 +3059,10 @@ def _plan_round(g, targets, forced=(), budget=60.0, piece_size=700_000, bundle_b
             nd = g.nodes[x]
             return not (x == n or x in nodes or x in excluded or nd.theorem and (
                 x in renames or not ascii_ok(x) or instance_command(g, x) or max_only_universes(g, x)))
-        out = lambda y: [d for d in g.nodes[y].deps if d not in b_or_ext]
         need = _best_spill([(x, g.nodes[x].theorem) for x in sorted(s) if cand(x)],
                            lambda x: [d for d in g.nodes[x].sig if d not in b_or_ext] if g.nodes[x].theorem else [x],
-                           out, lambda y: [d for d in kids[y] if d not in nodes and d not in spilled],
-                           lambda y: y in nodes or g.nodes[y].sorry, s, lambda y: g.nodes[y].size)
+                           outside, lambda y: [d for d in kids[y] if d not in nodes and d not in spilled],
+                           lambda y: g.nodes[y].sorry or y in nodes and heavy(y), s, lambda y: g.nodes[y].size)
         if need is None:
             return False
         spilled.update(need)
