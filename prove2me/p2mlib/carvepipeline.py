@@ -1749,7 +1749,8 @@ class Pipeline:
     def sync_config_set(self):
         """pipeline.json `config_set` keys changed since `config` applied them go straight into
         config.json, and the steps that read them run again: from `publish_prep` for `parents` and
-        `template_forced` (only the publisher and the prose read them, q900), from `gen` for `patches` (post-carve literal patches), from `plan` for anything else. Re-running `config` instead would regenerate
+        `template_forced` (only the publisher and the prose read them, q900), from `gen` for `patches` (post-carve literal patches) and
+        `hide_library_instances` (attribute lines of generated files), from `plan` for anything else. Re-running `config` instead would regenerate
         config.json and lose what calibrate wrote (time_scale). oaiq-051: a resume never applied new
         patches, and measure kept failing on unpatched text."""
         path = os.path.join(self.d, 'config.json')
@@ -1777,7 +1778,7 @@ class Pipeline:
         self.state['config_set_applied'] = want
         late = {'parents', 'template_forced'}
         frm = ('publish_prep' if set(changed) <= late else
-               'gen' if set(changed) <= {'patches'} | late else 'plan')
+               'gen' if set(changed) <= {'patches', 'hide_library_instances'} | late else 'plan')
         print('== config_set changed (%s): config.json updated; re-running from %s' % (', '.join(changed), frm), flush=True)
         if frm in self.state['steps']:
             self.invalidate(frm)

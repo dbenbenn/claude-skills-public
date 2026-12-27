@@ -1189,6 +1189,12 @@ def test_a_changed_config_set_reaches_config_json_and_reruns_from_gen(env):
     called = tools_called(env)
     assert ('carve_prep', 'config') not in called and called[0] == ('carve', 'gen')
     assert 'config_set changed' in r.stdout
+    # so does an instance to hide: only lines of the generated files change (q902)
+    p['config_set']['hide_library_instances'] = {'Lib.loop': 'Mathlib.A'}
+    json.dump(p, open(env.dir / 'pipeline.json', 'w'))
+    env.log.write_text('')
+    run(env, '--stop-after', 'measure')
+    assert tools_called(env)[0] == ('carve', 'gen')
     # another key re-plans
     p['config_set']['forced_note'] = 1
     json.dump(p, open(env.dir / 'pipeline.json', 'w'))
