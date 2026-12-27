@@ -2178,19 +2178,29 @@ def implicit_deps(g, keys, B):
     bundle cannot see it (Erdős 3 v2: six bundles failed with "simp made no progress")."""
     B = B if isinstance(B, (set, frozenset)) else set(B)
     names, num, about, attributed, ahead, visible = _implicit_index(g)
-    needs = {}
+    # kept while the same set B is asked with (planning: once per piece), each closure as a bit mask over B
+    kept = g.__dict__.get('_needs_in_b')
+    if kept is None or kept[0] is not B or kept[1] != len(B):
+        kept = g._needs_in_b = (B, len(B), {}, {})
+    at, needs = kept[2:]
 
-    def closure_in_b(a):
+    def needs_in_b(a, k):
+        """Does the bundle declaration a need k through bundle material?"""
+        if k not in B:
+            return False
         if a not in needs:
-            seen, todo = set(), [a]
+            if not at:
+                at.update((x, i) for i, x in enumerate(B))
+            seen, todo, mask = set(), [a], bytearray(len(B) // 8 + 1)
             while todo:
                 c = todo.pop()
                 for d in g.nodes[c].deps:
                     if d in B and d not in seen:
                         seen.add(d)
                         todo.append(d)
-            needs[a] = seen
-        return needs[a]
+                        mask[at[d] >> 3] |= 1 << (at[d] & 7)
+            needs[a] = mask
+        return needs[a][at[k] >> 3] >> (at[k] & 7) & 1
     if not names:
         return _Implicit(names, {})
     cands, every = {}, 0
@@ -2236,7 +2246,7 @@ def implicit_deps(g, keys, B):
         while back:
             low = back & -back
             back ^= low
-            if k in closure_in_b(names[low.bit_length() - 1]):
+            if needs_in_b(names[low.bit_length() - 1], k):
                 got ^= low
         if got:
             found[k] = got
@@ -6128,6 +6138,7 @@ def mark_stated(g, names):
         if not nd.theorem:
             raise CarveError('stated declaration %s is not a theorem' % n)
         g.__dict__.pop('_implicit', None)
+        g.__dict__.pop('_needs_in_b', None)
         nd.deps = (set(nd.sig) | set(nd.ndeps)) - {k}
         nd.stated = True   # make_plan gives it a statement and no piece (q552: its proof may be `sorry`)
         nd.term = set(nd.tdeps)
@@ -6148,6 +6159,7 @@ def mark_repaired(g, names):
             raise CarveError('unknown repaired declaration %s' % n)
         g.nodes[k].sorry = False
         g.__dict__.pop('_implicit', None)
+        g.__dict__.pop('_needs_in_b', None)
         for d in deps or ():
             o = g.owner.get(d)
             if o is None:

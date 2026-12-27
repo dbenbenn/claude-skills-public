@@ -563,3 +563,30 @@ def test_the_group_order_walks_the_bundles_once():
     finally:
         sys.settrace(None)
     assert order[-1] == 's7' and lines[0] < 20000, lines
+
+
+def test_implicit_deps_walks_a_closure_once_for_the_same_bundle_material():
+    """Planning asks piece by piece with the same bundle material, and each call walked the same closures again: half
+    of the last stage of q904's trial plan."""
+    reads = [0]
+
+    class Node(NS):
+        def __getattribute__(self, a):
+            reads[0] += a == 'deps'
+            return object.__getattribute__(self, a)
+    # `simp` is attributed, about `c`, declared before the users, and rests on a later declaration: a repaired graph
+    chain = ['x%03d' % i for i in range(200)]
+    nodes = {'c': Node(module='M', cmd=0, deps=set(), sig=set(), attributed=False, instance=False),
+             'simp': Node(module='M', cmd=1, deps={'c', chain[-1]}, sig={'c'}, attributed=True, instance=False)}
+    for i, x in enumerate(chain):
+        nodes[x] = Node(module='M', cmd=300 + i, deps={chain[i - 1]} if i else set(), sig=set(), attributed=False, instance=False)
+    for i in range(50):
+        nodes['u%d' % i] = Node(module='M', cmd=600 + i, deps={'c'}, sig=set(), attributed=False, instance=False)
+    g = NS(nodes=nodes, closure_mask={'M': 1}, mod_index={'M': 0}, quiet_private=set)
+    B = {'c', 'simp'} | set(chain)
+    assert dict(C.implicit_deps(g, ['u0'], B)) == {'u0': {'simp'}}
+    reads[0] = 0
+    for i in range(1, 50):
+        assert dict(C.implicit_deps(g, ['u%d' % i], B)) == {'u%d' % i: {'simp'}}
+    assert reads[0] < 500
+    assert dict(C.implicit_deps(g, ['u1', chain[0]], {'c', 'simp'})) == {'u1': {'simp'}}      # other material: asked anew
