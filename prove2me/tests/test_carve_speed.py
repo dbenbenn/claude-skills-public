@@ -602,3 +602,34 @@ def test_a_carve_can_keep_its_graphs_in_a_folder_of_its_own(tmp_path):
                                      env={**{k: v for k, v in os.environ.items() if k != 'P2M_GRAPHS'}, **e}, capture_output=True, text=True).stdout.strip()
     assert ask(P2M_GRAPHS=str(tmp_path)) == str(tmp_path)
     assert ask().endswith('.cache/p2m/graphs')
+
+
+def test_extra_roots_does_not_go_through_the_quiet_definitions_again():
+    """q904: 1.09 of the port's 1.11 million attributed declarations are quiet private definitions, which a piece never takes; asking
+    for one piece still went through all of them, up to six seconds a piece for 3,500 pieces."""
+    reads = [0]
+
+    class N:
+        def __init__(self, cmd, attributed, instance=False):
+            self.module, self.cmd, self.deps, self.attributed, self._inst = 'M', cmd, set(), attributed, instance
+        instance = property(lambda self: (reads.__setitem__(0, reads[0] + 1), self._inst)[1])
+    nodes = {'q%d' % i: N(i, True) for i in range(500)}
+    nodes.update(inst=N(500, False, True), simp=N(501, True), use=N(502, False), late=N(503, True))
+    g = NS(nodes=nodes, closure_mask={'M': 1}, mod_index={'M': 0})
+    quiet = {k for k in nodes if k.startswith('q')}
+    seen = []
+
+    class Mods(dict):
+        def __getitem__(self, m):
+            seen.append(m)
+            return dict.__getitem__(self, m)
+    g.mod_index = Mods(M=0)
+    roots = lambda **kw: C.Graph.extra_roots(g, {'use'}, set(), before=True, **kw)
+    want = roots(skip=quiet)
+    assert want == {'inst', 'simp'} and roots(quiet=quiet) == want
+    seen.clear()
+    reads[0] = 0
+    for _ in range(3):
+        assert roots(quiet=quiet) == want and roots(quiet=quiet, skip={'simp'}) == {'inst'}
+    assert len(seen) < 60 and reads[0] == 0
+    assert roots() >= quiet | want                  # another choice of what is left out: worked out again

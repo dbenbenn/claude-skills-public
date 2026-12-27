@@ -438,7 +438,7 @@ def test_a_self_contained_piece_imports_the_safe_bundles_its_kept_roots_need():
                     todo += nodes[k].deps
             return out
 
-        def extra_roots(self, keep, stop, skip=(), before=False):
+        def extra_roots(self, keep, stop, skip=(), before=False, quiet=()):
             return {'inst'} if 'inst' not in keep else set()
     plan = {'bundles': [{'name': 'B0', 'nodes': ['own'], 'imports': []},
                         {'name': 'B1', 'nodes': ['d'], 'imports': []},
@@ -500,7 +500,7 @@ def test_every_statement_that_cannot_be_published_is_named_at_once():
         def closure(self, roots, stop=()):
             return set(roots)
 
-        def extra_roots(self, keep, stop, skip=(), before=False):
+        def extra_roots(self, keep, stop, skip=(), before=False, quiet=()):
             return set()
     B = lambda n, k, *st: {'name': n, 'nodes': [k], 'imports': [], 'statements': list(st)}
     piece = lambda n, b: {'keep': [n], 'imports': [], 'bundles': [b], 'size': 1}

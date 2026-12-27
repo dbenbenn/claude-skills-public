@@ -1796,14 +1796,15 @@ class Graph:
             todo += self.nodes[c].deps
         return s
 
-    def extra_roots(self, keep, avail, skip=(), before=False):
+    def extra_roots(self, keep, avail, skip=(), before=False, quiet=()):
         """Instances and attributed declarations of the modules keep's modules see, whose
         dependencies are all present: typeclass search and `simp` use them with no trace in the
         term (Space.size_eq under `by simp`). Returns those to add. `skip`: statements of their own, never added;
         one not in `avail` counts as absent, so nothing resting on it is added either (q895: pair_warp came in on
         size_warp, a statement the piece neither kept nor imported). `before` (a proof
         piece): one declared after everything `keep` has of its module is left out (q900: a 160 kB instance after
-        `menu` took its piece over 1 MiB)."""
+        `menu` took its piece over 1 MiB). `quiet`: more to skip, the same set object every time (the private
+        definitions of config `local_defs`: q904 has 1.09 million, too many to go through for each piece)."""
         have = set(keep) | set(avail)
         mask, last = 0, {}                        # modules imported by a kept one; a module's last kept command
         for k in keep:
@@ -1812,10 +1813,11 @@ class Graph:
         for m in last:
             mask |= self.closure_mask[m] & ~(1 << self.mod_index[m] if before else 0)
         got = self.__dict__.get('_silent')        # once per graph: planning asks for every piece
-        if got is None or got[0] is not self.nodes or got[1] != len(self.nodes):
-            got = self._silent = (self.nodes, len(self.nodes),
-                                  [(k, nd) for k, nd in self.nodes.items() if nd.instance or nd.attributed])
-        cand = [k for k, nd in got[2] if k not in have and k not in skip
+        if got is None or got[0] is not self.nodes or got[1] != len(self.nodes) or got[2] is not quiet:
+            got = self._silent = (self.nodes, len(self.nodes), quiet,
+                                  [(k, nd) for k, nd in self.nodes.items()
+                                   if k not in quiet and (nd.instance or nd.attributed)])
+        cand = [k for k, nd in got[3] if k not in have and k not in skip
                 and (mask >> self.mod_index[nd.module] & 1 or nd.cmd < last.get(nd.module, -1))]
         added, changed = set(), True
         while changed:
@@ -2933,7 +2935,7 @@ def _plan_round(g, targets, forced=(), budget=60.0, piece_size=700_000, bundle_b
         if k not in g.nodes:
             raise CarveError('unknown external definition %s' % k)
     B = g.closure(seeds) | {k for ch in fz_chunks for k in ch}
-    B |= g.extra_roots(B, set(), skip=quiet)
+    B |= g.extra_roots(B, set(), quiet=quiet)
     B -= set(ext)
     stmts = set()
     for t in targets + forced:
@@ -2944,7 +2946,7 @@ def _plan_round(g, targets, forced=(), budget=60.0, piece_size=700_000, bundle_b
     if stmts:
         # the bundles import these statements instead of proving them
         B = g.closure(seeds, stop=stmts) | {k for ch in fz_chunks for k in ch}
-        B |= g.extra_roots(B, set(), skip=quiet)
+        B |= g.extra_roots(B, set(), quiet=quiet)
         B -= set(ext) | stmts
     extra = implicit_deps(g, B, B) if chunker in ('schedule', 'closure') else _Implicit([], {})
     for ch in fz_chunks:
@@ -3219,7 +3221,7 @@ def _plan_round(g, targets, forced=(), budget=60.0, piece_size=700_000, bundle_b
         avail = {k for j in in_bundles for k in chunks[j] if k in B} | imps | set(ext)
         # an external declaration is imported, never kept (DiamondDistortion 2026-10-19: the
         # published `@[reducible] def Edge` came back as an extra root and clashed)
-        keep |= {k for k in g.extra_roots(keep, avail, skip=nodes | quiet, before=True) if k not in B and k not in ext}
+        keep |= {k for k in g.extra_roots(keep, avail, skip=nodes, quiet=quiet, before=True) if k not in B and k not in ext}
         bks = need(keep - B)
         pieces[n] = {'keep': sorted(keep), 'imports': sorted(imps),
                      'bundles': [names[i] for i in sorted(_reduce(bimp, bks, reach_b))],
@@ -3274,7 +3276,7 @@ def import_prelude(plan, pre):
 
 def _local(g, plan):
     """The definitions never added to a piece for typeclass search or `simp` (plan made with `local_defs`)."""
-    return g.quiet_private() if plan.get('local_defs') else set()
+    return g.quiet_private() if plan.get('local_defs') else ()
 
 
 class _PieceKit:
@@ -3322,7 +3324,7 @@ class _PieceKit:
         bks = self.need(keep) - {bidx[x] for x in keep if x in bidx}
         in_bundles = _bundle_closure(bimp, bks)
         avail = {k for j in in_bundles for k in bundles[j]['nodes']} | imps | ext
-        keep |= {k for k in g.extra_roots(keep, avail, skip=nodes | _local(g, self.plan), before=True)
+        keep |= {k for k in g.extra_roots(keep, avail, skip=nodes, quiet=_local(g, self.plan), before=True)
                  if k not in B and k not in ext}
         bks = self.need(keep - B)
         return {'keep': sorted(keep), 'imports': sorted(imps),
@@ -3580,7 +3582,7 @@ def _resolve_piece(g, plan, n, pos, bimp, names, ext, nodes, cl):
         avail = {k for j in have_b for k in plan['bundles'][j]['nodes']} | ext
         stop = avail | safe
         keep = {k for k in g.closure([n], stop=stop) if k == n or k not in stop}
-        keep |= {k for k in g.extra_roots(keep, stop, skip=nodes | _local(g, plan), before=True) if k not in stop}
+        keep |= {k for k in g.extra_roots(keep, stop, skip=nodes, quiet=_local(g, plan), before=True) if k not in stop}
         bad = sorted(k for k in keep if g.nodes[k].sorry)
         if bad:
             raise CarveError('self-contained piece %s would contain sorry: %s' % (n, bad))
