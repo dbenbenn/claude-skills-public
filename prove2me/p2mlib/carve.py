@@ -2604,23 +2604,48 @@ def statement_group_order(g, needs, B):
     `actualSchwartz_*` fields' group took the operators and the certificate data below them before
     `tail_finite_column_bound`'s, and the plan had a publish cycle). Name order otherwise; statements
     caught in a cycle keep name order (check_plan / publish_order report the cycle)."""
-    rev = {}
+    names = sorted(needs)
+    num = {t: i for i, t in enumerate(names)}
+    # rests[k]: the statements k rests on through bundle material, as a bit mask; one walk (q904: one per statement
+    # took minutes for 1,052 of them)
+    rests, users = {}, {}
     for k in B:
+        m = 0
         for d in g.nodes[k].deps:
-            if d in B or d in needs:
-                rev.setdefault(d, set()).add(k)
-    after = {t: set() for t in needs}           # t -> statements that must come before t
-    for a in needs:
-        seen, todo = set(), [a]
-        while todo:
-            x = todo.pop()
-            for y in rev.get(x, ()):
-                if y not in seen:
-                    seen.add(y)
-                    todo.append(y)
-        for t in needs:
-            if t != a and needs[t] & seen:
-                after[t].add(a)
+            if d in num:
+                m |= 1 << num[d]
+            if d in B and d != k:
+                users.setdefault(d, []).append(k)
+        if m:
+            rests[k] = m
+    waiting = {}
+    for d, us in users.items():
+        for k in us:
+            waiting[k] = waiting.get(k, 0) + 1
+    todo = [k for k in B if k not in waiting]
+    while todo:
+        k = todo.pop()
+        m = rests.get(k, 0)
+        for u in users.get(k, ()):
+            if m:
+                rests[u] = rests.get(u, 0) | m
+            waiting[u] -= 1
+            if not waiting[u]:
+                todo.append(u)
+    todo = [k for k in rests if waiting.get(k, 0) > 0]      # what a cycle leaves over: until nothing changes
+    while todo:
+        k = todo.pop()
+        for u in users.get(k, ()):
+            m = rests.get(u, 0) | rests[k]
+            if m != rests.get(u, 0):
+                rests[u] = m
+                todo.append(u)
+    after = {}                                   # t -> statements that must come before t
+    for t in names:
+        m = 0
+        for k in needs[t]:
+            m |= rests.get(k, 0)
+        after[t] = {names[i] for i in _bits(m)} - {t}
     order, done = [], set()
     while len(order) < len(needs):
         ready = sorted(t for t in needs if t not in done and after[t] <= done)

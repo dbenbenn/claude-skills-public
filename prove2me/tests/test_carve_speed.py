@@ -512,3 +512,54 @@ def test_a_spill_of_a_hoisted_proof_reaches_the_next_round():
                     cost=C.size_costs(g), bundle_prefix='LD', local_defs=True, promote_private=True, exclude=[P + 'h0'])
     assert P + 'h1' in p['nodes'] and P + 'h0' in {k for b in p['bundles'] for k in b['nodes']}
     assert p['over'] == [] and C.check_plan(g, p) == []
+
+
+def _plain_group_order(g, needs, B):
+    """statement_group_order by its definition: a comes before t when a declaration t needs rests on a."""
+    def rests_on(k):
+        seen, todo = set(), [k]
+        while todo:
+            for d in g.nodes[todo.pop()].deps:
+                if d not in seen and (d in B or d in needs):
+                    seen.add(d)
+                    if d in B:
+                        todo.append(d)
+        return seen
+    after = {t: {a for k in needs[t] for a in rests_on(k) if a in needs and a != t} for t in needs}
+    order = []
+    while len(order) < len(needs):
+        left = sorted(t for t in needs if t not in order)
+        order.append(next((t for t in left if after[t] <= set(order)), left[0]))
+    return order
+
+
+def test_the_group_order_is_the_plain_definition():
+    rng = random.Random(5)
+    for _ in range(400):
+        g = _graph(rng)
+        ks = sorted(g.nodes)
+        stm = set(rng.sample(ks, min(len(ks) - 1, 4)))
+        B = set(ks) - stm
+        needs = {t: set(rng.sample(sorted(B), min(len(B), rng.randint(0, 3)))) for t in stm}
+        assert C.statement_group_order(g, needs, B) == _plain_group_order(g, needs, B)
+
+
+def test_the_group_order_walks_the_bundles_once():
+    """One walk per statement took minutes for q897's 1,052 forced statements over 0.4 million declarations."""
+    import sys
+    B = ['b%03d' % i for i in range(300)]
+    nodes = {b: NS(deps={B[i - 1]} if i else {'s%d' % j for j in range(50)}) for i, b in enumerate(B)}
+    needs = {'s%d' % j: {B[-1]} if j == 7 else set() for j in range(50)}
+    lines = [0]
+
+    def trace(frame, event, arg):
+        if frame.f_code.co_filename != C.__file__:
+            return None
+        lines[0] += event == 'line'
+        return trace
+    sys.settrace(trace)
+    try:
+        order = C.statement_group_order(NS(nodes=nodes), needs, set(B))
+    finally:
+        sys.settrace(None)
+    assert order[-1] == 's7' and lines[0] < 20000, lines
