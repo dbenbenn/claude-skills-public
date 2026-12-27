@@ -665,13 +665,16 @@ def library_hider(cfg, g, P):
         raise C.CarveError('hide_library_instances: no library module %s' % ', '.join(wanted[n] for n in absent))
     mods = {'Definitions.Def_' + b['name']: {g.nodes[k].module for k in b['nodes'] if k in g.nodes} for b in P['bundles']}
     mods.update({'Theorems.Thm_' + C.slug(C.statement_name(P, n)): {g.nodes[n].module} for n in P['nodes'] if n in g.nodes})
+    below = {'Definitions.Def_' + b['name']: ['Definitions.Def_' + x for x in b.get('imports') or ()] for b in P['bundles']}
+    below.update({'Theorems.Thm_' + C.slug(C.statement_name(P, n)): ['Definitions.Def_' + x for x in s.get('bundles') or ()]
+                  for n, s in P['stubs'].items()})
     kept = {}
 
-    def reach(key, ms):
-        if key not in kept:
-            kept[key] = g.ext_imports(ms)
-        return kept[key]
-    return libhide.hider(wanted, lib, lambda m: reach(m, [m]), lambda x: reach(x, mods.get(x, ())))
+    def reach(m):
+        if m not in kept:
+            kept[m] = g.ext_imports([m])
+        return kept[m]
+    return libhide.hider(wanted, lib, reach, libhide.item_imports(mods, below, reach))
 
 
 def run_gen(cfg, g, P, kinds, names):

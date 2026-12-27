@@ -48,6 +48,23 @@ class Library:
         return any(known[m] for m in mods)
 
 
+def item_imports(modules, below, module_imports):
+    """item_imports for `hider`: x -> the library modules a carved file importing item x sees, through the port modules
+    x's declarations come from (`modules`) and the items x itself imports (`below`), directly or not."""
+    known = {}
+
+    def see(x):
+        if x not in known:
+            items, todo = {x}, [x]
+            while todo:
+                new = [y for y in below.get(todo.pop(), ()) if y not in items]
+                items.update(new)
+                todo += new
+            known[x] = {i for y in items for m in modules.get(y, ()) for i in module_imports(m)}
+        return known[x]
+    return see
+
+
 def hider(wanted, library, module_imports, item_imports):
     """The text -> text function. module_imports(m): the library modules port module m reaches directly or through
     the project; item_imports(x): the same for an imported `Definitions.…`/`Theorems.…` module."""

@@ -39,3 +39,17 @@ def test_a_module_hands_on_only_its_public_imports(tmp_path):
     (tmp_path / 'X.lean').write_text('/- Copyright -/\nmodule\n\npublic import Y\nimport Z\npublic meta import W\n')
     lib = H.Library([str(tmp_path)])
     assert lib.reaches(['X'], 'Y') and not lib.reaches(['X'], 'Z') and not lib.reaches(['X'], 'W')
+
+
+def test_a_bundle_shows_what_the_bundles_it_imports_import():
+    # q902 (2026-12-27): Def_OAIQ902BSD297 imports the looping instance only through a bundle its imports import, whose
+    # modules none of its own modules reach; the generator left the instance in force, and the bundle ran out of heartbeats
+    mods = {'P.near': ['Mathlib.B'], 'P.mid': ['Mathlib.D'], 'P.far': ['Mathlib.C']}
+    items = {'Definitions.Def_near': {'P.near'}, 'Definitions.Def_mid': {'P.mid'}, 'Definitions.Def_far': {'P.far'},
+             'Theorems.Thm_t': {'P.near'}}
+    below = {'Definitions.Def_near': ['Definitions.Def_mid'], 'Definitions.Def_mid': ['Definitions.Def_far'],
+             'Theorems.Thm_t': ['Definitions.Def_far']}
+    see = H.item_imports(items, below, mods.get)
+    assert see('Definitions.Def_near') == {'Mathlib.B', 'Mathlib.C', 'Mathlib.D'}
+    assert see('Definitions.Def_far') == {'Mathlib.C'} and see('Theorems.Thm_t') == {'Mathlib.B', 'Mathlib.C'}
+    assert see('Definitions.Def_not_ours') == set()
