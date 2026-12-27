@@ -4091,9 +4091,10 @@ def _attribute_command(attr, names, width=1000):
 
 
 SHARE_HIDING_OVER = 600_000   # characters: a carved file under this keeps one hiding list per module section
+WIDE_HIDING_OVER = 900_000    # characters: over this with shared lists, a name is hidden around every neighbor that may hide it
 
 
-def join_sections(parts, share=None):
+def join_sections(parts, share=None, may=None):
     """The module sections of a carved file as one text. `parts` = [(head, instances, simps, rest)]: `head` opens the
     section, `instances` and `simps` are what it hides (`attribute [-instance]`, `[-simp]`), `rest` runs to its `end`.
 
@@ -4101,10 +4102,19 @@ def join_sections(parts, share=None):
     sections all hide is hidden once, in a `section … end` around them, instead of in each: hiding lasts until the `end`,
     so every declaration elaborates with exactly the same names hidden. Greedy: the two neighbors sharing the most
     characters are joined first. (q888 2026-12-23: three quarters of a 1.24 MB bundle were such lists, and planning smaller files
-    made them worse, since smaller files import more and hide more.)"""
+    made them worse, since smaller files import more and hide more.)
+
+    `may()` gives for each section every name ('i' or 's', name) it may hide without a change: declared before it, by a
+    module its own module does not see, so that hiding it is what the port had, needed or not. Two neighbors then share
+    a name one of them hides if both may (q902 2026-12-27: 464 files over 1 MiB; a section with no use for a name broke
+    every list around it, and 200 KB of names took 1.2 MB). By itself only when the shared text is still over
+    WIDE_HIDING_OVER, so that files that fit keep their text."""
     def text(head, inst, simp, rest):
         return head + (_attribute_command('-instance', inst) if inst else '') + \
             (_attribute_command('-simp', simp) if simp else '') + rest
+    if share is None and may is not None:
+        narrow = join_sections(parts)
+        return join_sections(parts, True, may) if len(narrow) > WIDE_HIDING_OVER else narrow
     flat = ''.join(text(*p) for p in parts)
     if share is None:
         share = len(flat) > SHARE_HIDING_OVER
@@ -4113,12 +4123,15 @@ def join_sections(parts, share=None):
     weight = lambda names: sum(len(n) + 1 for _, n in names)  # noqa: E731
     # a tree: (names hidden throughout, children) or (names, part index)
     nodes = [(frozenset([('i', n) for n in i] + [('s', n) for n in s]), at) for at, (_, i, s, _) in enumerate(parts)]
+    free = [nd[0] | frozenset(m) for nd, m in zip(nodes, may())] if may is not None else [nd[0] for nd in nodes]
     gains = [weight(a[0] & b[0]) for a, b in zip(nodes, nodes[1:])]
     while gains:
         at = max(range(len(gains)), key=lambda j: (gains[j], -j))
         if gains[at] < 60:            # `section`, `end` and the attribute commands cost about this much
             break
-        nodes[at:at + 2] = [(nodes[at][0] & nodes[at + 1][0], (nodes[at], nodes[at + 1]))]
+        both = free[at] & free[at + 1]
+        nodes[at:at + 2] = [((nodes[at][0] | nodes[at + 1][0]) & both, (nodes[at], nodes[at + 1]))]
+        free[at:at + 2] = [both]
         del gains[at]
         for j in (at - 1, at):
             if 0 <= j < len(gains):
@@ -4528,6 +4541,7 @@ class Carver:
     and private collisions; declarations and the references Lean resolves to them)."""
 
     def __init__(self, g):
+        self._hidden = {}       # ('i' or 's', name) -> the graph node an `attribute [-instance]`/`[-simp]` list hides
         self.g = g
         self.alive_pos = {}
         self.carried = set()
@@ -4611,8 +4625,16 @@ class Carver:
             else:
                 out.append((sec, [], [], ''))
             earlier |= {k for k in keep if g.nodes[k].module == m}
+        def may():
+            names = {(kind, h) for _, inst, simp, _ in out for kind, hs in (('i', inst), ('s', simp)) for h in hs}
+            at, res = {m: i for i, m in enumerate(mods)}, []
+            for i, m in enumerate(mods):
+                res.append({(kind, h) for kind, h in names for k in (self._hidden[kind, h],)
+                            if g.nodes[k].module != m and not g.sees(m, g.nodes[k].module) and
+                            (k not in keep or at[g.nodes[k].module] < i)})
+            return res
         # reducibility of an external declaration, once at the top: the port's attribute is global
-        return ''.join(sorted(self.pre)) + join_sections(out)
+        return ''.join(sorted(self.pre)) + join_sections(out, may=may)
 
     def _unseen_instances(self, m, have, earlier, rename):
         """The global instances this file shows module m's section that m never saw (declared in a
@@ -4649,6 +4671,7 @@ class Carver:
                 if i in rename:
                     full = full.rsplit('.', 1)[0] + '.' + rename[i] if '.' in full else rename[i]
             out.append('_root_.' + full)
+            self._hidden['i', out[-1]] = i
         return out
 
     def _seen_library_simps(self, m, have):
@@ -4721,6 +4744,7 @@ class Carver:
             if i in rename:
                 full = full.rsplit('.', 1)[0] + '.' + rename[i] if '.' in full else rename[i]
             out.append('_root_.' + full)
+            self._hidden['s', out[-1]] = i
         return out
 
     # ---------------------------------------------------------- what goes

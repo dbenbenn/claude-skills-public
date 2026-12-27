@@ -5235,6 +5235,41 @@ def test_shared_hiding_nests_what_neighbors_hide_alike():
     assert hidden(shared) == hidden(flat)
 
 
+def _hidden_at(text, line):
+    """The names hidden where `line` of a join_sections text stands."""
+    stack = []
+    for ln in text.split('\n'):
+        if ln == 'section':
+            stack.append(set())
+        elif ln == 'end':
+            stack.pop()
+        elif ln.startswith('attribute [-') or ln.startswith('  _root_.'):
+            stack[-1] |= set(ln.split(']')[-1].split())
+        elif ln.startswith(line):
+            return set().union(*stack)
+
+
+def test_join_sections_hides_a_name_around_sections_that_need_not_hide_it():
+    # q902 2026-12-27: 464 files of the BSD carve over 1 MiB, 87% of their bytes hiding lists: a name one section in the middle
+    # has no use for (so does not hide) broke every shared list, though its module never saw the name either
+    A = [('i', '_root_.N.inst%02d' % k) for k in range(30)]
+    parts = [('section\n-- module M%d\n' % i, [n for _, n in (A[:15] if i == 1 else A)], ['_root_.N.own%d' % i], 'theorem t%d : True := trivial\nend\n' % i)
+             for i in range(3)]
+    may = [set(A) | {('s', '_root_.N.own%d' % i)} for i in range(3)]
+    old = C.join_sections(parts, share=True)
+    new = C.join_sections(parts, share=True, may=lambda: may)
+    assert old.count('_root_.N.inst27') == 2 and new.count('_root_.N.inst27') == 1
+    assert _hidden_at(new, 'theorem t0') == {n for _, n in A} | {'_root_.N.own0'}
+    assert _hidden_at(new, 'theorem t1') == {n for _, n in A} | {'_root_.N.own1'}
+    # a section whose module sees the names (`may` lacks them) is never put under them
+    may[1] = set(A[:15]) | {('s', '_root_.N.own1')}
+    kept = C.join_sections(parts, share=True, may=lambda: may)
+    assert _hidden_at(kept, 'theorem t1') == {n for _, n in A[:15]} | {'_root_.N.own1'}
+    assert _hidden_at(kept, 'theorem t0') == {n for _, n in A} | {'_root_.N.own0'}
+    # by itself only where sharing what all neighbors hide leaves the file near the 1 MiB cap: other files keep their text
+    assert C.join_sections(parts, may=lambda: may) == C.join_sections(parts, share=False)
+
+
 def test_small_files_keep_their_hiding_lists_per_section():
     parts = [('section\n-- module %s\n' % m, ['_root_.P.%s' % ('x' * 50)], [], 'b\nend\n') for m in 'AB']
     assert C.join_sections(parts) == C.join_sections(parts, share=False) != C.join_sections(parts, share=True)
