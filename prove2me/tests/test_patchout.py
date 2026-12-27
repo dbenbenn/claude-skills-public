@@ -48,7 +48,7 @@ def test_added_rows():
 def test_same_files_as_a_generation_with_all_rows(tmp_path):
     """The text steps after the patches in carve.generate and here agree."""
     src = open(C.__file__, encoding='utf-8').read()
-    put = src[src.index('    def put(path, txt, published=None):'):src.index("    plan = dict(plan, absent_instances={})")]
+    put = src[src.index('    def put(path, txt, published=None):'):src.index("    plan = dict(plan, absent_instances=")]
     steps = [s for s in ('noncomputable_definitions(txt)', 'LC.flatten(txt)', 'LC.flatten_conclusions(txt)',
                          'wrap_long_lines(txt)', 'RP.apply_cuts(txt', 'strip(txt)\n', 'guard_problems(txt)') if s in put]
     assert put.index('g.library_hider(txt)') < put.index('for pt in patches')     # before the patches: in the files already

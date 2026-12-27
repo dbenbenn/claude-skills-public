@@ -6824,8 +6824,8 @@ def generate(g, plan, out, what=('bundles', 'stubs', 'pieces'), names=None, exte
         return txt
     # what each bundle's text really declares: a later file activates only those local instances
     # and emits the others again (`absent_instances`); a bundle not written now is read as it stands
-    # (published, or the earlier run's file)
-    plan = dict(plan, absent_instances={})
+    # (published, or the earlier run's file). A caller that knows the losses of files it leaves out says them in the plan
+    plan = dict(plan, absent_instances=dict(plan.get('absent_instances') or {}))
     real_imports = {}
     for b in plan['bundles']:
         name = b['name']
@@ -6840,6 +6840,7 @@ def generate(g, plan, out, what=('bundles', 'stubs', 'pieces'), names=None, exte
         else:
             continue
         lost = absent_instances(g, plan, name, txt)
+        plan['absent_instances'].pop(name, None)
         if lost:
             plan['absent_instances'][name] = sorted(lost)
         real_imports[name] = [m for m in re.findall(r'^import Definitions\.Def_(\S+)\s*$', txt, re.M)]

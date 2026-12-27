@@ -572,8 +572,9 @@ def _merge_gen(rs, patches):
 def generate(g, plan, out, kinds, names, *args, workers=None, **kw):
     """C.generate, in several processes for a large plan (q895: 12,500 files took 2.5 hours in one). Same files:
     a bundle's text depends on earlier ones only through a local instance their text lost
-    (`C.absent_instances`), so the bundles are written apart, each worker in its own folder, and those
-    above such a loss written again in plan order; statements and pieces read the finished bundles."""
+    (`C.absent_instances`), so the bundles are written apart, each worker in its own folder, with the losses
+    read off the published texts and the last run's files, and those above a loss that came out otherwise are
+    written again (q904: in one process, five hours); statements and pieces read the finished bundles."""
     from concurrent.futures import ProcessPoolExecutor
     import multiprocessing
     import shutil
@@ -602,37 +603,55 @@ def generate(g, plan, out, kinds, names, *args, workers=None, **kw):
     sys.stdout.flush()
     try:
         if bundles:
+            lib = os.path.join(out, 'lib')
             tmp = [os.path.join(out, '.gen%d' % i) for i in range(workers)]
-            for d in tmp:
-                shutil.rmtree(d, ignore_errors=True)
-            run(('bundles',), bundles, tmp)
-            os.makedirs(os.path.join(out, 'lib'), exist_ok=True)
-            for r in rs:
-                for f in r['files']:
-                    os.replace(f, os.path.join(out, 'lib', os.path.basename(f)))
-                at = lambda f: os.path.join(out, 'lib', os.path.basename(f))
-                r.update(files=[at(f) for f in r['files']], over_cap=[at(f) for f in r['over_cap']],
-                         sizes={at(f): n for f, n in r['sizes'].items()})
-            for d in tmp:
-                shutil.rmtree(d, ignore_errors=True)
-            above = set()
-            for b in plan['bundles']:
-                f = os.path.join(out, 'lib', 'Def_%s.lean' % b['name'])
-                if above & set(b['imports']) or (os.path.exists(f) and C.absent_instances(
-                        g, plan, b['name'], open(f, encoding='utf-8').read())):
-                    above.add(b['name'])
-            again = {b['name'] for b in plan['bundles'] if above & set(b['imports'])} & set(bundles)
-            if again:
-                r = C.generate(g, plan, out, ('bundles',), again, *args, **kw)
-                for q in rs:                                  # the second writing counts
+            known = kw.get('frozen_text') or {}
+
+            def losses(among):
+                # what the bundles' texts, published or on disk, lost
+                found = {}
+                for n in among:
+                    f = os.path.join(lib, 'Def_%s.lean' % n)
+                    if n in known or os.path.exists(f):
+                        lost = C.absent_instances(g, plan, n, known[n] if n in known else open(f, encoding='utf-8').read())
+                        if lost:
+                            found[n] = sorted(lost)
+                return found
+            names_of = [b['name'] for b in plan['bundles']]
+            absent, todo = losses(names_of), bundles
+            while todo:
+                for d in tmp:
+                    shutil.rmtree(d, ignore_errors=True)
+                _GEN['plan'] = dict(plan, absent_instances=absent)
+                before = len(rs)
+                run(('bundles',), todo, tmp)
+                os.makedirs(lib, exist_ok=True)
+                at = lambda f: os.path.join(lib, os.path.basename(f))
+                for r in rs[before:]:
+                    for f in r['files']:
+                        os.replace(f, at(f))
+                    r.update(files=[at(f) for f in r['files']], over_cap=[at(f) for f in r['over_cap']],
+                             sizes={at(f): n for f, n in r['sizes'].items()})
+                new = {f for r in rs[before:] for f in r['sizes']}
+                base = {os.path.basename(f) for f in new}
+                for q in rs[:before]:                         # the last writing counts
                     for k in ('files', 'over_cap'):
-                        q[k] = [f for f in q[k] if f not in r['sizes']]
-                    q['sizes'] = {f: n for f, n in q['sizes'].items() if f not in r['sizes']}
-                    base = {os.path.basename(f) for f in r['sizes']}
+                        q[k] = [f for f in q[k] if f not in new]
+                    q['sizes'] = {f: n for f, n in q['sizes'].items() if f not in new}
                     q['stale_repairs'] = [x for x in q['stale_repairs'] if x[0] not in base]
                     q['long_lines_left'] = [x for x in q['long_lines_left'] if x[0] not in base]
                     q['frozen_drift'] = [x for x in q['frozen_drift'] if x not in base]
-                rs.append(r)
+                now = losses(names_of)
+                off = {n for n in names_of if absent.get(n) != now.get(n)}
+                above = set(off)
+                for b in plan['bundles']:
+                    if above & set(b['imports']):
+                        above.add(b['name'])
+                absent, todo = now, [n for n in bundles if n in above - off or n in off and above & set(
+                    next(b for b in plan['bundles'] if b['name'] == n)['imports'])]
+            for d in tmp:
+                shutil.rmtree(d, ignore_errors=True)
+            _GEN['plan'] = plan
         if nodes:
             run(rest, nodes, [out] * workers)
     finally:

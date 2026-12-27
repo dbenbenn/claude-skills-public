@@ -14,6 +14,7 @@ import copy
 import json
 import os
 import re
+import shutil
 
 import pytest
 
@@ -4550,6 +4551,39 @@ def test_cli_generate_in_several_processes_sees_what_an_earlier_bundle_lost(g, t
     CLI.generate(g, P, b, ('bundles',), None, repairs=rep, workers=3)
     assert _written(a) == _written(b)
     assert re.search(r'local instance zeroR_r\w+', open(b + '/lib/Def_IC1.lean').read())
+
+
+def test_cli_generate_writes_the_bundles_above_a_loss_in_several_processes_and_once_if_it_is_known(g, tmp_path, monkeypatch):
+    # q904 2026-12-27: 1,285 bundles took 75 minutes in four processes, and the second writing, in one, was to take 5 hours
+    CLI = _cli()
+    P = _ic_plan(IC_DEFS | {IC_B + 'zeroR'}, {IC_B + 'oneR'})
+    P['bundles'] += [dict(P['bundles'][0], name='X%d' % i, nodes=[], imports=['IC1']) for i in range(20)]
+    a, b, log = str(tmp_path / 'a'), str(tmp_path / 'b'), tmp_path / 'calls'
+    C.generate(g, P, a, ('bundles',))
+    rep = {'Def_IC0.lean': [re.search(r'^local instance zeroR_p1 .*$', open(a + '/lib/Def_IC0.lean').read(), re.M).group(0)]}
+    C.generate(g, P, a, ('bundles',), repairs=rep)
+    real = C.generate
+
+    def spy(g, plan, out, what, names, *args, **kw):
+        with open(log, 'a') as f:
+            f.write('%d %d\n' % (os.getpid(), len(names)))
+        return real(g, plan, out, what, names, *args, **kw)
+    monkeypatch.setattr(C, 'generate', spy)
+
+    def written(**kw):
+        log.write_text('')
+        r = CLI.generate(g, P, b, ('bundles',), None, repairs=rep, workers=3, **kw)
+        assert _written(a) == _written(b) and len(r['files']) == len(set(r['files'])) == len(P['bundles'])
+        calls = [x.split() for x in log.read_text().splitlines()]
+        assert str(os.getpid()) not in {p for p, _ in calls}
+        return sum(int(n) for _, n in calls)
+    first = written()
+    assert first > len(P['bundles'])
+    # the loss is read off the files of the last run, or off the published text: nothing is written twice
+    assert written() == len(P['bundles'])
+    text = open(a + '/lib/Def_IC0.lean').read()
+    shutil.rmtree(b)
+    assert written(frozen_text={'IC0': text}) == len(P['bundles'])
 
 
 def _proves_plan(g, node='CD.main', name='Pub.main_theorem', **kw):
