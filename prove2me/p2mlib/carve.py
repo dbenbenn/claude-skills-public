@@ -1595,8 +1595,10 @@ class Graph:
         also written out: the instance then comes along, which costs nothing."""
         wraps, libcoe = {}, {}
         for k, nd in self.nodes.items():
-            cls = self.instance_class(k) if nd.instance else None
-            if not cls or cls[0] not in COERCION_CLASSES:
+            # not only those DeclGraph calls instances: a `scoped instance` is none where it reads the environment
+            # (q904: `scoped instance starCoeReal : CoeTail …`, in no bundle, and 007's `(x : *ℂ)` failed)
+            cls = self.instance_class(k)
+            if not cls or cls[0] not in COERCION_CLASSES or not nd.instance and self.is_local_instance(k):
                 continue
             ts, vs = set(), set()
             for n in nd.names:
