@@ -1043,6 +1043,7 @@ class Graph:
         # `namespace … / export Problem337.VaughanBilinear (energy_identity …) / end`, never pulled
         # into the pieces calling `BilinearEnergy.energy_identity`, "Unknown identifier")
         self.exports = {}                                # pseudo-node key -> export command
+        self.export_alias = {}                           # full name of an alias -> [(export key, the names it may stand for)]
         for m, info in self.infos.items():
             for c in info.commands:
                 if c.short_kind != 'export' or len([i for i in c.idents or [] if i['role'] == 'ref']) < 2:
@@ -1472,7 +1473,7 @@ class Graph:
         the alias names, or recorded nothing there."""
         if not self.exports:
             return
-        alias = collections.defaultdict(list)            # alias full name -> [(export key, targets)]
+        alias = self.export_alias = collections.defaultdict(list)
         for k, c in self.exports.items():
             nd = self.nodes[k]
             refs = [i for i in c.idents or [] if i['role'] == 'ref']
@@ -5875,6 +5876,22 @@ class Carver:
             return False
         return True
 
+    def _alias_captures(self, htxt, orig, ns, opens, m, have):
+        """Would the text, which meant constant orig in module m, read an alias of an `export` that m never saw, in
+        a file that has what it exports? Such an alias is no declaration, so `lean_hits` does not know it (q902
+        2026-12-27: `export GetsRules (rows hub …)` in namespace Gen.Gets of a later module took `unfold rows`
+        from Gen.rows, and `hub J` from T.hub, in every lemma of that namespace carved beside it)."""
+        g = self.g
+        alias = getattr(g, 'export_alias', None)
+        if not alias:
+            return False
+        for full in {join(p, htxt) for p in prefixes(ns)} | {join(o, htxt) for o in opens}:
+            for ek, targets in alias.get(full, ()):
+                em = g.nodes[ek].module
+                if em != m and not g.sees(m, em) and pubname(orig) not in targets and any(x in have for x in targets):
+                    return True
+        return False
+
     def _pin_edits(self, info, c, m, have, opens, body_end, taken):
         """A reference that meant one declaration in its module but would read ambiguously or
         differently in the carved file, where modules the original never imported sit side by
@@ -5911,6 +5928,9 @@ class Carver:
                 if a < i['start'] or info.text_bytes[a:b].startswith(b'.'):
                     continue                       # a dot-identifier: resolved by its expected type
                 htxt = info.text_bytes[a:b].decode('utf-8')
+                if orig and (orig == htxt or orig.endswith('.' + htxt)) and self._alias_captures(htxt, orig, ns, opens, m, have):
+                    out.append((a, b, '_root_.' + pubname(orig)))
+                    continue
                 if not g.is_project(orig):
                     # a library constant: pinned only when a project declaration the module did not
                     # see would capture the text in the carved file (oaiq-096: project `norm_nonneg`
@@ -5947,7 +5967,8 @@ class Carver:
             if len(src) != 1 or k:
                 continue
             now, k2 = g.lean_hits(tok, ns, opens, lambda n: pubname(n) in have and n not in own)
-            if k2 == 0 and now and {pubname(n) for n in now} != {pubname(src[0])}:
+            if (k2 == 0 and now and {pubname(n) for n in now} != {pubname(src[0])}) or \
+                    self._alias_captures(tok, src[0], ns, opens, m, have):
                 out.append((i['start'], i['end'], '_root_.' + pubname(src[0])))
         return out
 

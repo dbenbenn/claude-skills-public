@@ -5270,6 +5270,35 @@ def test_join_sections_hides_a_name_around_sections_that_need_not_hide_it():
     assert C.join_sections(parts, may=lambda: may) == C.join_sections(parts, share=False)
 
 
+def test_a_name_an_unseen_export_would_capture_is_written_in_full():
+    # q902 (BSD, 2026-12-27): `export GetsRules (rows hub …)` in namespace Gen.Gets, in a module the lemma's own
+    # module never saw, took `unfold rows` (Gen.rows) in the carved file: "failed to unfold `rows`"
+    from types import SimpleNamespace as NS
+    g = C.Graph.load(os.path.join(FIX, 'decl_graph.jsonl'), FIX)   # private copy: mutated
+    cv = C.Carver(g)
+    cv.rename = {}
+    found = None
+    for m, info in sorted(g.infos.items()):
+        for c in info.commands:
+            for i in (c.idents or []) if c.names and c.namespace else []:
+                r = g.reading(info, c, i) if i['role'] == 'ref' else None
+                if r and len(r.head) == 1 and g.is_project(r.head[0]) and not r.field and not r.binder and \
+                        r.head[0].endswith('.' + i['name']) and not r.head[0].startswith('_private.'):
+                    found = found or (m, info, c, i, r.head[0])
+    m, info, c, i, orig = found
+    have, end = {C.pubname(n) for n in g.consts}, c.end.byte
+    pins = lambda have: {e[2] for e in cv._pin_edits(info, c, m, have, g.scope_opens(info, c, m), end, set()) if e[0] == i['start']}
+    assert pins(have) == set()
+    g.nodes['«export»:Later:3'] = NS(module='Later')
+    g.sees = lambda a, b: b != 'Later' and type(g).sees(g, a, b)
+    g.export_alias = {c.namespace + '.' + i['name']: [('«export»:Later:3', {'Rules.' + i['name']})]}
+    assert pins(have) == set()                                       # what it exports is not in the file
+    have.add('Rules.' + i['name'])
+    assert pins(have) == {'_root_.' + C.pubname(orig)}
+    g.sees = lambda a, b: True                                       # the port's module saw the alias too
+    assert pins(have) == set()
+
+
 def test_small_files_keep_their_hiding_lists_per_section():
     parts = [('section\n-- module %s\n' % m, ['_root_.P.%s' % ('x' * 50)], [], 'b\nend\n') for m in 'AB']
     assert C.join_sections(parts) == C.join_sections(parts, share=False) != C.join_sections(parts, share=True)
