@@ -494,3 +494,21 @@ def test_a_spilled_definition_takes_a_small_promoted_lemma_along():
 def test_a_large_promoted_lemma_never_goes_into_a_bundle():
     g, p, e1, small = _spill_through_a_promoted_lemma(900000)
     assert small not in {k for b in p['bundles'] for k in b['nodes']} and C.check_plan(g, p) == []
+
+
+def test_a_spill_of_a_hoisted_proof_reaches_the_next_round():
+    """A lemma whose statement needs only a hoisted proof hands over a theorem. Only definitions were passed on, so the
+    next round was the same again, without end: what really killed q897's plan."""
+    import copy
+    import dataclasses
+    import os
+    fix = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'lean_fixtures', 'carve')
+    g = copy.copy(C.Graph.load(os.path.join(fix, 'decl_graph.jsonl'), fix))
+    g.nodes, g._quiet = dict(g.nodes), None
+    P = '_private.CarveDev.LocDef.0.CD.LocDef.'
+    g.nodes[P + 'h0'] = dataclasses.replace(g.nodes[P + 'h0'], deps=set(), sig=set())
+    g.nodes[P + 'h1'] = dataclasses.replace(g.nodes[P + 'h1'], deps={P + 'h0'}, sig={P + 'h0'}, size=10**6)
+    p = C.make_plan(g, ['CD.LocDef.useLoc'], budget=10**6, piece_size=10**6 + 20, bundle_budget=10, bundle_size=2 * 10**6,
+                    cost=C.size_costs(g), bundle_prefix='LD', local_defs=True, promote_private=True, exclude=[P + 'h0'])
+    assert P + 'h1' in p['nodes'] and P + 'h0' in {k for b in p['bundles'] for k in b['nodes']}
+    assert p['over'] == [] and C.check_plan(g, p) == []

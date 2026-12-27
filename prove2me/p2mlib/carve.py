@@ -3123,7 +3123,7 @@ def _plan_round(g, targets, forced=(), budget=60.0, piece_size=700_000, bundle_b
         nodes.update(set(targets) | set(forced) | shared)
         over = promote()
     if spilled:
-        return None, frozenset(k for k in spilled if k in quiet)
+        return None, frozenset(spilled)       # hoisted proofs too: a statement may need nothing else
     if chunker == 'schedule':
         chunks = chunk_bundles_schedule(g, B, cost, bundle_budget, bundle_size, fz_chunks + pin_chunks, extra)
     elif chunker == 'closure':
