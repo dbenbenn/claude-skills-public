@@ -2137,7 +2137,9 @@ def _implicit_index(g):
     got = g.__dict__.get('_implicit')
     if got is None:
         # by module and command: `the module's own, before command c` is then one range of bits
-        names = sorted((a for a, nd in g.nodes.items() if nd.attributed and not nd.instance),
+        # not the private definitions that act only where a term names them (q897: 98% of the attributed ones)
+        quiet = g.quiet_private()
+        names = sorted((a for a, nd in g.nodes.items() if nd.attributed and not nd.instance and a not in quiet),
                        key=lambda a: (g.nodes[a].module, g.nodes[a].cmd))
         num = {a: i for i, a in enumerate(names)}
         about, attributed = collections.defaultdict(int), collections.defaultdict(int)

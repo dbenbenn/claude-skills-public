@@ -26,7 +26,7 @@ def _graph(rng):
     if rng.random() < .5:                       # a repaired or stated graph may point forward
         a, b = rng.choice(list(nodes)), rng.choice(list(nodes))
         nodes[a].deps = nodes[a].deps | {b}
-    return NS(nodes=nodes, closure_mask=mask, mod_index={m: i for i, m in enumerate(mods)})
+    return NS(nodes=nodes, closure_mask=mask, mod_index={m: i for i, m in enumerate(mods)}, quiet_private=set)
 
 
 def _plain(g, keys, B):
@@ -119,7 +119,7 @@ def test_a_statement_the_piece_does_not_import_supports_no_extra_root():
     N = lambda deps, simp=False: NS(module='M', cmd=0 if simp else 1, deps=set(deps), sig=set(), attributed=simp, instance=False, size=1)
     nodes = {'use': N([]), 'use2': N(['size_warp']), 'size_warp': N([], True), 'pair_warp': N(['size_warp'], True),
              'free': N([], True)}
-    g = NS(nodes=nodes, closure_mask={'M': 1}, mod_index={'M': 0}, owner={}, theorem_of={})
+    g = NS(nodes=nodes, closure_mask={'M': 1}, mod_index={'M': 0}, owner={}, theorem_of={}, quiet_private=set)
     g.extra_roots = lambda *a, **k: C.Graph.extra_roots(g, *a, **k)
     assert g.extra_roots({'use'}, set()) == {'size_warp', 'pair_warp', 'free'}
     assert g.extra_roots({'use'}, set(), skip={'size_warp'}) == {'free'}
@@ -232,7 +232,7 @@ def test_an_instance_declared_after_the_kept_declarations_is_no_extra_root():
     # which grew to 1.11 MB (over 1 MiB); the proof was elaborated before the instance existed
     N = lambda m, cmd, inst=False: NS(module=m, cmd=cmd, deps=set(), sig=set(), attributed=False, instance=inst, size=1)
     nodes = {'before': N('M', 0, True), 'menu': N('M', 1), 'after': N('M', 2, True), 'use': N('L', 0), 'other': N('K', 0, True)}
-    g = NS(nodes=nodes, closure_mask={'M': 1, 'L': 3, 'K': 4}, mod_index={'M': 0, 'L': 1, 'K': 2})
+    g = NS(nodes=nodes, closure_mask={'M': 1, 'L': 3, 'K': 4}, mod_index={'M': 0, 'L': 1, 'K': 2}, quiet_private=set)
     roots = lambda *a: C.Graph.extra_roots(g, *a, before=True)
     assert roots({'menu'}, set()) == {'before'}
     assert roots({'menu', 'use'}, set()) == {'before', 'after'}      # a module importing M sees all of it
@@ -366,3 +366,17 @@ def test_extra_roots_reads_the_whole_graph_once():
     for _ in range(5):
         assert g.extra_roots(keep, set(g.nodes)) == first
     assert scans[0] <= 1
+
+
+def test_the_implicit_index_leaves_out_quiet_definitions():
+    """A private definition whose only attribute is `@[reducible]` is never used without a term naming it. q897's port
+    has 1.08 million of them among 1.11 million attributed declarations: the index's bit masks took 25 GB."""
+    import copy
+    import os
+    fix = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'lean_fixtures', 'carve')
+    g = copy.copy(C.Graph.load(os.path.join(fix, 'decl_graph.jsonl'), fix))
+    e0 = '_private.CarveDev.LocDef.0.CD.LocDef.e0'
+    assert g.nodes[e0].attributed and e0 in g.quiet_private()
+    names = C._implicit_index(g)[0]
+    assert e0 not in names and names
+    assert set(names) == {k for k, n in g.nodes.items() if n.attributed and not n.instance} - g.quiet_private()

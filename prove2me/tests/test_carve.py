@@ -4049,7 +4049,7 @@ def _split_graph(deps):
     from types import SimpleNamespace as NS
     nodes = {k: NS(deps=set(v), sig=set(v), size=100, module='M', attributed=False, instance=False)
              for k, v in deps.items()}
-    return NS(nodes=nodes, closure_mask={'M': 0})
+    return NS(nodes=nodes, closure_mask={'M': 0}, quiet_private=set)
 
 
 def _split_plan(xdeps):
