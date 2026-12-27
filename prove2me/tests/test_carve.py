@@ -2868,6 +2868,21 @@ def test_a_collided_instance_of_an_unimported_copy_is_not_hidden(g, monkeypatch)
     assert cv._unseen_instances('CarveDev.InstColA', have, set(), ren) == []
     have = have | {'CD.IC.zeroR_p1'}
     assert cv._unseen_instances('CarveDev.InstColA', have, set(), ren) == ['_root_.CD.IC.zeroR_p1']
+    # q902 (WeakBSD, 2026-12-27): `instance : Countable qRat` in two sibling modules is one constant (a Prop),
+    # recorded with the module of one of them; importers of the other had it hidden and lost it
+    monkeypatch.setattr(g, 'instance_copies', {IC_B + 'zeroR': {'CarveDev.InstColA'}})
+    assert cv._unseen_instances('CarveDev.InstColA', have, set(), ren) == []
+
+
+def test_an_instance_two_modules_declare_is_recorded_with_both(g):
+    # the record the test above relies on: a duplicated instance stays one node, its other modules kept
+    h = copy.copy(g)
+    h.consts, h.infos = dict(g.consts), g.infos
+    nm = IC_A + 'zeroR'
+    env_m = h.consts[nm]['m']
+    other = next(m for m in sorted(h.infos) if m != env_m)
+    h._split_duplicates([dict(h.consts[nm], m=other, dup=True)])
+    assert h.instance_copies == {nm: {other}} and h.consts[nm]['m'] == env_m
 
 
 def test_a_reemitted_local_instance_brings_back_the_earlier_ones_it_used_first(g):

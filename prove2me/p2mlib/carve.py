@@ -821,6 +821,7 @@ class Graph:
         and those references in every carved file. Sets `duplicates` [(name, kept module,
         [(module, new name)], guessed modules)] and `dup_alias` {module: {name: new name}}."""
         self.duplicates, self.dup_alias = [], {}
+        self.instance_copies = {}                    # instance -> the other modules declaring it
         copies = collections.defaultdict(dict)       # name -> {module: record}
         for x in dups or ():
             if x['m'] in self.infos and x['n'] in self.consts and x['m'] != self.consts[x['n']]['m']:
@@ -844,6 +845,7 @@ class Graph:
             # `local instance : Fact ((0 : ℝ) < 100)` in 28 modules), and the carver emits another
             # module's copy again where it is used (Carver._reactivate), so they stay one node
             if not all(self._declaring_command(d, nm) for d in set(copies[nm]) | {env_m}):
+                self.instance_copies[nm] = set(copies[nm])
                 continue
             mods = sorted(set(copies[nm]) | {env_m},
                           key=lambda d: (-self.importers(d), d != env_m, d))
@@ -4789,11 +4791,15 @@ class Carver:
         if not hasattr(g, '_global_insts'):
             g._global_insts = sorted(k for k in g.nodes if _global_instance(g, k))
         names = getattr(g, 'instance_names', None) or {}
+        copies = getattr(g, 'instance_copies', None) or {}
         mine = [k for k in self.keep if g.nodes[k].module == m]
         out = []
         for i in g._global_insts:
             nd = g.nodes[i]
             if nd.module == m or g.sees(m, nd.module):
+                continue
+            # the same instance declared in another module too, which m sees (`instance : Countable qRat`, q902)
+            if any(d == m or g.sees(m, d) for d in copies.get(i, ())):
                 continue
             if i in self.keep:
                 if i not in earlier:
