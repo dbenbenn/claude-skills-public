@@ -133,6 +133,10 @@ CONFIG.json (paths may use ~):
                                               # value, but Lean still ran the search, which only this instance
                                               # answers (q895, "failed to synthesize" in a bundle; the port
                                               # module's `trace.Meta.synthInstance` names it)
+   "hide_library_instances": {"CategoryTheory.Limits.Concrete.instUniqueToTypeTerminal":
+                              "Mathlib.CategoryTheory.Limits.Shapes.ConcreteCategory"},  # {library instance: its
+                                              # module} hidden in the sections of modules that did not import it
+                                              # (q902: it unifies with any `X ()` and searches forever)
    "stated": ["NS.lemma"],  # forced statements left Open: their proofs are not carved (a top-down cut's leaves)
    "instance_names": "work/instance_names.json"}  # {port name: name in a published bundle} for
                                               # anonymous local instances a frozen bundle kept
@@ -168,6 +172,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from p2mlib import carve as C  # noqa: E402
 from p2mlib import leaninfo  # noqa: E402
+from p2mlib import libhide, libnames  # noqa: E402
 from p2mlib.leantext import LONG_LINE, SCANNER_LINE_LIMIT  # noqa: E402
 
 
@@ -635,9 +640,32 @@ def generate(g, plan, out, kinds, names, *args, workers=None, **kw):
     return _merge_gen(rs, patches)
 
 
+def library_hider(cfg, g, P):
+    """The text -> text function of config `hide_library_instances` (p2mlib/libhide.py), or None."""
+    wanted = cfg.get('hide_library_instances')
+    if not wanted:
+        return None
+    packages = os.path.join(leaninfo.workspace(), '.lake', 'packages')
+    lib = libhide.Library([os.path.join(packages, d) for d in sorted(os.listdir(packages))])
+    absent = [n for n, m in wanted.items() if not lib.imports(m)]
+    if absent:
+        raise C.CarveError('hide_library_instances: no library module %s' % ', '.join(wanted[n] for n in absent))
+    mods = {'Definitions.Def_' + b['name']: {g.nodes[k].module for k in b['nodes'] if k in g.nodes} for b in P['bundles']}
+    mods.update({'Theorems.Thm_' + C.slug(C.statement_name(P, n)): {g.nodes[n].module} for n in P['nodes'] if n in g.nodes})
+    kept = {}
+
+    def reach(key, ms):
+        if key not in kept:
+            kept[key] = g.ext_imports(ms)
+        return kept[key]
+    return libhide.hider(wanted, lib, lambda m: reach(m, [m]), lambda x: reach(x, mods.get(x, ())))
+
+
 def run_gen(cfg, g, P, kinds, names):
     """`gen`: write the plan's files (`names`: only those bundles and nodes); exits 1 on a file over the
     cap or a stale patch."""
+    g.library_names = libnames.shared_names(libnames.library_names(leaninfo.workspace()), g.pub)
+    g.library_hider = library_hider(cfg, g, P)
     frozen_text = published_frozen(cfg, P, names) if 'bundles' in kinds else {}
     frozen_stubs = published_frozen_stubs(cfg, P, names) if 'stubs' in kinds else {}
     patches = json.load(open(os.path.expanduser(cfg['patches']))) if cfg.get('patches') else ()

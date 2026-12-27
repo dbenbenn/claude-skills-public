@@ -5299,6 +5299,48 @@ def test_a_name_an_unseen_export_would_capture_is_written_in_full():
     assert pins(have) == set()
 
 
+def test_a_name_a_newly_imported_library_constant_would_capture_is_written_in_full():
+    # q902 (BSD, 2026-12-27): `translate` under `open Space` meant Space.translate; the carved bundle also held a
+    # module that imports Mathlib's root `translate`: "Ambiguous term"
+    g = C.Graph.load(os.path.join(FIX, 'decl_graph.jsonl'), FIX)   # private copy: mutated
+    cv = C.Carver(g)
+    cv.rename = {}
+    found = None
+    for m, info in sorted(g.infos.items()):
+        for c in info.commands:
+            for i in (c.idents or []) if c.names else []:
+                r = g.reading(info, c, i) if i['role'] == 'ref' else None
+                if r and len(r.head) == 1 and g.is_project(r.head[0]) and not r.field and not r.binder and \
+                        not r.head[0].startswith('_private.') and '.' not in i['name'] and \
+                        any(r.head[0] == o + '.' + i['name'] for o in g.scope_opens(info, c, m)):
+                    found = found or (m, info, c, i, r.head[0])
+    m, info, c, i, orig = found
+    have, end = {C.pubname(n) for n in g.consts}, c.end.byte
+    pins = lambda: {e[2] for e in cv._pin_edits(info, c, m, have, g.scope_opens(info, c, m), end, set()) if e[0] == i['start']}
+    assert pins() == set()
+    g.library_names = {'Elsewhere.' + i['name'], orig}
+    assert pins() == set()
+    g.library_names = {i['name']}
+    assert pins() == {'_root_.' + C.pubname(orig)}
+
+
+def test_an_innermost_namespace_beats_a_library_name():
+    from types import SimpleNamespace as NS
+    cv, c = C.Carver(NS(library_names={'x', 'A.y'})), NS(context=[], idents=[])
+    assert not cv._library_captures('x', 'A.B.x', 'A.B', [], None, c)      # found in A.B before the root is read
+    assert cv._library_captures('y', 'O.y', 'A.B', ['O'], None, c)
+    assert cv._library_captures('x', 'O.x', 'A.B', ['O'], None, c)
+
+
+def test_a_local_instance_emitted_again_takes_the_carves_names(g):
+    # q902 (BSD, 2026-12-27): `private local instance : r.F.StrictMul := r.strictData.strictMul`, with
+    # Route.strictData published as `strictData_q895`: "Invalid field `strictData`"
+    t, plan = _local_inst_plan()
+    out = C.Carver(g).carve({t}, g.have_names({'CD.Wide', 'CD.Aux.auxOnly'}), rename={'CD.Wide': 'Wide_v2'})
+    again = re.search(r'local instance cdLocalInst_r.*', str(out)).group(0)
+    assert 'Wide_v2' in again, again
+
+
 def test_small_files_keep_their_hiding_lists_per_section():
     parts = [('section\n-- module %s\n' % m, ['_root_.P.%s' % ('x' * 50)], [], 'b\nend\n') for m in 'AB']
     assert C.join_sections(parts) == C.join_sections(parts, share=False) != C.join_sections(parts, share=True)

@@ -51,4 +51,5 @@ def test_same_files_as_a_generation_with_all_rows(tmp_path):
     put = src[src.index('    def put(path, txt, published=None):'):src.index("    plan = dict(plan, absent_instances={})")]
     steps = [s for s in ('noncomputable_definitions(txt)', 'LC.flatten(txt)', 'wrap_long_lines(txt)', 'RP.apply_cuts(txt',
                          'strip(txt)\n', 'guard_problems(txt)') if s in put]
-    assert len(steps) == 6 and put.count('            txt = ') == 6, 'carve.generate has another step: see p2mlib/patchout.py'
+    assert put.index('g.library_hider(txt)') < put.index('for pt in patches')     # before the patches: in the files already
+    assert len(steps) == 6 and put.count('            txt = ') == 7, 'carve.generate has another step: see p2mlib/patchout.py'

@@ -5421,7 +5421,10 @@ class Carver:
             self.re_count[short] += 1
             name = '%s_r%s_%d' % (short, self.tag, self.re_count[short])
             edit = (anon_at, anon_at, ' ' + name) if anon_at is not None else (decl['start'], decl['end'], name)
-            out.append(_cmd_text(info, vc, [edit]).strip() + '\n')
+            # its body may name a theorem this carve publishes under another name (q902: `r.strictData.strictMul`,
+            # Route.strictData a statement `…_q895`: "Invalid field")
+            moved = [e for e in self._rename_edits(info, vc, m, opens, self.rename) if e[0] != edit[0]]
+            out.append(_cmd_text(info, vc, moved + [edit]).strip() + '\n')
         return ''.join(out)
 
     def _note_in_force(self, vc, ik, chain):
@@ -6029,6 +6032,26 @@ class Carver:
                     return True
         return False
 
+    def _library_captures(self, htxt, orig, ns, opens, info, c):
+        """Would the text, which meant project constant orig, read a library constant too, or first, in a file
+        that imports more of the library than orig's module did? (`g.library_names`, set by the gen step: every
+        library name whose last component some project name has. q902 2026-12-27: `translate` under `open Space`
+        meant Space.translate; beside a module that imports Mathlib's root `translate`: "Ambiguous term".)"""
+        lib = getattr(self.g, 'library_names', None)
+        if not lib:
+            return False
+        for p in prefixes(ns)[:-1]:                       # as Lean reads it: the innermost namespace first
+            full = join(p, htxt)
+            if full == pubname(orig):
+                return False
+            if full in lib:
+                return True
+        # an `open` names a library namespace as written, or under the namespace it stands in
+        said = [(oc, i['name']) for _, cs in c.context for oc in (info.commands[x] for x in cs) if oc.short_kind == 'open'
+                for i in oc.idents or () if i['role'] == 'open'] + [(c, i['name']) for i in c.idents or () if i['role'] == 'open']
+        spaces = set(opens) | {join(p, n) for oc, n in said for p in prefixes(oc.namespace)}
+        return any(x in lib and x != pubname(orig) for x in {htxt} | {join(o, htxt) for o in spaces})
+
     def _pin_edits(self, info, c, m, have, opens, body_end, taken):
         """A reference that meant one declaration in its module but would read ambiguously or
         differently in the carved file, where modules the original never imported sit side by
@@ -6086,6 +6109,9 @@ class Carver:
                         continue
                     out.append((a, b, '_root_.' + orig))
                     continue
+                if (orig == htxt or orig.endswith('.' + htxt)) and self._library_captures(htxt, orig, ns, opens, info, c):
+                    out.append((a, b, '_root_.' + pubname(orig)))
+                    continue
                 now, k2 = g.lean_hits(htxt, ns, opens, lambda n: pubname(n) in have and n not in own)
                 if k2 or not now or {pubname(n) for n in now} == {pubname(orig)}:
                     continue
@@ -6105,7 +6131,8 @@ class Carver:
                 continue
             now, k2 = g.lean_hits(tok, ns, opens, lambda n: pubname(n) in have and n not in own)
             if (k2 == 0 and now and {pubname(n) for n in now} != {pubname(src[0])}) or \
-                    self._alias_captures(tok, src[0], ns, opens, m, have):
+                    self._alias_captures(tok, src[0], ns, opens, m, have) or \
+                    self._library_captures(tok, src[0], ns, opens, info, c):
                 out.append((i['start'], i['end'], '_root_.' + pubname(src[0])))
         return out
 
@@ -6728,6 +6755,8 @@ def generate(g, plan, out, what=('bundles', 'stubs', 'pieces'), names=None, exte
 
     def put(path, txt, published=None):
         base = os.path.basename(path)
+        if published is None and getattr(g, 'library_hider', None):
+            txt = g.library_hider(txt)
         for pt in patches:
             if pt['literal_old'] in txt:
                 txt = txt.replace(pt['literal_old'], pt['literal_new'])
