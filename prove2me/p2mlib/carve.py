@@ -2471,14 +2471,24 @@ def import_closures(plan):
     memo = {}
 
     def clo(k):
-        if k not in memo:
-            c = {k}
-            for d in deps.get(k, ()):
-                c |= clo(d)
-            memo[k] = frozenset(c)
+        # a stack of its own, so that the plan's order does not matter and a cycle is named: q902's plan, merged from
+        # two parents, kept a stale statement on a parent's bundle, and the recursion only said 'maximum recursion
+        # depth exceeded' (1,225 verdicts missing from the outcome log)
+        todo, path = [k], set()
+        while todo:
+            x = todo[-1]
+            wait = [] if x in memo else [d for d in deps.get(x, ()) if d not in memo]
+            if wait:
+                path.add(x)
+                if path.intersection(wait):
+                    raise ValueError('import cycle through %s' % x)
+                todo.extend(wait)
+                continue
+            if x not in memo:
+                memo[x] = frozenset({x}.union(*(memo[d] for d in deps.get(x, ()))))
+            path.discard(x)
+            todo.pop()
         return memo[k]
-    for n in B:                      # in plan order (imports first), so the recursion stays shallow
-        clo('bundle:' + n)
     out = {k: clo(k) for k in deps}
     for n, p in (plan.get('pieces') or {}).items():
         c = {'piece:' + n}
@@ -5875,6 +5885,8 @@ class Carver:
                 ents = [(i['start'], i['end'], own[i['name']])]
             for a, b, n in ents:
                 if n in rename:
+                    if info.text_bytes[a:a + 1] == b'?' or info.text_bytes[a - 1:a] == b'?':
+                        continue        # a named hole `?left`: the entry is the term that fills it (q902)
                     if i['role'] == 'decl':
                         own[i['name']] = n
                     elif aliases and info.text_bytes[a:b].decode('utf-8', 'replace') in aliases:

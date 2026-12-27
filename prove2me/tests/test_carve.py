@@ -1453,6 +1453,24 @@ def test_a_recursive_declarations_self_calls_take_its_rename():
     assert edits == [(a, a + 7, 'rec_thm_oai'), (b2, b2 + 7, 'rec_thm_oai')]
 
 
+def test_a_named_hole_is_not_renamed_with_the_theorem_that_fills_it():
+    # q902 (2026-12-27): `refine ⟨x, ?left, …⟩` then `case left => refine c.cert …`: Lean records the theorem at the
+    # hole too, and the piece read `⟨x, cert_q895, …⟩`, "Unknown identifier"
+    from types import SimpleNamespace as NS
+    text = b'  refine \xe2\x9f\xa8?left, 1\xe2\x9f\xa9\n  case left => exact c.cert\n'
+    h, r = text.index(b'?left'), text.index(b'c.cert')
+    for lead in (0, 1):                 # the token with its question mark, or without
+        idents = [{'role': 'ref', 'name': 'left', 'start': h + lead, 'end': h + 5},
+                  {'role': 'ref', 'name': 'c.cert', 'start': r, 'end': r + 6}]
+        readings = {h + lead: C.Reading((), (h, h + 5), set(), [(h, h + 5, 'R.cert')]),
+                    r: C.Reading((), (r, r + 6), set(), [(r, r + 6, 'R.cert')])}
+        cv = C.Carver.__new__(C.Carver)
+        cv.g = NS(reading=lambda info, c, i: readings[i['start']])
+        cv._rename_text = lambda *args: []
+        edits = cv._rename_edits(NS(text_bytes=text), NS(idents=idents, resolved=[]), 'M', [], {'R.cert': 'cert_q895'})
+        assert edits == [(r + 2, r + 6, 'cert_q895')]
+
+
 def test_statement_suffixes_rename_single_statements(g, plan, tmp_path):
     # q151 (2026-11-02): 15 live universe-polymorphic statements could be neither proved (the verifier's
     # CoeT fallback) nor folded (the folded piece was 1.27 MB); they are published again at `Type` under
@@ -5944,3 +5962,15 @@ def test_generate_flattens_let_conclusions_in_statements_and_pieces(g, plan, tmp
     assert want and len(seen) == len(want)
     for f in res['files']:
         assert open(f).read().endswith('-- concl\n') == (f in want), f
+
+
+def test_import_closures_takes_a_plan_whose_bundles_are_not_listed_imports_first():
+    # q902 (2026-12-27): a plan merged from two parents had a cycle, reported as `maximum recursion depth exceeded`
+    n = 1500
+    plan = {'bundles': [{'name': 'B%d' % i, 'imports': ['B%d' % (i + 1)] if i + 1 < n else []} for i in range(n)],
+            'stubs': {}, 'pieces': {}}
+    out = C.import_closures(plan)
+    assert len(out['bundle:B0']) == 1500 and out['bundle:B1499'] == {'bundle:B1499'}
+    plan['bundles'][-1]['imports'] = ['B0']
+    with pytest.raises(ValueError, match='import cycle'):
+        C.import_closures(plan)
