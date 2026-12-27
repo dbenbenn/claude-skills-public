@@ -654,8 +654,8 @@ def last_component(text_bytes, a, b):
 
 READINGS_KEPT = 400000       # entries of Graph._readings
 GRAPH_MODULES = 1000         # from this many modules on, a built graph is kept on disk
-GRAPH_FOLDER = os.path.expanduser('~/.cache/p2m/graphs')
-GRAPHS_KEPT = 2              # the newest ones (q895, 5,642 modules: a few GB each)
+GRAPH_FOLDER = os.environ.get('P2M_GRAPHS') or os.path.expanduser('~/.cache/p2m/graphs')     # q904: a huge carve keeps its own
+GRAPHS_KEPT = 2              # the newest ones (q895, 5,642 modules: a few GB each), of all carves sharing the folder
 
 
 def mem_available():

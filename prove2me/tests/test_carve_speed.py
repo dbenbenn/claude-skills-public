@@ -590,3 +590,15 @@ def test_implicit_deps_walks_a_closure_once_for_the_same_bundle_material():
         assert dict(C.implicit_deps(g, ['u%d' % i], B)) == {'u%d' % i: {'simp'}}
     assert reads[0] < 500
     assert dict(C.implicit_deps(g, ['u1', chain[0]], {'c', 'simp'})) == {'u1': {'simp'}}      # other material: asked anew
+
+
+def test_a_carve_can_keep_its_graphs_in_a_folder_of_its_own(tmp_path):
+    """q904: GRAPHS_KEPT is 2 for the whole machine, so a 14 GB graph written by one carve removed the other carves' ones."""
+    import os
+    import subprocess
+    import sys
+    root = os.path.dirname(os.path.dirname(os.path.abspath(C.__file__)))
+    ask = lambda **e: subprocess.run([sys.executable, '-c', 'from p2mlib import carve; print(carve.GRAPH_FOLDER)'], cwd=root,
+                                     env={**{k: v for k, v in os.environ.items() if k != 'P2M_GRAPHS'}, **e}, capture_output=True, text=True).stdout.strip()
+    assert ask(P2M_GRAPHS=str(tmp_path)) == str(tmp_path)
+    assert ask().endswith('.cache/p2m/graphs')
