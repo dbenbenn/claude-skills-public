@@ -639,6 +639,7 @@ def test_a_forced_private_lemma_takes_the_local_definitions_of_its_statement_int
     """q904: seven private lemmas kept 2.5 MB pieces whole (definitions rest on them, and a bundle imports only a forced
     statement); forcing them failed: "its statement needs" the local definitions."""
     import copy
+    import dataclasses
     import os
     fix = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'lean_fixtures', 'carve')
     g = copy.copy(C.Graph.load(os.path.join(fix, 'decl_graph.jsonl'), fix))
@@ -648,6 +649,13 @@ def test_a_forced_private_lemma_takes_the_local_definitions_of_its_statement_int
                     cost=C.size_costs(g), bundle_prefix='LD', local_defs=True, promote_private=True)
     B = {k for b in p['bundles'] for k in b['nodes']}
     assert P + 'h0' in p['nodes'] and P + 'e0' in B and P + 'e1' not in B and C.check_plan(g, p) == []
+    # a statement that holds a hoisted proof: the proof goes along, as with a public lemma
+    g.nodes, g._quiet = dict(g.nodes), None
+    g.nodes[P + 'h0'] = dataclasses.replace(g.nodes[P + 'h0'], deps=set(), sig=set())
+    g.nodes[P + 'h1'] = dataclasses.replace(g.nodes[P + 'h1'], deps={P + 'h0'}, sig={P + 'h0'})
+    p = C.make_plan(g, ['CD.LocDef.useLoc'], [P + 'h1'], budget=10, piece_size=10**6, bundle_budget=10, bundle_size=10**6,
+                    cost=C.size_costs(g), bundle_prefix='LD', local_defs=True, promote_private=True)
+    assert P + 'h1' in p['nodes'] and P + 'h0' in {k for b in p['bundles'] for k in b['nodes']} and C.check_plan(g, p) == []
 
 
 def test_extra_roots_asks_what_is_available_instead_of_copying_it():

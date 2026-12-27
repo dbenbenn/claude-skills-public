@@ -2893,14 +2893,14 @@ def _plan_round(g, targets, forced=(), budget=60.0, piece_size=700_000, bundle_b
         if t not in g.nodes:
             raise CarveError('unknown target %s' % t)
     reach = g.closure(targets + forced)
-    # what a forced statement mentions is bundle material, a local definition too (q904)
+    # what a forced statement mentions is bundle material, a private one's local definitions and hoisted proofs too (q904)
     given = {d for t in targets + forced if g.nodes[t].theorem for d in g.nodes[t].sig}
     quiet = (g.quiet_private() - _shared_defs - given) if local_defs else set()
     seeds = {k for k in reach if not g.nodes[k].theorem and k not in quiet}
     for k in reach:
         if not (local_defs and g.nodes[k].private):
             seeds |= g.nodes[k].sig
-    seeds |= _shared_defs & reach
+    seeds |= given | (_shared_defs & reach)
     seeds |= {k for k in bundle_theorems if k in reach and k not in targets and k not in forced}
     pre = set()
     if prelude:
