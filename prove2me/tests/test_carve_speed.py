@@ -380,3 +380,68 @@ def test_the_implicit_index_leaves_out_quiet_definitions():
     names = C._implicit_index(g)[0]
     assert e0 not in names and names
     assert set(names) == {k for k, n in g.nodes.items() if n.attributed and not n.instance} - g.quiet_private()
+
+
+def _plain_spill(cands, roots, out, kids, bad, piece, size):
+    """What _best_spill computes, by two walks per candidate."""
+    def walk(xs, nxt):
+        seen, todo = set(), list(xs)
+        while todo:
+            y = todo.pop()
+            if y not in seen:
+                seen.add(y)
+                todo += nxt(y)
+        return seen
+    w, best = lambda ks: sum(size[k] for k in ks), None
+    for x, theorem in cands:
+        need = walk(roots(x), out)
+        if not need or any(bad(y) for y in need):
+            continue
+        gain = w((walk([x], kids) | need) & piece) - (w(need) if theorem else 0)
+        gain *= 4 if theorem else 1
+        if best is None or gain > best[0]:
+            best = (gain, need)
+    return best[1] if best and best[0] > 0 else None
+
+
+def test_the_best_spill_is_the_plain_definition():
+    rng, found = random.Random(3), 0
+    for _ in range(500):
+        n = rng.randint(1, 40)
+        deps = {i: set(rng.sample(range(i), min(i, rng.randint(0, 3)))) for i in range(n)}
+        size = {i: rng.randint(1, 50) for i in range(n)}
+        thm = {i: rng.random() < .5 for i in range(n)}
+        marked = {i for i in range(n) if rng.random() < .1}
+        kids = {i: [d for d in deps[i] if d not in marked] for i in range(n)}
+        piece, todo = set(), [n - 1]
+        while todo:
+            y = todo.pop()
+            if y not in piece:
+                piece.add(y)
+                todo += kids[y]
+        roots = {i: [d for d in deps[i] if rng.random() < .6] if thm[i] else [i] for i in range(n)}
+        cands = [(x, thm[x]) for x in sorted(piece) if x != n - 1]
+        args = (cands, roots.__getitem__, deps.__getitem__, kids.__getitem__, marked.__contains__, piece, size)
+        got = C._best_spill(cands, roots.__getitem__, deps.__getitem__, kids.__getitem__, marked.__contains__, piece,
+                            size.__getitem__)
+        assert got == _plain_spill(*args)
+        found += got is not None
+    assert found > 100
+
+
+def test_the_best_spill_walks_an_oversized_piece_once():
+    """q897's plan spent its time here: two closures walked per lemma of a piece of thousands of declarations."""
+    n, calls = 1500, [0]
+
+    def deps(i):
+        calls[0] += 1
+        return [i - 1] if i else []
+    got = C._best_spill([(x, False) for x in range(n)], lambda x: [x], deps, deps, lambda y: False, set(range(n)), lambda y: 1)
+    assert got == set(range(n)) and calls[0] <= 4 * n
+
+
+def test_the_best_spill_ends_on_a_graph_with_a_cycle():
+    deps = {'a': ['a', 'b'], 'b': ['c'], 'c': ['b'], 'n': ['a']}
+    got = C._best_spill([('a', False)], lambda x: [x], deps.__getitem__, deps.__getitem__, lambda y: False,
+                        {'n', 'a', 'b', 'c'}, lambda y: 1)
+    assert got == {'a', 'b', 'c'}

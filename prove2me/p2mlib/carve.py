@@ -2774,6 +2774,71 @@ def make_plan(g, targets, forced=(), budget=60.0, piece_size=700_000, bundle_bud
         shared |= more
 
 
+def _best_spill(cands, roots, out, kids, bad, piece, size):
+    """What an oversized piece hands to the bundles (make_plan's `local_defs`): of the candidates [(x, is it a
+    theorem)], in order, the first whose split takes most out of `piece`; the answer is the set its statement (a
+    definition: itself) needs, None if no split takes anything out. `roots(x)`: where that need starts; `out(y)`: what
+    y needs outside the bundles; `kids(y)`: what comes into a piece with y; `bad(y)`: y may not go to a bundle.
+
+    Both closures are worked out once per declaration, bottom-up, as bit masks: walked anew for each candidate they
+    were nearly all of q897's plan, whose pieces hold thousands of hoisted helpers."""
+    num, need, fresh, sizes = {}, {}, {}, []
+
+    def fill(tops, nxt, masks, leaf):
+        for t in tops:
+            if t in masks:
+                continue
+            stack, path = [(t, nxt(t) if not leaf(t) else ())], {t}     # path: a repaired graph may hold a cycle
+            while stack:
+                y, ds = stack[-1]
+                late = next((d for d in ds if d not in masks and d not in path), None)
+                if late is not None:
+                    stack.append((late, nxt(late) if not leaf(late) else ()))
+                    path.add(late)
+                    continue
+                stack.pop()
+                path.discard(y)
+                if y not in num:
+                    num[y] = len(sizes)
+                    sizes.append(size(y))
+                m = 1 << num[y]
+                for d in ds:
+                    m |= masks.get(d, 0)
+                masks[y] = m
+    start = {x: list(roots(x)) for x, _ in cands}
+    fill((r for x, _ in cands for r in start[x]), out, need, bad)
+    fill((x for x, _ in cands), kids, fresh, lambda y: False)
+    inside = refused = 0
+    for y, i in num.items():
+        inside |= (y in piece) << i
+        refused |= bool(bad(y)) << i
+    tables = []                                   # by byte of a mask: the size of each of its 256 subsets
+    for i in range(0, len(sizes), 8):
+        t = [0]
+        for w in sizes[i:i + 8]:
+            t += [v + w for v in t]
+        tables.append(t)
+
+    def weight(m):
+        return sum(t[b] for t, b in zip(tables, m.to_bytes(len(tables), 'little')) if b)
+    best = None
+    for x, theorem in cands:
+        m = 0
+        for r in start[x]:
+            m |= need[r]
+        if not m or m & refused:
+            continue
+        gain = weight((fresh[x] | m) & inside)
+        if theorem:
+            gain = 4 * (gain - weight(m))         # a statement takes its proof out as well, and its definitions are few
+        if best is None or gain > best[0]:
+            best = (gain, m)
+    if best is None or best[0] <= 0:
+        return None
+    names = list(num)
+    return {names[i] for i in _bits(best[1])}
+
+
 def _plan_round(g, targets, forced=(), budget=60.0, piece_size=700_000, bundle_budget=90.0,
               bundle_size=650_000, band_width=4.0, cost=None, frozen=None, bundle_prefix='Bundle',
               external_defs=None, statement_suffix='', external=(), chunker='bands', pinned=None,
@@ -2970,26 +3035,19 @@ def _plan_round(g, targets, forced=(), budget=60.0, piece_size=700_000, bundle_b
         """Make a split of the oversized piece s of n possible: the local definitions the statement of one of
         its lemmas needs become bundle material, the lemma being the one whose statement then takes most out
         of the piece; with none, the largest definition that stands without a published statement."""
-        def rest(xs):
-            return {x for x in g.closure(xs, stop=b_or_ext) if x not in b_or_ext}
-        best = None
-        for x in sorted(s):
+        def cand(x):
             nd = g.nodes[x]
-            if x == n or x in nodes or x in excluded or nd.theorem and (
-                    x in renames or not ascii_ok(x) or instance_command(g, x) or max_only_universes(g, x)):
-                continue
-            need = rest(nd.sig) if nd.theorem else rest([x])
-            if not need or need & nodes or any(g.nodes[y].sorry for y in need):
-                continue
-            gain = psize((fresh(x) | need) & s) - (psize(need) if nd.theorem else 0)
-            if nd.theorem:
-                gain *= 4                 # a statement takes its proof out as well, and its definitions are few
-            if best is None or gain > best[0]:
-                best = (gain, need)
-        if best is None or best[0] <= 0:
+            return not (x == n or x in nodes or x in excluded or nd.theorem and (
+                x in renames or not ascii_ok(x) or instance_command(g, x) or max_only_universes(g, x)))
+        out = lambda y: [d for d in g.nodes[y].deps if d not in b_or_ext]
+        need = _best_spill([(x, g.nodes[x].theorem) for x in sorted(s) if cand(x)],
+                           lambda x: [d for d in g.nodes[x].sig if d not in b_or_ext] if g.nodes[x].theorem else [x],
+                           out, lambda y: [d for d in kids[y] if d not in nodes and d not in spilled],
+                           lambda y: y in nodes or g.nodes[y].sorry, s, lambda y: g.nodes[y].size)
+        if need is None:
             return False
-        spilled.update(best[1])
-        b_or_ext.update(best[1])
+        spilled.update(need)
+        b_or_ext.update(need)
         return True
 
     def mods(s):
