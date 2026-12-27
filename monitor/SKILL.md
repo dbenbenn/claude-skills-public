@@ -350,6 +350,8 @@ there. Glance row 2 (8-column grid): load, swap and disk as stacked mini tiles w
 chart, and the 7-day quota as a wide chart (`quotaChart(..., small)`) with its reset markers. Since 2026-12-04 (dbenbenn) the quota chart shares the glance cursor (sync key `glance`, matched by time, so
 hovering a 3 h chart marks that moment on the quota chart and the reverse) and has a key line with the time and the value in force
 then (`agents.js` `quotaKey`; "—" right of now, where the chart runs on to the next reset).
+Since 2026-12-27 (dbenbenn) it also draws a **pace line**: dashed, `--series-2`, even use over each window (0% as it opens, 100% at
+its reset), with its value at the cursor (or now) in the key, so the 7-day line above the dashes means use is ahead of pace.
 
 Later on 2026-12-02 (dbenbenn): the Quota card is gone (the glance chart replaced it; its source and any endpoint
 error are the glance tile's tooltip), the Disk card moved to the System page (now "System and disk"; the glance

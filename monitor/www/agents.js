@@ -216,6 +216,9 @@ function quotaChart(id, col, spanSecs, title, small){   // small: the glance til
   const newest = rows[rows.length-1], resetCol = col + 1;
   const resets = [...new Set(q.map(r => r[resetCol]))].filter(t => t != null && t > now - spanSecs);
   const next = newest[resetCol];
+  // the pace line: even use over each window, 0% as it opens to 100% at its reset
+  const win = col === 1 ? 5 * 3600 : 7 * 86400, allResets = [...new Set(q.map(r => r[resetCol]))].filter(t => t != null).sort((a, b) => a - b);
+  const pace = t => { const r = allResets.find(x => x >= t); return r == null || t < r - win ? null : (t - (r - win)) / win * 100; };
   const xmax = Math.max(now, next), xmin = xmax - spanSecs;
   const xs = rows.map(r => r[0]), ys = rows.map(r => r[col]);
   // carry the latest value to now, or end on a gap (legend "—") once the window stopped being reported
@@ -235,27 +238,34 @@ function quotaChart(id, col, spanSecs, title, small){   // small: the glance til
              {label: title, stroke: css('--series-1'), fill: css('--series-1') + '22', width: 2, paths: uPlot.paths.stepped({align: 1}),
               // not hovering: the latest sample, as the other charts show
               value: (u, v, si, idx) => { const r = idx == null ? u.data[1][lastIdx(u)] : v; return r == null ? '—' : r.toFixed(1) + '%'; }}],
-    hooks: {setCursor: small ? [u => quotaKey(id, u, xs, ys)] : [], draw: [u => {         // reset markers: solid for past resets, dashed for the coming one
-      const c = u.ctx; c.save(); c.lineWidth = 1; c.strokeStyle = css('--text-muted'); c.fillStyle = css('--text-muted'); c.font = '11px system-ui';
+    hooks: {setCursor: small ? [u => quotaKey(id, u, xs, ys, pace)] : [], draw: [u => {         // the pace line, then reset markers: solid for past resets, dashed for the coming one
+      const c = u.ctx; c.save();
+      c.beginPath(); c.rect(u.bbox.left, u.bbox.top, u.bbox.width, u.bbox.height); c.clip();
+      c.lineWidth = 1.5 * devicePixelRatio; c.strokeStyle = css('--series-2'); c.setLineDash([5 * devicePixelRatio, 4 * devicePixelRatio]);
+      for (const r of allResets) { if (r <= xmin || r - win >= xmax) continue;
+        c.beginPath(); c.moveTo(u.valToPos(r - win, 'x', true), u.valToPos(0, 'y', true)); c.lineTo(u.valToPos(r, 'x', true), u.valToPos(100, 'y', true)); c.stroke(); }
+      c.setLineDash([]); c.lineWidth = 1; c.strokeStyle = css('--text-muted'); c.fillStyle = css('--text-muted'); c.font = '11px system-ui';
       for (const t of resets) { const x = Math.round(u.valToPos(t, 'x', true)); if (x < u.bbox.left || x > u.bbox.left + u.bbox.width) continue;
         c.setLineDash(t === next ? [4, 4] : []); c.beginPath(); c.moveTo(x, u.bbox.top); c.lineTo(x, u.bbox.top + u.bbox.height); c.stroke();
         c.setLineDash([]); c.textAlign = x > u.bbox.left + u.bbox.width - 60 ? 'right' : 'left'; c.fillText('reset', x + (c.textAlign === 'left' ? 4 : -4), u.bbox.top + 12); }
       c.restore(); }]},
   };
   quotaCharts[id] = new uPlot(opts, [xs, ys], el);
-  if (small) quotaKey(id, quotaCharts[id], xs, ys);
+  if (small) quotaKey(id, quotaCharts[id], xs, ys, pace);
 }
 
 // the glance quota tile's key: the time under the cursor and the step value in force then (the latest when not hovering)
-function quotaKey(id, u, xs, ys){
+function quotaKey(id, u, xs, ys, pace){
   const k = document.getElementById(id.replace(/^gc-/, 'gk-'));
   if (!k) return;
   const left = u.cursor.left, t = left == null || left < 0 ? null : u.posToVal(left, 'x');
   let j = xs.length - 1;
   if (t != null) { while (j > 0 && xs[j] > t) j--; if (xs[j] > t) j = -1; }
   const v = j >= 0 && !(t > xs[xs.length - 1]) ? ys[j] : null;   // right of now (up to the next reset) has no value yet
+  const pv = pace ? pace(t == null ? xs[xs.length - 1] : t) : null;   // the pace runs on to the next reset
   k.innerHTML = `<span class="gkt">${t == null ? 'latest' : esc(fmtAt(t))}</span>` +
-    `<span><i style="background:var(--series-1)"></i>7-day <b class="vn">${v == null ? '—' : v.toFixed(1) + '%'}</b></span>`;
+    `<span><i style="background:var(--series-1)"></i>7-day <b class="vn">${v == null ? '—' : v.toFixed(1) + '%'}</b></span>` +
+    `<span title="Even use over the window: 0% as it opens, 100% at the reset"><i class="dash" style="color:var(--series-2)"></i>pace <b class="vn">${pv == null ? '—' : pv.toFixed(1) + '%'}</b></span>`;
 }
 
 function drawQuota(){

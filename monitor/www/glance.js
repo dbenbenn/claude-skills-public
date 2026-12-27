@@ -128,7 +128,7 @@ function drawGlance(){
   if (typeof quotaChart === 'function') quotaChart('gc-quota', 3, 7 * 86400, '7-day window', true);
   // where the numbers come from (the Quota card said so until it was dropped, 2026-12-02)
   const qq = last.quota || {};
-  $id('gt-quota').title = qq.source === 'api' ? `From the subscription usage endpoint, polled every 5 min (last poll ${ago(Math.round(now - qq.api_t))}). Solid lines: past resets; dashed: the next`
+  $id('gt-quota').title = qq.source === 'api' ? `From the subscription usage endpoint, polled every 5 min (last poll ${ago(Math.round(now - qq.api_t))}). Dashed diagonal: the pace of even use over the window. Solid lines: past resets; dashed: the next`
     : `From the newest rate-limit record in the agents' transcripts` + (qq.api_error ? `; the usage endpoint is failing: ${qq.api_error}` : '');
 }
 
