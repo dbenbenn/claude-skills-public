@@ -3618,7 +3618,7 @@ def test_make_plan_builds_the_available_name_set_once():
     # oaiq-098 (PlanarPacking, 564k declarations): `ok_node` rebuilt `B | set(ext)` on every call, an O(|B|)
     # union inside the promotion loop, and `plan` ran for over 5 hours. The set is built once, outside it.
     import inspect
-    src = inspect.getsource(C.make_plan)
+    src = inspect.getsource(C._plan_round)
     inner = src[src.index('def ok_node'):src.index('def fresh')]
     assert 'B | set(ext)' not in inner and '| set(' not in inner
 
@@ -3806,7 +3806,7 @@ def test_make_plan_computes_each_pieces_bundle_closure_once():
     # oaiq-098: `{k for k in B if bidx[k] in _bundle_closure(bimp, bks)}` ran the closure once per element of B
     # (564k) for every statement; `plan` then ran for hours. The closure is computed once per piece.
     import inspect
-    src = inspect.getsource(C.make_plan)
+    src = inspect.getsource(C._plan_round)
     assert 'in _bundle_closure(' not in src
 
 

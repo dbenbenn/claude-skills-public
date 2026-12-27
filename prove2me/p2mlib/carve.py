@@ -1811,8 +1811,11 @@ class Graph:
             last[nd.module] = max(last.get(nd.module, -1), nd.cmd)
         for m in last:
             mask |= self.closure_mask[m] & ~(1 << self.mod_index[m] if before else 0)
-        cand = [k for k, nd in self.nodes.items()
-                if (nd.instance or nd.attributed) and k not in have and k not in skip
+        got = self.__dict__.get('_silent')        # once per graph: planning asks for every piece
+        if got is None or got[0] is not self.nodes or got[1] != len(self.nodes):
+            got = self._silent = (self.nodes, len(self.nodes),
+                                  [(k, nd) for k, nd in self.nodes.items() if nd.instance or nd.attributed])
+        cand = [k for k, nd in got[2] if k not in have and k not in skip
                 and (mask >> self.mod_index[nd.module] & 1 or nd.cmd < last.get(nd.module, -1))]
         added, changed = set(), True
         while changed:
@@ -2696,7 +2699,7 @@ def make_plan(g, targets, forced=(), budget=60.0, piece_size=700_000, bundle_bud
               external_defs=None, statement_suffix='', external=(), chunker='bands', pinned=None,
               bundles_import_statements=True, promote_private=(), bundle_theorems=(),
               promote_shared=False, closure_slack=None, exclude=(), prelude=(), piece_modules=None,
-              local_defs=False, _shared_defs=frozenset()):
+              local_defs=False):
     """The split: bundles, nodes (published statements) and each node's piece.
 
     - Bundle material B: every reachable non-theorem, what reachable statements need, their
@@ -2758,6 +2761,25 @@ def make_plan(g, targets, forced=(), budget=60.0, piece_size=700_000, bundle_bud
       When a piece is over `piece_size` and nothing in it can be a statement, the local definitions that one
       of its lemmas' statements needs become bundle material (`_shared_defs`) and the plan is made again."""
     args = dict(locals())
+    shared = frozenset()
+    while True:
+        # a round of its own each time: nested in the one before, every round's sets stayed in memory (q897: 62 GB)
+        plan, more = _plan_round(_shared_defs=shared, **args)
+        if plan is not None:
+            return plan
+        if more <= shared:
+            raise CarveError('planning goes round in circles: an oversized piece hands over nothing new')
+        shared |= more
+
+
+def _plan_round(g, targets, forced=(), budget=60.0, piece_size=700_000, bundle_budget=90.0,
+              bundle_size=650_000, band_width=4.0, cost=None, frozen=None, bundle_prefix='Bundle',
+              external_defs=None, statement_suffix='', external=(), chunker='bands', pinned=None,
+              bundles_import_statements=True, promote_private=(), bundle_theorems=(),
+              promote_shared=False, closure_slack=None, exclude=(), prelude=(), piece_modules=None,
+              local_defs=False, _shared_defs=frozenset()):
+    """One round of make_plan: (the plan, None), or (None, the local definitions an oversized piece hands to the
+    bundles), and the plan is then made again with those as `_shared_defs`."""
     cost = cost if cost is not None else size_costs(g)
     targets, forced = list(targets), list(forced)
     for t in targets + forced:
@@ -3022,8 +3044,7 @@ def make_plan(g, targets, forced=(), budget=60.0, piece_size=700_000, bundle_bud
         nodes.update(set(targets) | set(forced) | shared)
         over = promote()
     if spilled:
-        args['_shared_defs'] = _shared_defs | {k for k in spilled if k in quiet}
-        return make_plan(**args)
+        return None, frozenset(k for k in spilled if k in quiet)
     if chunker == 'schedule':
         chunks = chunk_bundles_schedule(g, B, cost, bundle_budget, bundle_size, fz_chunks + pin_chunks, extra)
     elif chunker == 'closure':
@@ -3115,7 +3136,7 @@ def make_plan(g, targets, forced=(), budget=60.0, piece_size=700_000, bundle_bud
     if stmts:
         for n in resolve_piece_cycles(g, plan):
             plan['pieces'][n]['cost'] = round(pcost(set(plan['pieces'][n]['keep'])), 2)
-    return plan
+    return plan, None
 
 
 def import_prelude(plan, pre):

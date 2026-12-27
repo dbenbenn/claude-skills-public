@@ -318,3 +318,51 @@ def test_planning_keeps_no_closure_per_theorem():
         tracemalloc.stop()
     assert len(P['pieces']['CD.main']['keep']) >= 2001
     assert peak < 30e6, peak
+
+
+def test_a_plan_made_again_after_a_spill_does_not_nest(monkeypatch):
+    """`local_defs` makes the plan again when an oversized piece hands definitions to the bundles. The new round ran
+    inside the old one, so every round's sets stayed in memory: q897's plan was killed at 62 GB."""
+    import copy
+    import os
+    import sys
+    fix = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'lean_fixtures', 'carve')
+    g = copy.copy(C.Graph.load(os.path.join(fix, 'decl_graph.jsonl'), fix))
+    g.nodes = dict(g.nodes)
+    h0 = '_private.CarveDev.LocDef.0.CD.LocDef.h0'
+    monkeypatch.setattr(g.nodes[h0], 'size', 10**6)
+    depth = []
+
+    def rounds():
+        f, n = sys._getframe(2), 0
+        while f:
+            n += 'fz_chunks' in f.f_code.co_varnames + f.f_code.co_cellvars
+            f = f.f_back
+        return n
+    closure = C.Graph.closure
+    monkeypatch.setattr(C.Graph, 'closure', lambda self, *a, **k: (depth.append(rounds()), closure(self, *a, **k))[1])
+    p = C.make_plan(g, ['CD.LocDef.useLoc', 'CD.LocDef.usePub'], budget=10**6, piece_size=10**6 + 20, bundle_budget=10,
+                    bundle_size=10**6, cost=C.size_costs(g), bundle_prefix='LD', local_defs=True, promote_private=True)
+    assert h0 in p['nodes']
+    assert max(depth) == 1
+
+
+def test_extra_roots_reads_the_whole_graph_once():
+    """Planning asks for a piece's silent instances and simp lemmas once per piece, and each time went through every
+    node (q897: 1.5 million) to find the instances and attributed ones."""
+    import copy
+    import os
+    fix = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'lean_fixtures', 'carve')
+    g = copy.copy(C.Graph.load(os.path.join(fix, 'decl_graph.jsonl'), fix))
+    scans = [0]
+
+    class Counted(dict):
+        def items(self):
+            scans[0] += 1
+            return dict.items(self)
+    g.nodes = Counted(g.nodes)
+    keep = {'CD.main'}
+    first = g.extra_roots(keep, set(g.nodes))
+    for _ in range(5):
+        assert g.extra_roots(keep, set(g.nodes)) == first
+    assert scans[0] <= 1
