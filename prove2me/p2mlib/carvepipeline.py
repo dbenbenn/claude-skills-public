@@ -1896,6 +1896,19 @@ class Pipeline:
         os.makedirs(os.path.dirname(self.gen_base_path()), exist_ok=True)
         json.dump(base, open(self.gen_base_path(), 'w'))
 
+    def gen_stands(self, plan_hash):
+        """split-piece or rekeep generated exactly the files the new plan changes: `gen` stands for it, and so does
+        what added patch rows are compared with (q904 2026-12-28: work/gen_base.json kept the old plan, and the next
+        patch row would have generated 7,482 files again)."""
+        g = self.state['steps'].get('gen')
+        if g and 'in' in g:
+            g['in']['plan'] = plan_hash
+            had = _load_json(self.gen_base_path())
+            if had and 'plan' in (had.get('inputs') or {}):
+                had['inputs']['plan'] = plan_hash
+                had['config'] = self.gen_base()['config']       # a split adds its statements to `forced`
+                self.save_gen_base(had)
+
     def add_patches(self, base):
         """Only rows added to the patches file since `gen` ran (work/gen_base.json): apply them to the files
         (p2mlib.patchout) and return True. False: `carve.py gen` has to run. Deleting gen_base.json forces that."""
@@ -2893,10 +2906,7 @@ class Pipeline:
             a['template_forced'] = sorted(set(a.get('template_forced') or ()) | set(new_all))
         cfg = self.apply_auto(self.read_config() or {})
         json.dump(cfg, open(os.path.join(self.d, 'config.json'), 'w'), indent=1)
-        g = self.state['steps'].get('gen')
-        if g and 'in' in g:
-            # split-piece generated exactly the files that changed: gen stands for the new plan
-            g['in']['plan'] = hash_paths([self.work_paths(cfg)[1]])
+        self.gen_stands(hash_paths([self.work_paths(cfg)[1]]))
         self.invalidate('names')
         self.restart = True
         self.save()
@@ -2962,10 +2972,7 @@ class Pipeline:
             tmp = got[4] + '.rekeep.tmp'
             json.dump(times, open(tmp, 'w'), indent=1)
             os.replace(tmp, got[4])
-        g = self.state['steps'].get('gen')
-        if g and 'in' in g:
-            # rekeep generated exactly the pieces that changed: gen stands for the new plan
-            g['in']['plan'] = self.state['rekeep_plan']
+        self.gen_stands(self.state['rekeep_plan'])
         self.state.setdefault('rekept', {})[_now()] = len(changed)
         self.invalidate('names')
         self.restart = True

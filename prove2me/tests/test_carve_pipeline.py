@@ -3174,6 +3174,10 @@ def test_unmeasured_pieces_are_rederived_against_the_statements_once_per_plan(en
     assert not [c for c in calls(env) if c.get('tool') == 'carve' and c['argv'][0] == 'split-piece']
     st = json.load(open(env.dir / 'pipeline_state.json'))
     assert st.get('rekeep_plan') and sum(st['rekept'].values()) == 1
+    # what added patch rows are compared with stands for the new plan too: else the next row meant a full gen (q904:
+    # 20 pieces re-derived, and one patch row would have cost hours)
+    gb = json.load(open(env.dir / 'work' / 'gen_base.json'))
+    assert gb['inputs']['plan'] == st['steps']['gen']['in']['plan']
     # the plan it left is not asked about again: later steps of the same plan skip the call
     n = len(rk)
     r = run(env, *ARGS_NEW, '--publish')
