@@ -68,7 +68,10 @@ the run (q149/oaiq-106).
 Each record also holds rss_mib, the run's own peak memory (os.wait4; run_lean): carve_pipeline holds a piece over
 PIECE_RSS_LIMIT back and splits it (q153 2026-11-08: the verifier's workers kill files peaking over ~7 GiB, and
 `import Mathlib` alone takes 6.5). A cached piece record without it, of RSS_REMEASURE_SECS or more, is measured
-again unless the verifier accepted the piece (publish/run_state.json). --jobs N measures the items of each wave N
+again unless the verifier accepted the piece (publish/run_state.json). With pipeline.json `bundle_rss_limit` rss_mib is
+max(that peak, peak private + peak mapped memory) and the parts are recorded (rss_maxrss_mib, rss_private_mib, rss_mapped_mib): a
+machine short of memory drops mapped pages, and the plain peak reads too low (leanpeak); a cached record without them is
+measured again. --jobs N measures the items of each wave N
 at a time (nothing imports a piece; the lean-cap wrapper queues the Lean runs); everything else stays in order,
 but for the bundles and statements whose imports --take-oleans supplied.
 
@@ -301,6 +304,8 @@ def read_text_deps(path):
 
 class Measure:
     jobs = 1        # --jobs: items of one wave measured at once (none rests on another); Lean's own cap queues them
+    full_peaks = False   # pipeline.json `bundle_rss_limit` is set: the peak ru_maxrss gives, too low on a machine short of
+                         # memory, will not do; run_lean samples private and mapped memory (leanpeak)
 
     def __init__(self, cfg_path, d=None):
         self.cfg = CLI.load_config(cfg_path)
@@ -327,6 +332,7 @@ class Measure:
         self.edge_dir = os.path.join(self.d, 'edge')
         self.ahead = load_json(os.path.join(self.d, 'ahead.json'), {})
         self.allow_false = False
+        self.full_peaks = bool(load_json(os.path.join(self.d, 'pipeline.json'), {}).get('bundle_rss_limit'))
 
     def env(self):
         lp = subprocess.run(['lake', 'env', 'printenv', 'LEAN_PATH'], cwd=self.lean_ws,
@@ -352,7 +358,8 @@ class Measure:
             new = out + '.new' if keep else out
             args += ['-R', self.stage, '-o', new + '.olean', '-i', new + '.ilean']
         with self.unlocked():
-            rc, o, cpu, rss = run_lean(args + [path], self.lean_ws, env)
+            peaks = {} if self.full_peaks else None
+            rc, o, cpu, rss = run_lean(args + [path], self.lean_ws, env, **({} if peaks is None else {'peaks': peaks}))
         if module and keep:
             for ext in ('.olean', '.ilean'):
                 if rc == 0 and os.path.exists(new + ext):
@@ -362,7 +369,8 @@ class Measure:
                         if os.path.exists(x):
                             os.remove(x)
         errs = [l for l in o.split('\n') if ': error' in l] or ([o[-1500:]] if rc else [])
-        return {'secs': round(cpu, 1), 'rss_mib': rss, 'ok': rc == 0 and not errs, 'errors': errs[:8],
+        parts = {} if peaks is None else {'rss_%s_mib' % k: v for k, v in sorted(peaks.items())}
+        return {'secs': round(cpu, 1), 'rss_mib': rss, **parts, 'ok': rc == 0 and not errs, 'errors': errs[:8],
                 'axioms': [l for l in o.split('\n') if 'depends on axioms' in l]}, o
 
     # -- parallel items: one lock serializes everything but the Lean runs themselves (run() lets it go)
@@ -425,16 +433,22 @@ class Measure:
 
     def needs_rss(self, item, old):
         """Is a cached piece from before peak memory was recorded to be measured again? (A bundle or statement
-        is frozen once published; a fast piece cannot be near the verifier's memory.)"""
+        is frozen once published; a fast piece cannot be near the verifier's memory.) With `bundle_rss_limit`, every
+        item whose record has no sampled memory, unless the verifier accepted it."""
+        if self.full_peaks and 'rss_private_mib' not in old:
+            return item not in self.live_items()
         return (item.startswith('piece:') and 'rss_mib' not in old and (old.get('secs') or 0) >= RSS_REMEASURE_SECS
                 and item not in self.live_pieces())
 
     def live_pieces(self):
-        """The pieces the verifier accepted (publish/run_state.json `live`): their peak no longer matters."""
+        return {x for x in self.live_items() if x.startswith('piece:')}
+
+    def live_items(self):
+        """The items the verifier accepted (publish/run_state.json `live`): their peak no longer matters."""
         if '_live' not in self.__dict__:
             try:
                 st = json.load(open(os.path.join(self.d, 'publish', 'run_state.json')))
-                self._live = {x for x, v in st.items() if x.startswith('piece:') and v.get('state') == 'live'}
+                self._live = {x for x, v in st.items() if v.get('state') == 'live'}
             except (OSError, ValueError):
                 self._live = set()
         return self._live

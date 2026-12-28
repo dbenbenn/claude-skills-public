@@ -22,6 +22,7 @@ if 'SLOW' in src:
 for d in os.environ['LEAN_PATH'].split(':'):
     p = os.path.join(d, 'Definitions', 'Def_B.olean')
     if os.path.exists(p): print('B is', open(p).read())
+if 'BIG' in src: b = bytearray(200 * 2 ** 20); time.sleep(1)
 if 'FAIL' in src: print('x.lean:1:0: error: no'); sys.exit(1)
 if '-o' in sys.argv: open(sys.argv[sys.argv.index('-o') + 1], 'w').write('compiled ' + src)
 ''' % sys.executable
@@ -85,6 +86,18 @@ def test_a_clean_compile_comes_from_the_other_machine_with_its_closure_sent_once
     first = r['log']['sent']
     r = rig('import Definitions.Def_B\nok 2')
     assert not r['here'] and r['log']['sent'] == len('import Definitions.Def_B\nok 2') < first
+
+
+def test_the_other_machine_samples_the_memory_too_when_asked(rig):
+    env = dict(os.environ, LEAN_PATH='%s:%s' % (rig.carve / 'olean', rig.ws / '.lake/packages/mathlib/.lake/build/lib/lean'))
+    f = rig.carve / 'M.lean'
+    f.write_text('import Definitions.Def_B\nok BIG')
+    rc, out, _, rss = L.run_lean(['lean', '-j1', str(f)], str(rig.ws), env)
+    peaks = {}
+    rc2, out2, _, full = L.run_lean(['lean', '-j1', str(f)], str(rig.ws), env, peaks=peaks)
+    assert rc == rc2 == 0 and 'ran here' not in out + out2
+    assert peaks['private'] >= 200 and peaks['mapped'] > 0 and peaks['maxrss'] >= 200
+    assert full == max(peaks['maxrss'], peaks['private'] + peaks['mapped'])
 
 
 def test_a_tool_run_on_a_compiled_module_goes_there_too(rig):

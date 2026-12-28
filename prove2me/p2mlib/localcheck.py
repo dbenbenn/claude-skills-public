@@ -34,8 +34,9 @@ import re
 import shutil
 import subprocess
 import tempfile
+import threading
 
-from . import remotelean
+from . import leanpeak, remotelean
 
 IMPORT = re.compile(r'^import (\S+)\s*$', re.M)
 
@@ -124,21 +125,40 @@ def as_module(path):
         shutil.rmtree(d, ignore_errors=True)
 
 
-def run_lean(args, cwd, env=None):
+def run_lean(args, cwd, env=None, peaks=None):
     """(returncode, output, CPU seconds, peak RSS in MiB) of one process, from its own rusage (os.wait4).
     RUSAGE_CHILDREN's ru_maxrss is the largest child of this process so far, so it cannot give one run's
     peak. The lean-cap wrapper execs the real Lean (through `systemd-run --scope`, which execs too), so the
     process waited for is Lean itself.
     With a second machine configured (remotelean), a plain `lean` call may be answered from there: only a clean,
-    clearly fast compile, its seconds scaled to this machine's."""
-    r = remotelean.try_run(args, cwd, env)
+    clearly fast compile, its seconds scaled to this machine's.
+    `peaks`, a dict: also sample the run's memory (leanpeak) into it, `private`, `mapped` and `maxrss` (MiB), and return
+    max(maxrss, private + mapped), which a machine short of memory does not lower (q685)."""
+    r = remotelean.try_run(args, cwd, env) if peaks is None else remotelean.try_run(args, cwd, env, peaks)
     if r is not None:
         return r
     with tempfile.TemporaryFile() as out, tempfile.TemporaryFile() as err:
         p = subprocess.Popen(args, cwd=cwd, env=env, stdout=out, stderr=err)
-        _, status, ru = os.wait4(p.pid, 0)
+        stop = threading.Event()
+        if peaks is not None:
+            t = threading.Thread(target=leanpeak.watch, args=(p.pid, stop, peaks), daemon=True)
+            t.start()
+        try:
+            _, status, ru = os.wait4(p.pid, 0)
+        finally:
+            stop.set()
         p.returncode = os.waitstatus_to_exitcode(status)
+        if peaks is not None:
+            t.join()
         out.seek(0)
         err.seek(0)
         o = out.read().decode('utf-8', 'replace') + err.read().decode('utf-8', 'replace')
-    return p.returncode, o, ru.ru_utime + ru.ru_stime, ru.ru_maxrss // 1024
+    rss = ru.ru_maxrss // 1024
+    if peaks is not None:
+        rss = full_peak(peaks, rss)
+    return p.returncode, o, ru.ru_utime + ru.ru_stime, rss
+
+
+def full_peak(peaks, maxrss):
+    peaks['maxrss'] = maxrss
+    return max(maxrss, peaks.get('private', 0) + peaks.get('mapped', 0))

@@ -3913,7 +3913,7 @@ def _bundle_rss(env, **rss):
     for f in ('times.json', 'times.orig.json'):
         t = json.load(open(work / f))
         for n, r in rss.items():
-            t['bundle:' + n] = _tm(20, r) if r else _t(20)
+            t['bundle:' + n] = dict(_tm(20, r), rss_private_mib=r - 5000) if r else _t(20)
         (work / f).write_text(json.dumps(t))
 
 
@@ -3990,8 +3990,12 @@ def test_the_publishing_steps_judge_bundle_memory_themselves(tmp_path, monkeypat
     p.mark_publishing = marked.append
     p.publisher_running = lambda: False
     call = p.publish_early_now if step == 'publish_early' else p.step_publish
-    p.calibrate_inputs = lambda: ({}, _plan({'B': 5}), {'bundle:B': _tm(5, 9500)}, [], None)
+    p.calibrate_inputs = lambda: ({}, _plan({'B': 5}), {'bundle:B': dict(_tm(5, 9500), rss_private_mib=4000)}, [], None)
     with pytest.raises(CP.StepFailed, match="step '%s'.*\n.*bundle:B peaks at 9500" % step):
+        call()
+    # a record from before the limit was set: its peak may read too low, so it is no figure, even under the limit
+    p.calibrate_inputs = lambda: ({}, _plan({'B': 5}), {'bundle:B': _tm(5, 7000)}, [], None)
+    with pytest.raises(CP.StepFailed, match='no memory figure: bundle:B'):
         call()
     p.calibrate_inputs = lambda: None                           # nothing measured at all
     with pytest.raises(CP.StepFailed, match='nothing was measured'):

@@ -242,6 +242,59 @@ def test_run_lean_reports_this_process_own_peak_memory(tmp_path):
     assert rc == 3 and 'e' in out
 
 
+# maps 400 MiB of a file, drops the pages, then allocates 400 MiB: what a Lean run looks like when the machine is short of memory
+DROPPED = '''import mmap, sys, time
+f = open(sys.argv[1], "r+b"); m = mmap.mmap(f.fileno(), 0, prot=mmap.PROT_READ, flags=mmap.MAP_PRIVATE)
+n = sum(m[i] for i in range(0, len(m), 4096)); time.sleep(1); m.madvise(mmap.MADV_DONTNEED)
+b = bytearray(400 * 2**20); time.sleep(1); print("done")'''
+
+
+def test_run_lean_with_peaks_counts_mapped_pages_the_kernel_dropped(tmp_path):
+    # q685 (2026-12-28): 62 of 5,890 modules peaked 200 to 2,760 MiB too low by ru_maxrss
+    import sys as _sys
+    import carve_measure as M
+    big = tmp_path / 'big.olean'
+    big.write_bytes(b'x' * (400 * 2**20))
+    args = [_sys.executable, '-c', DROPPED, str(big)]
+    rc, out, _, plain = M.run_lean(args, str(tmp_path), dict(os.environ))
+    peaks = {}
+    rc2, out2, _, full = M.run_lean(args, str(tmp_path), dict(os.environ), peaks=peaks)
+    assert (rc, rc2, out, out2) == (0, 0, 'done\n', 'done\n')
+    assert peaks['private'] >= 400 and peaks['mapped'] >= 400
+    assert full == peaks['private'] + peaks['mapped'] >= 800 and full >= peaks['maxrss'] + 150
+    assert plain < full - 150                                    # without `peaks` nothing changes
+    # below a wrapper that stays the parent (`lake env lean`): the child is the one measured
+    peaks = {}
+    M.run_lean([_sys.executable, '-c', 'import subprocess, sys; subprocess.run(sys.argv[1:])', *args], str(tmp_path),
+               dict(os.environ), peaks=peaks)
+    assert peaks['private'] >= 400 and peaks['mapped'] >= 400
+
+
+def test_the_memory_parts_are_recorded_only_with_a_bundle_limit(tmp_path, monkeypatch):
+    M, m = _obj(tmp_path, {'bundles': [], 'pieces': {'P': {}}, 'stubs': {}})
+    (tmp_path / 'P.lean').write_text('')
+
+    def lean(args, cwd, env=None, **kw):
+        if kw:
+            kw['peaks'].update(private=5615, mapped=8091, maxrss=11778)
+        return 0, '', 177.0, 13706 if kw else 11778
+    monkeypatch.setattr(M, 'run_lean', lean)
+    r = m.run(str(tmp_path / 'P.lean'), None, {})[0]
+    assert r['rss_mib'] == 11778 and not [k for k in r if k.startswith('rss_') and k != 'rss_mib']
+    old = dict(r, key='k')
+    assert not m.needs_rss('bundle:B', old) and not m.needs_rss('piece:P', old)
+    m.full_peaks = True
+    r = m.run(str(tmp_path / 'P.lean'), None, {})[0]
+    assert (r['rss_mib'], r['rss_private_mib'], r['rss_mapped_mib'], r['rss_maxrss_mib']) == (13706, 5615, 8091, 11778)
+    # records from before the limit was set are measured again, unless the verifier accepted the item
+    assert not m.needs_rss('bundle:B', r)
+    assert m.needs_rss('bundle:B', old) and m.needs_rss('statement:S', old) and m.needs_rss('piece:P', dict(old, secs=1))
+    (tmp_path / 'publish').mkdir()
+    (tmp_path / 'publish' / 'run_state.json').write_text(json.dumps({'bundle:B': {'state': 'live'}}))
+    m.__dict__.pop('_live', None)
+    assert not m.needs_rss('bundle:B', old) and m.needs_rss('statement:S', old)
+
+
 def test_a_slow_piece_measured_before_peak_memory_was_recorded_is_measured_again(tmp_path):
     M, m = _obj(tmp_path, {'bundles': [], 'pieces': {'P': {}, 'Q': {}}, 'stubs': {}})
     old = {'secs': M.RSS_REMEASURE_SECS + 1, 'ok': True, 'key': 'k'}
@@ -480,3 +533,15 @@ def test_a_published_bundle_only_a_frozen_bundle_imports_is_copied(tmp_path):
     cfg = {'out': str(tmp_path), 'frozen': {'bundles': ['OLD0', 'OLD1']}}
     assert M.imported_modules(cfg, plan) == ['Definitions.Def_Published']
     assert M.imported_modules({'out': str(tmp_path)}, plan) == []
+
+
+@pytest.mark.parametrize('params,want', [(None, False), ({'go': True}, False), ({'bundle_rss_limit': 10000}, True)])
+def test_the_bundle_limit_turns_the_sampling_on(tmp_path, monkeypatch, params, want):
+    import carve_measure as M
+    if params is not None:
+        (tmp_path / 'pipeline.json').write_text(json.dumps(params))
+    (tmp_path / 'plan.json').write_text('{}')
+    monkeypatch.setattr(M.CLI, 'load_config', lambda p: {'src': str(tmp_path), 'out': str(tmp_path / 'out'), 'work': str(tmp_path)})
+    monkeypatch.setattr(M.CLI, 'plan_path', lambda cfg: str(tmp_path / 'plan.json'))
+    (tmp_path / 'lean-toolchain').write_text('x')
+    assert M.Measure(str(tmp_path / 'config.json')).full_peaks is want

@@ -43,7 +43,7 @@ DIRECT = re.compile(r'"directImports":(\[(?:\["[^"]*"(?:,(?:true|false))*\],?)*\
 
 # Runs on the other machine: python3 -c WORKER ROOT. Requests and replies are one JSON line each, file bytes follow raw.
 WORKER = r'''
-import hashlib, json, os, re, resource, signal, shutil, subprocess, sys, tempfile, threading
+import hashlib, json, os, re, resource, signal, shutil, subprocess, sys, tempfile, threading      # after leanpeak.py's text
 ROOT = sys.argv[1]                       # '' in use; the tests put "the other machine" under a directory
 I, O = sys.stdin.buffer, sys.stdout.buffer
 def say(d): O.write(json.dumps(d).encode() + b'\n'); O.flush()
@@ -98,23 +98,34 @@ try:
     lim = lambda: resource.setrlimit(resource.RLIMIT_CPU, (q['cpu_limit'], q['cpu_limit'] + 5))
     out = open(os.path.join(work, 'out'), 'w+b')
     p = subprocess.Popen(args, cwd=work, env=env, stdin=subprocess.DEVNULL, stdout=out, stderr=out, start_new_session=True, preexec_fn=lim)
-    def watch():                         # the caller is gone (killed, network): stop its Lean
+    def stop_with_caller():              # the caller is gone (killed, network): stop its Lean
         while I.read(1): pass
         try: os.killpg(p.pid, signal.SIGKILL)
         except OSError: pass
-    threading.Thread(target=watch, daemon=True).start()
+    threading.Thread(target=stop_with_caller, daemon=True).start()
+    peaks, ended = {}, threading.Event()
+    if q.get('peaks'):
+        sampler = threading.Thread(target=watch, args=(p.pid, ended, peaks), daemon=True)
+        sampler.start()
     _, status, ru = os.wait4(p.pid, 0)
+    ended.set()
+    if q.get('peaks'): sampler.join()
     rc = p.returncode = os.waitstatus_to_exitcode(status)
     out.seek(0)
     have = [open(x, 'rb').read() if rc == 0 and os.path.exists(x) else b'' for x in outs]
-    say({'rc': rc, 'cpu': ru.ru_utime + ru.ru_stime, 'rss': ru.ru_maxrss // 1024,
+    say({'rc': rc, 'cpu': ru.ru_utime + ru.ru_stime, 'rss': ru.ru_maxrss // 1024, 'peaks': peaks,
          'out': out.read().decode('utf-8', 'replace'), 'sizes': [len(b) for b in have]})
     for b in have: O.write(b)
     O.flush()
 finally:
     shutil.rmtree(work, ignore_errors=True)
-os._exit(0)                              # not waiting for watch()
+os._exit(0)                              # not waiting for stop_with_caller()
 '''
+
+
+def worker():
+    with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'leanpeak.py'), encoding='utf-8') as f:
+        return f.read() + WORKER
 
 
 class NotRemote(Exception):
@@ -277,7 +288,7 @@ def _line(f):
 
 def call(req, cfg):
     """(reply, output files' bytes, bytes sent)."""
-    cmd = cfg['ssh'] + ['python3 -I -c %s %s' % (shlex.quote(WORKER), shlex.quote(cfg['root']))]
+    cmd = cfg['ssh'] + ['python3 -I -c %s %s' % (shlex.quote(worker()), shlex.quote(cfg['root']))]
     with tempfile.TemporaryFile() as err:
         p = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=err)
         try:
@@ -326,8 +337,9 @@ def _write(path, data):
     os.replace(tmp, path)
 
 
-def try_run(args, cwd, env=None):
-    """run_lean's (returncode, output, CPU seconds, peak RSS MiB) from the other machine, or None: compile here."""
+def try_run(args, cwd, env=None, peaks=None):
+    """run_lean's (returncode, output, CPU seconds, peak RSS MiB) from the other machine, or None: compile here.
+    With `peaks` the other machine samples its run too: it can be short of memory as well."""
     cfg = config()
     if not cfg or args[0] != 'lean':
         return None
@@ -342,6 +354,8 @@ def try_run(args, cwd, env=None):
         t0, name = time.time(), os.path.basename(args[-1])
         try:
             req = request(args, cwd, dict(os.environ) if env is None else env, cfg)
+            if peaks is not None:
+                req['peaks'] = True
             r, data, sent = call(req, cfg)
         except NotRemote as e:
             if str(e) == 'busy':
@@ -372,7 +386,10 @@ def try_run(args, cwd, env=None):
             return None
         for path, b in zip(req['outs'], data):
             _write(path, b)
-        return 0, r['out'], cpu, r['rss']
+        if peaks is None:
+            return 0, r['out'], cpu, r['rss']
+        peaks.update(r['peaks'], maxrss=r['rss'])
+        return 0, r['out'], cpu, max(r['rss'], peaks.get('private', 0) + peaks.get('mapped', 0))
 
 
 def status(hours=24):

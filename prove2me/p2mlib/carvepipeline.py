@@ -2629,6 +2629,8 @@ class Pipeline:
         limit = self.p.get('bundle_rss_limit')
         if not limit:
             return [], []
+        # a peak from before the limit was set has no sampled parts and may read too low (leanpeak): no figure
+        times = {k: t if isinstance(t, dict) and 'rss_private_mib' in t else {} for k, t in times.items()}
         return bundle_memory(plan, times, float(limit), frozen, set(self.p.get('accept_bundle_rss') or ()))
 
     def bundle_memory_gate(self, step):
