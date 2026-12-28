@@ -5801,6 +5801,93 @@ def test_isolate_modules_gives_a_module_a_bundle_of_its_own_in_import_order(g):
     assert C.isolate_modules(g, pf, ['CarveDev.Alt'], cost) is pf
 
 
+@pytest.mark.parametrize('chunker', ['bands', 'schedule', 'closure'])
+@pytest.mark.parametrize('bundle_budget', [1e9, 0.05, 0.01, 0.0001])
+def test_isolate_modules_keeps_a_module_in_one_bundle(g, chunker, bundle_budget):
+    # q685 2026-12-28 (r12-g's GF): a definition reuses the proofs lifted by the one before it, in one file only
+    cost = C.size_costs(g, bytes_per_second=10000)
+    p = C.make_plan(g, TARGETS, budget=0.05, piece_size=10**6, bundle_budget=bundle_budget, bundle_size=10**9,
+                    cost=cost, bundle_prefix='CDB', chunker=chunker)
+    mods = lambda b: {g.nodes[k].module for k in b['nodes']}
+    every = sorted({m for b in p['bundles'] for m in mods(b)})
+    for iso in [every] + [[m] for m in every]:
+        q = C.isolate_modules(g, p, iso, cost)
+        assert C.check_plan(g, q) == [] and C.torn_modules(g, q, iso) == {}
+        assert all(len(mods(b)) == 1 for b in q['bundles'] if mods(b) & set(iso))
+        assert sorted(k for b in q['bundles'] for k in b['nodes']) == \
+            sorted(k for b in p['bundles'] for k in b['nodes'])
+
+
+def _hand_plan(*bundles, **more):
+    return dict({'bundles': [{'name': n, 'nodes': ks, 'imports': i, 'cost': 1.0, 'size': 1} for n, ks, i in bundles],
+                 'nodes': [], 'pieces': {}, 'stubs': {}}, **more)
+
+
+def test_isolate_modules_cuts_a_bundle_lying_between_two_parts(g):
+    # B1 uses Mid's first part (uses_sized) and holds what Mid's second part needs (double): joining the parts
+    # alone would make Mid's bundle and B1 import each other
+    p = _hand_plan(('B0', ['CD.Space', 'CD.Space.size', 'CD.Space.size_eq'], []), ('M1', ['CD.sizedZero'], ['B0']),
+                   ('B1', ['CD.double', 'CD.uses_sized'], ['M1']), ('M2', ['CD.quad'], ['B1']))
+    assert C.check_plan(g, p) == []
+    q = C.isolate_modules(g, p, ['CarveDev.Mid'], {})
+    assert C.check_plan(g, q) == []
+    at = {k: b['name'] for b in q['bundles'] for k in b['nodes']}
+    assert at['CD.sizedZero'] == at['CD.quad'] == 'M1'
+    assert at['CD.double'] != at['CD.uses_sized']
+    # published, the bundle in between cannot be cut
+    with pytest.raises(C.CarveError, match='published B1 lies between its parts'):
+        C.isolate_modules(g, dict(p, frozen=['B1']), ['CarveDev.Mid'], {})
+
+
+def test_isolate_modules_refuses_a_statement_that_needs_the_joined_bundle(g):
+    # Mid's second part imports a statement that itself needs the first part: one file cannot do both
+    p = _hand_plan(('B0', ['CD.Space', 'CD.Space.size', 'CD.Space.size_eq', 'CD.double'], []),
+                   ('M1', ['CD.sizedZero'], ['B0']), ('M2', ['CD.quad'], ['B0']),
+                   stubs={'CD.uses_sized': {'bundles': ['M1']}})
+    p['bundles'][2]['statements'] = ['CD.uses_sized']
+    with pytest.raises(C.CarveError, match='would import itself: .*statement CD.uses_sized'):
+        C.isolate_modules(g, p, ['CarveDev.Mid'], {})
+
+
+def test_isolate_modules_leaves_a_published_part_and_names_it(g):
+    cost = C.size_costs(g, bytes_per_second=10000)
+    p = C.make_plan(g, TARGETS, budget=0.05, piece_size=10**6, bundle_budget=0.0001, bundle_size=10**9,
+                    cost=cost, bundle_prefix='CDB', chunker='schedule')
+    torn = C.torn_modules(g, p, ['CarveDev.Mid'])
+    pf = dict(p, frozen=[torn['CarveDev.Mid'][0]])
+    assert C.torn_modules(g, C.isolate_modules(g, pf, ['CarveDev.Mid'], cost), ['CarveDev.Mid']) == torn
+
+
+def test_the_split_command_keeps_an_isolated_module_whole(tmp_path):
+    import shutil
+    import subprocess
+    import sys
+    work = tmp_path / 'work'
+    work.mkdir()
+    shutil.copy(os.path.join(FIX, 'decl_graph.jsonl'), work / 'decl_graph.jsonl')
+    cfg = tmp_path / 'carve.json'
+    cfg.write_text(json.dumps({'src': FIX, 'prefix': 'CarveDev', 'roots': ['CarveDev.Top'], 'targets': TARGETS,
+                               'external': ['CD.main'], 'work': str(work), 'out': str(tmp_path / 'out'),
+                               'bundle_prefix': 'CDB', 'chunker': 'schedule', 'budget': 0.05, 'bundle_budget': 0.05,
+                               'bytes_per_second': 10000, 'isolate_modules': ['CarveDev.Base']}))
+    script = os.path.join(os.path.dirname(HERE), 'scripts', 'carve.py')
+
+    def run(*a):
+        return subprocess.run([sys.executable, script] + list(a), capture_output=True, text=True)
+    r = run('plan', str(cfg))
+    assert r.returncode == 0, r.stdout + r.stderr
+    P = json.loads((work / 'plan.json').read_text())
+    (base,) = [b for b in P['bundles'] if 'CD.Space' in b['nodes']]
+    assert len(base['nodes']) > 1 and 'CD.double' in base['nodes']
+    (tmp_path / 'times.json').write_text(json.dumps({b['name']: {'secs': 99.0, 'ok': True} for b in P['bundles']}))
+    r = run('split', str(cfg), str(tmp_path / 'times.json'), '--limit', '60', '--only', base['name'])
+    assert r.returncode and 'kept whole by config `isolate_modules`' in r.stderr
+    r = run('split', str(cfg), str(tmp_path / 'times.json'), '--limit', '60')
+    assert r.returncode == 0 and '%s is over 60 s but stays whole' % base['name'] in r.stdout, r.stdout + r.stderr
+    Q = json.loads((work / 'plan.json').read_text())
+    assert [b['nodes'] for b in Q['bundles'] if b['name'] == base['name']] == [base['nodes']]
+
+
 def test_an_attribute_naming_a_lifted_proof_goes_with_its_owner(g):
     # q685 2026-12-26: r12-n's Runs tags a lifted proof, `attribute [to_additive self] x._proof_1`. Lean's reading of
     # the target is the auxiliary constant, which no node owns, so `_gone` took it for a name outside the project:

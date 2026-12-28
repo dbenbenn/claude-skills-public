@@ -3622,6 +3622,7 @@ def _resolve_piece(g, plan, n, pos, bimp, names, ext, nodes, cl):
 def isolate_modules(g, plan, modules, cost):
     """The plan with every bundle that mixes a module of `modules` with other modules cut so that the
     module's declarations are a bundle of their own (config `isolate_modules`; q685 pilot 2026-12-26).
+    A module cut over several bundles is joined into one (_join_torn).
     Lean names a proof it lifts out of a definition `X._proof_N` only if the file holds no lifted proof of
     the same proposition yet (the aux-lemma cache is per file and keyed by the type): behind another
     module's section, a lifted proof the module build created is reused from that section instead, and
@@ -3652,9 +3653,114 @@ def isolate_modules(g, plan, modules, cost):
         for k in b['nodes']:
             parts[gi[g.nodes[k].module]].append(k)
         parts_of[b['name']] = [p for p in parts if p]
-    if not parts_of:
-        return plan
-    return split_bundles(g, plan, set(parts_of), cost, None, parts_of=parts_of)
+    if parts_of:
+        plan = split_bundles(g, plan, set(parts_of), cost, None, parts_of=parts_of)
+    return _join_torn(g, plan, iso, frozen, cost)
+
+
+def torn_modules(g, plan, modules):
+    """{module: its bundles} for the modules of `modules` whose declarations lie in more than one bundle."""
+    at = {}
+    for b in plan['bundles']:
+        for m in {g.nodes[k].module for k in b['nodes']} & set(modules or ()):
+            at.setdefault(m, []).append(b['name'])
+    return {m: ns for m, ns in sorted(at.items()) if len(ns) > 1}
+
+
+def _join_torn(g, plan, iso, frozen, cost):
+    """isolate_modules, second half: a chunker may have cut one module over several bundles; join them (q685
+    2026-12-28: the field crossing `eoFieldIn'` reuses the 20 proofs lifted by the definition before it, which works
+    only in one file). A module with a published part stays as it is (`torn_modules` lists it)."""
+    for m, own in torn_modules(g, plan, iso).items():
+        if frozen & set(own):
+            continue
+        own = set(own)
+        # a bundle that one part imports and that imports another part: cut it into what does not import the
+        # module and what does (no single module is both)
+        imps = {b['name']: set(b['imports']) for b in plan['bundles']}
+
+        def reach(ns, edges):
+            out, todo = set(), list(ns)
+            while todo:
+                for x in edges.get(todo.pop(), ()):
+                    if x not in out:
+                        out.add(x)
+                        todo.append(x)
+            return out
+        users = {}
+        for n, xs in imps.items():
+            for x in xs:
+                users.setdefault(x, set()).add(n)
+        between = (reach(own, imps) & reach(own, users)) - own
+        if between & frozen:
+            raise CarveError('isolate_modules: %s cannot be one bundle: published %s lies between its parts' % (
+                m, ', '.join(sorted(between & frozen))))
+        if between:
+            above = {x for b in plan['bundles'] if b['name'] in between for k in b['nodes']
+                     for x in [g.nodes[k].module] if m in _module_closure(g, x)}
+            plan = split_bundles(g, plan, between, cost, None, parts_of={
+                b['name']: [[k for k in b['nodes'] if (g.nodes[k].module in above) == up] for up in (False, True)]
+                for b in plan['bundles'] if b['name'] in between})
+        plan = _join_bundles(plan, own, m)
+    return plan
+
+
+def _module_closure(g, m):
+    out, todo = set(), [m]
+    while todo:
+        for x in g.project_imports(todo.pop()):
+            if x not in out:
+                out.add(x)
+                todo.append(x)
+    return out
+
+
+def _join_bundles(plan, own, module):
+    """The plan with the bundles `own`, all of `module`, joined under the first one's name."""
+    first = next(b['name'] for b in plan['bundles'] if b['name'] in own)
+    to = lambda n: first if n in own else n
+    merged = {}
+    for b in plan['bundles']:
+        n = to(b['name'])
+        x = merged.setdefault(n, dict(b, name=n, nodes=[], imports=[], cost=0.0, size=0, statements=[]))
+        x['nodes'] = x['nodes'] + list(b['nodes'])
+        x['imports'] = sorted({to(i) for i in x['imports'] + list(b['imports'])} - {n})
+        x['cost'] = round(x['cost'] + b.get('cost', 0.0), 2)
+        x['size'] += b.get('size', 0)
+        x['statements'] = sorted(set(x['statements']) | set(b.get('statements') or ()))
+    # a statement the module's bundle imports must not need that bundle itself
+    stub = {s: [to(i) for i in v['bundles']] for s, v in plan['stubs'].items()}
+    order, state = [], {}
+
+    def place(n, path):
+        if state.get(n) == 2:
+            return
+        if state.get(n) == 1:
+            raise CarveError('isolate_modules: %s cannot be one bundle, it would import itself: %s' % (
+                module, ' -> '.join(path + [n])))
+        state[n] = 1
+        for i in merged[n]['imports']:
+            place(i, path + [n])
+        for s in merged[n]['statements']:
+            for i in stub.get(s, ()):
+                place(i, path + [n, 'statement ' + s])
+        state[n] = 2
+        order.append(n)
+    for n in merged:
+        place(n, [])
+    pos = {n: i for i, n in enumerate(order)}
+    bimp = [{pos[i] for i in merged[n]['imports']} for n in order]
+    red = lambda ns: [order[i] for i in sorted(_reduce(bimp, {pos[to(n)] for n in ns}))]
+    bundles = []
+    for n in order:
+        b = merged[n]
+        b['imports'] = red(b['imports'])
+        if not b['statements']:
+            del b['statements']
+        bundles.append(b)
+    return dict(plan, bundles=bundles,
+                pieces={n: dict(p, bundles=red(p['bundles'])) for n, p in plan['pieces'].items()},
+                stubs={n: dict(s, bundles=red(s['bundles'])) for n, s in plan['stubs'].items()})
 
 
 def split_bundles(g, plan, names, cost, budget, bundle_prefix=None, top_keeps_name=False, parts_of=None):

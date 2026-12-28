@@ -937,6 +937,9 @@ def _make_plan_once(cfg, g, cost, frozen, folded, forced, demoted):
                        prelude=cfg.get('prelude_modules', ()))
     if cfg.get('isolate_modules'):
         P = C.isolate_modules(g, P, cfg['isolate_modules'], cost)
+        for m, ns in C.torn_modules(g, P, cfg['isolate_modules']).items():
+            print('WARNING: `isolate_modules` %s lies in %d bundles (%s): a published part cannot be joined' % (
+                m, len(ns), ' '.join(ns)))
     return P
 
 
@@ -968,6 +971,15 @@ def main(argv):
         if only and sorted(slow) != sorted(only):
             sys.exit('split --only: %s not measured over %g s (or not in the plan)' % (
                 ', '.join(sorted(set(only) - set(slow))), limit))
+        # a module of `isolate_modules` stays in one file (its definitions share lifted proofs): never cut it
+        whole = [b['name'] for b in P['bundles'] if b['name'] in slow
+                 and {g.nodes[k].module for k in b['nodes']} <= set(cfg.get('isolate_modules') or ())]
+        if whole and only:
+            sys.exit('split --only: %s: kept whole by config `isolate_modules`: cut the source module instead' % (
+                ', '.join(whole)))
+        for n in whole:
+            print('%s is over %g s but stays whole (`isolate_modules`): cut its source module instead' % (n, limit))
+        slow = [n for n in slow if n not in whole]
         scale = cfg.get('time_scale', 1.5)
         overhead = cfg.get('import_overhead', 5.0)
         cost = C.calibrate_costs(costs(cfg, g), P['bundles'], times, scale, overhead)
