@@ -6163,3 +6163,29 @@ def test_unhygienic_notations_are_kept_with_their_variables_between_the_hygiene_
 @pytest.mark.lean
 def test_unhygienic_notations_compile(g, tmp_path):
     _compile_in_publish_order(g, _hygnote_plan(g), tmp_path)
+
+
+def test_a_derive_fintype_helper_belongs_to_the_instance_that_made_it():
+    # q685 (2026-12-29): `instance : Fintype T := derive_fintype% _` adds `T.proxyTypeEquiv`, which uses
+    # `instFintypeT.match_1`; owned by T for its name, it made T need its own instance: "bundle dependency cycle"
+    g = C.Graph.load(os.path.join(FIX, 'decl_graph.jsonl'), FIX)
+    T, inst = 'CD.Wide', 'CD.cdLocalInst'
+    m = g.consts[T]['m']
+    assert g.consts[inst]['m'] == m and g.nodes[g.owner[T]].cmd < g.nodes[g.owner[inst]].cmd
+
+    def gen(n, *uses):
+        g.consts[n] = {'n': n, 'm': m, 'k': 'def', 'i': False, 'p': False, 'r': None, 's': False, 't': [], 'u': [],
+                       'v': list(uses)}
+    gen(inst + '.match_1', T)
+    gen(T + '.proxyTypeEquiv', T, inst + '.match_1')
+    gen(T + '.proxyType', T)
+    gen(T + '.rec_1', T, inst + '.match_1')             # any other generated constant stays with its name
+    g2 = C.Graph(g.consts, g.imports, g.ext_ns, g.infos)
+    n = T + '.proxyTypeEquiv'
+    assert g2.owner[n] == g2.owner[inst]
+    assert n in g2.nodes[g2.owner[inst]].names and n not in g2.nodes[g2.owner[T]].names
+    assert g2.owner[T + '.proxyType'] == g2.owner[T + '.rec_1'] == g2.owner[T]
+    del g.consts[T + '.rec_1']
+    g2 = C.Graph(g.consts, g.imports, g.ext_ns, g.infos)
+    assert g2.owner[inst] not in g2.nodes[g2.owner[T]].deps
+    assert g2.owner[T] in g2.nodes[g2.owner[inst]].deps

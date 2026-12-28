@@ -1035,6 +1035,18 @@ class Graph:
                     self.nodes[self.owner[p]].names.append(n)
                     self.nodes[self.owner[p]].sorry |= x['s']
                     break
+        # Mathlib's `derive_fintype% _` (`instance : Fintype T := derive_fintype% _`) names its helpers after T, not after the
+        # instance it runs in; one whose recorded constants include a later command's declaration was made by that command.
+        # Owned by T, `T.proxyTypeEquiv` made T need its own instance: "bundle dependency cycle" (q685 2026-12-29, 54 types)
+        for n in [n for n in self.owner if n.endswith(('.proxyType', '.proxyTypeEquiv')) and not self.consts[n].get('r')]:
+            x, old = self.consts[n], self.nodes[self.owner[n]]
+            new = max((self.nodes[self.owner[d]] for d in x['t'] + x['v'] if d in self.owner and self.consts[d]['m'] == x['m']),
+                      key=lambda nd: nd.cmd, default=old)
+            if new.cmd > old.cmd:
+                old.names.remove(n)
+                new.names.append(n)
+                new.sorry |= x['s']
+                self.owner[n] = new.key
         # a scoped notation is a node of its own: it must sit in exactly one bundle, which every
         # file opening its scope imports (Erdős 3 v2, 2026-10-16: "unknown namespace `Indicator`")
         self.scoped = {}                                 # pseudo-node key -> scope namespace
