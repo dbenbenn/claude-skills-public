@@ -466,3 +466,17 @@ def test_published_closure_follows_public_imports(tmp_path):
     (tmp_path / 'Definitions' / 'Def_A.lean').write_text('module\npublic import Definitions.Def_B\n')
     (tmp_path / 'Definitions' / 'Def_B.lean').write_text('module\npublic import Mathlib\n')
     assert M.published_closure(str(tmp_path), ['Definitions.Def_A']) == ['Definitions.Def_A', 'Definitions.Def_B']
+
+
+def test_a_published_bundle_only_a_frozen_bundle_imports_is_copied(tmp_path):
+    # q904 (2026-12-28): the parent carve's bundle OAIQ855SC186 imports Def_SchanuelDiscrepancy, which this carve's
+    # config does not name; its .olean was not copied, and everything importing the bundle failed
+    import carve_measure as M
+    (tmp_path / 'lib').mkdir()
+    (tmp_path / 'lib' / 'Def_OLD1.lean').write_text(
+        'import Mathlib.Logic.Basic\nimport Definitions.Def_Published\nimport Definitions.Def_OLD0\n\ndef a := 1\n')
+    (tmp_path / 'lib' / 'Def_NEW1.lean').write_text('import Definitions.Def_NotFrozen\n')
+    plan = {'bundles': [{'name': 'OLD0'}, {'name': 'OLD1'}, {'name': 'NEW1'}]}
+    cfg = {'out': str(tmp_path), 'frozen': {'bundles': ['OLD0', 'OLD1']}}
+    assert M.imported_modules(cfg, plan) == ['Definitions.Def_Published']
+    assert M.imported_modules({'out': str(tmp_path)}, plan) == []

@@ -126,6 +126,16 @@ def imported_modules(cfg, plan):
     mods |= set((plan.get('external_theorems') or cfg.get('external_theorems') or {}).values())
     mods |= set(cfg.get('extra_olean_modules') or [])
     mods |= {'Theorems.Thm_' + C.slug(C.statement_name(plan, n)) for n in ext}
+    # frozen bundles of an earlier carve may import a published bundle this carve has no use for, and which its
+    # config does not name (q904 2026-12-28: Def_SchanuelDiscrepancy; two bundles and all that import them failed)
+    fz = cfg.get('frozen') or {}
+    own = {'Definitions.Def_' + b['name'] for b in plan.get('bundles', [])}
+    for b in fz.get('bundles') or ():
+        p = os.path.join(os.path.expanduser(cfg.get('out') or ''), 'lib', 'Def_%s.lean' % b)
+        if os.path.exists(p):
+            from p2mlib.leantext import import_names
+            mods |= {x for x in import_names(open(p, encoding='utf-8', errors='replace').read())
+                     if x.startswith('Definitions.') and x not in own}
     return sorted(mods)
 
 
