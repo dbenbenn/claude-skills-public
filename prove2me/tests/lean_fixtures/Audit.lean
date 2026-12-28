@@ -8,7 +8,7 @@ namespace Dev
 theorem moves (g : ℝ ≃o ℝ) (y : ℝ) (hy : g y ≠ y) : ∀ n : ℤ, n ≠ 0 → (g ^ n) y ≠ y := by
   sorry
 
-theorem unused_helper : True := trivial
+theorem unused_helper : 9^5=59049 :=rfl
 
 end Dev
 
