@@ -3903,3 +3903,97 @@ def test_module_privacy_is_on_for_a_new_port_and_never_changes_an_existing_one(e
     assert run(env, '--upgrade', '--redo', 'port', '--stop-after', 'config').returncode == 0
     port = [c['argv'] for c in calls(env) if c.get('tool') == 'oai_port_modules'][-1]
     assert '--module-privacy' not in port and '--aux-proofs' not in port and 'module_privacy' not in json.load(open(env.dir / 'pipeline.json'))
+
+
+# ---- bundle_rss_limit: a bundle over the memory limit, or without a figure, is never published (q685) ----
+
+def _bundle_rss(env, **rss):
+    """Give the measured bundles these peaks (None: no figure)."""
+    work = env.dir / 'carve_work'
+    for f in ('times.json', 'times.orig.json'):
+        t = json.load(open(work / f))
+        for n, r in rss.items():
+            t['bundle:' + n] = _tm(20, r) if r else _t(20)
+        (work / f).write_text(json.dumps(t))
+
+
+def _set_params(env, **kw):
+    p = env.dir / 'pipeline.json'
+    p.write_text(json.dumps(dict(json.load(open(p)), **kw)))
+
+
+def _publishers(env):
+    log = env.log.read_text() if env.log.exists() else ''
+    return [l for l in log.splitlines() if l.startswith('systemd-run') or ('"split_run"' in l and '--go' in l)]
+
+
+def test_bundle_memory_lists_what_is_over_and_what_has_no_figure():
+    plan = _plan({'B0': 5, 'B1': 5, 'B2': 5, 'B3': 5, 'Old': 5, 'Ex': 5})
+    times = {'bundle:B0': _tm(5, 9000), 'bundle:B1': _tm(5, 9001), 'bundle:B2': _t(5), 'bundle:B3': _tm(5, 100, ok=False),
+             'bundle:Old': _tm(5, 13000), 'bundle:Ex': _tm(5, 12000)}
+    assert CP.bundle_memory(plan, times, 9000, frozen=['Old'], accepted=['bundle:Ex']) == (
+        [('bundle:B1', 9001)], ['bundle:B2', 'bundle:B3'])
+    assert CP.bundle_memory(plan, times, 9000)[0][0] == ('bundle:Old', 13000)      # heaviest first
+
+
+@pytest.mark.parametrize('rss,why', [(13000, 'over: bundle:B1 peaks at 13000 MiB'), (None, 'no memory figure: bundle:B1')])
+@pytest.mark.parametrize('mode', ['overlap', 'classic'])
+def test_a_bundle_over_the_memory_limit_or_unmeasured_stops_before_anything_is_published(env, monkeypatch, rss, why, mode):
+    # q685 (2026-12-28): calibration judges the memory of pieces only; a bundle measured at 13,000 MiB passed silently
+    args = ARGS_NEW if mode == 'overlap' else ARGS
+    _overlap_carve(env, monkeypatch)
+    _bundle_rss(env, B0=7000, B1=rss)
+    assert run(env, *args, '--stop-after', 'order').returncode == 0
+    _set_params(env, bundle_rss_limit=9000, stream_bundles=False)
+    r = run(env, '--publish')
+    assert r.returncode == 1 and "step 'calibrate'" in r.stderr and why in r.stderr, r.stdout + r.stderr
+    assert 'bundle:B0' not in r.stderr and _publishers(env) == []
+    # a person excuses that bundle: the run goes on
+    _set_params(env, accept_bundle_rss=['bundle:B1'])
+    r = run(env, '--publish')
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert _publishers(env)
+
+
+def test_a_bundle_over_the_memory_limit_only_warns_without_the_setting(env, monkeypatch):
+    _overlap_carve(env, monkeypatch)
+    _bundle_rss(env, B0=7000, B1=13000)
+    r = run(env, *ARGS_NEW, '--publish', '--no-stream-bundles')
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert 'WARNING: 1 unpublished bundle(s) peak over' in r.stderr and 'bundle:B1 13000 MiB' in r.stderr
+
+
+@pytest.mark.parametrize('rss', [13000, None])
+def test_the_streaming_measure_holds_a_bundle_over_the_memory_limit_and_its_importers(env, monkeypatch, rss):
+    plan = _overlap_carve(env, monkeypatch, bundles={'B0': (55, 20), 'B1': (55, 20), 'B2': (55, 20)})
+    plan['bundles'][2]['imports'] = ['B1']
+    (env.dir / 'carve_work' / 'plan.json').write_text(json.dumps(plan))
+    _bundle_rss(env, B0=7000, B1=rss, B2=7000)
+    assert run(env, *ARGS_NEW, '--stop-after', 'order').returncode == 0
+    _set_params(env, bundle_rss_limit=9000)
+    r = run(env, '--publish')
+    assert r.returncode == 1 and "step 'calibrate'" in r.stderr and 'bundle:B1' in r.stderr, r.stdout + r.stderr
+    items = json.load(open(env.dir / 'publish' / 'release.json'))['items']
+    assert 'bundle:B0' in items and 'bundle:B1' not in items and 'bundle:B2' not in items
+    assert [b['name'] for b in json.load(open(env.dir / 'published' / 'plan.json'))['bundles']] == ['B0']
+
+
+@pytest.mark.parametrize('step', ['publish_early', 'publish'])
+def test_the_publishing_steps_judge_bundle_memory_themselves(tmp_path, monkeypatch, step):
+    # calibrate may have passed on an earlier plan or before the limit was set
+    p = object.__new__(CP.Pipeline)
+    p.d, p.p, p.state = str(tmp_path), {'go': True, 'bundle_rss_limit': 9000}, {'steps': {}}
+    (tmp_path / 'publish').mkdir()
+    (tmp_path / 'publish' / 'plan.json').write_text('{}')
+    (tmp_path / 'publish' / 'run_early.json').write_text('{}')
+    marked = []
+    p.mark_publishing = marked.append
+    p.publisher_running = lambda: False
+    call = p.publish_early_now if step == 'publish_early' else p.step_publish
+    p.calibrate_inputs = lambda: ({}, _plan({'B': 5}), {'bundle:B': _tm(5, 9500)}, [], None)
+    with pytest.raises(CP.StepFailed, match="step '%s'.*\n.*bundle:B peaks at 9500" % step):
+        call()
+    p.calibrate_inputs = lambda: None                           # nothing measured at all
+    with pytest.raises(CP.StepFailed, match='nothing was measured'):
+        call()
+    assert marked == [] and not (tmp_path / 'published').exists()

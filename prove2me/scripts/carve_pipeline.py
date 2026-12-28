@@ -163,6 +163,11 @@ re-shaped live piece otherwise; and publish_early holds the statements new since
 measure_pieces has measured their pieces (the CoeT check), then starts the publisher itself (q160: 3 of a
 re-plan's 14 new statements failed that check after they were live).
 
+pipeline.json `bundle_rss_limit` (MiB; not set by default): an unpublished bundle whose measured peak is over it, or has
+no memory figure, is never published: the streaming measure holds it and what imports it, and calibrate, publish_early
+and publish stop. `accept_bundle_rss` ["bundle:NAME"] excuses one. Without the setting a bundle over 9,200 MiB only gets a
+warning. Set it from the start: a bundle already frozen is not judged. A `split_run.py --go` started by hand passes no gate.
+
 Rows added to config `patches` after `gen` go straight into the generated files (p2mlib.patchout), without loading the
 graph or generating again; a row changed or removed generates every file. `--redo gen` with new rows does the same
 (it is asked for once publishing has begun); delete DIR/work/gen_base.json first for a full generation.

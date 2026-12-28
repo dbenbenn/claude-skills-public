@@ -700,6 +700,10 @@ by the same driver in native mode (`p2mlib/nativecarve.py`).
   Mathlib` alone peaks at 6.5 GiB. A piece over the limit is split alone, except one that cannot be split, is
   barely over once splitting stops shrinking it, or is fast and imports few statements: that is sent once as it
   is.
+- **A bundle's memory is not judged by default** (q685): calibration holds back pieces only, and a published bundle keeps
+  its shape. With heavy definitions set pipeline.json `bundle_rss_limit` (MiB) before the first publish: a bundle over it,
+  or without a measured peak, then stops the carve. Accepted so far: up to 9,172 MiB. Give a heavy definition a module of
+  its own and list it in config `isolate_modules`; `accept_bundle_rss` ["bundle:NAME"] excuses one.
 - **Many imports are their own memory cost** (q154 `GramData.Block3.gram`, 2026-11-10): the verifier
   replays every imported module, which the local peak under-counts. `gram` imported 709 entry statements
   and was killed four times at ~7,450 MiB, and each split only made it import more. A piece like that

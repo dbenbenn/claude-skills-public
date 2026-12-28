@@ -33,7 +33,7 @@ DEFAULT_LEAN_CAP = '~/claude/claude-private/tools/lean-cap'
 PARAM_KEYS = ['folder', 'root_module', 'targets', 'bundle_prefix', 'defs', 'forced', 'patches', 'compat_imports',
               'stdsimplex', 'budget', 'lean_src', 'commit', 'fetch', 'config_set', 'measure_flags', 'meta', 'tags',
               'overlap', 'unif_integrable', 'module_privacy', 'aux_proofs', 'stream_bundles', 'stream_pieces', 'accept_orphans',
-              'try_over_memory', 'piece_rss_limit', 'try_unsplit_rss', 'foreign', 'native', 'proves', 'times']
+              'try_over_memory', 'piece_rss_limit', 'bundle_rss_limit', 'accept_bundle_rss', 'try_unsplit_rss', 'foreign', 'native', 'proves', 'times']
 # Native mode (pipeline.json `native`; carve_pipeline.py --native): the development is our own and already built
 # in WORKSPACE/Solutions/FOLDER, so nothing is fetched, ported or built; `config` and `extdefs` do a native
 # tree's own preparation (p2mlib.nativecarve) and the steps from `graph` on are the port's.
@@ -120,6 +120,7 @@ TRY_UNSPLIT_IMPORTS = 120   # ... and only a piece importing at most this many s
                         # (to 8,634) were accepted, importing <= 119 (those over 8,000 mostly none); q154's gram, importing
                         # 709 entry statements, was memory-killed 4 times at ~7,450 MiB on 2026-11-07 (and every split
                         # made it import more). Such a piece wants its imports grouped (a layer of row statements), not a split
+BUNDLE_RSS_WARN = 9200  # MiB: the heaviest bundle in the outcome log that was accepted peaked at 9,172 (2026-12-28)
 PIECE_RSS_TARGET = 7050 # MiB: what a memory split sizes its parts to stay under (a margin below PIECE_RSS_LIMIT)
 MAX_MEMORY_PARTS = 8    # most parts one memory split makes
 MAX_MEMORY_ROUNDS = 2   # automatic memory splits of one piece before a person looks. q153 (2026-11-08): of the first 32
@@ -146,6 +147,22 @@ def fits_memory(rec, limit=PIECE_RSS_LIMIT):
     """Does a measured item fit the verifier's memory (PIECE_RSS_LIMIT)? A record from before carve_measure
     recorded peaks fits (carve_measure measures pieces of RSS_REMEASURE_SECS and more again)."""
     return not rec or not rec.get('rss_mib') or rec['rss_mib'] <= limit
+
+
+def bundle_memory(plan, times, limit, frozen=(), accepted=()):
+    """The plan's unpublished bundles a memory limit holds back: (over [(item, MiB)] heaviest first, unmeasured [item]).
+    A record that failed or holds no peak counts as unmeasured. `accepted`: items a person excused."""
+    over, unmeasured, skip = [], [], set(frozen or ())
+    for b in plan.get('bundles') or ():
+        key = 'bundle:' + b['name']
+        if b['name'] in skip or key in accepted:
+            continue
+        t = times.get(key) or times.get(b['name']) or {}
+        if not t.get('ok') or not t.get('rss_mib'):
+            unmeasured.append(key)
+        elif t['rss_mib'] > limit:
+            over.append((key, t['rss_mib']))
+    return sorted(over, key=lambda x: (-x[1], x[0])), unmeasured
 
 
 def memory_parts(rss, base, target=PIECE_RSS_TARGET):
@@ -2237,6 +2254,8 @@ class Pipeline:
         bad = {k for k, _, _ in res['over']} | {k for k, _ in res['statements_over']}
         if not self.p.get('accept_heavy_imports'):
             bad |= {k for k, _ in heavy_imports(plan, times, fz, kinds=('bundle', 'statement'), limit=self.import_limit())}
+        mem_over, mem_unknown = self.bundle_memory_held(plan, times, fz)
+        bad |= {k for k, _ in mem_over} | set(mem_unknown)          # their importers wait with them; calibrate stops
         over_b = [k for k, _, _ in res['over'] if k.startswith('bundle:') and k in done]
         measured_b = sum(1 for b in plan.get('bundles') or ()
                          if 'bundle:' + b['name'] in done and (times.get('bundle:' + b['name']) or {}).get('ok'))
@@ -2605,6 +2624,40 @@ class Pipeline:
             fz += list((json.load(open(os.path.join(self.d, fp))).get('stubs') or {}))   # live statements
         return cfg, json.load(open(plan_path)), json.load(open(times_path)), fz, times_path
 
+    def bundle_memory_held(self, plan, times, frozen):
+        """The bundles pipeline.json `bundle_rss_limit` (MiB) keeps from publishing (bundle_memory); none without it."""
+        limit = self.p.get('bundle_rss_limit')
+        if not limit:
+            return [], []
+        return bundle_memory(plan, times, float(limit), frozen, set(self.p.get('accept_bundle_rss') or ()))
+
+    def bundle_memory_gate(self, step):
+        """Stop `step` while an unpublished bundle's measured peak is over `bundle_rss_limit`, or unknown: a published
+        bundle keeps its shape, and calibration judges the memory of pieces only (q685 2026-12-28: definitions of
+        12-13 GB, where no bundle over 9,172 MiB was ever accepted). Without the setting only a warning, for
+        bundles over BUNDLE_RSS_WARN."""
+        got = self.calibrate_inputs()
+        if not self.p.get('bundle_rss_limit'):
+            over = bundle_memory(got[1], got[2], BUNDLE_RSS_WARN, got[3])[0] if got else []
+            if over:
+                print('%s: WARNING: %d unpublished bundle(s) peak over %d MiB, more than the verifier was seen to accept: %s '
+                      '(pipeline.json `bundle_rss_limit` makes this a stop)' % (
+                          step, len(over), BUNDLE_RSS_WARN, ', '.join('%s %d MiB' % x for x in over[:10])),
+                      file=sys.stderr, flush=True)
+            return
+        if not got:
+            raise StepFailed("step '%s': `bundle_rss_limit` is set and nothing was measured (no plan or times.json): run "
+                             "`measure` first" % step)
+        over, unmeasured = self.bundle_memory_held(got[1], got[2], got[3])
+        if over or unmeasured:
+            raise StepFailed(
+                "step '%s': bundles may not be published (pipeline.json `bundle_rss_limit` %d MiB; a published bundle "
+                "cannot be reshaped):\n%s\nGive each heavy definition a module of its own and list it in config_set "
+                "`isolate_modules`, or excuse a bundle with pipeline.json `accept_bundle_rss` [\"bundle:NAME\"]" % (
+                    step, self.p['bundle_rss_limit'], '\n'.join(
+                        ['  over: %s peaks at %d MiB' % x for x in over] +
+                        ['  no memory figure: %s' % x for x in unmeasured])))
+
     def calibrate_log(self, lines):
         log = os.path.join(self.d, 'logs', 'calibrate.log')
         os.makedirs(os.path.dirname(log), exist_ok=True)
@@ -2711,6 +2764,7 @@ class Pipeline:
                 res['limit'], ', '.join('%s (%.0f s)' % x for x in res['statements_over']), log))
         if not res['over']:
             self.calibrate_log(lines + ['fits the model; time_scale %g kept' % cfg.get('time_scale', 1.5)])
+            self.bundle_memory_gate('calibrate')
             return None
         over_b = [k.split(':', 1)[1] for k, _, _ in res['over'] if k.startswith('bundle:')]
         stuck = self.unshrinkable(plan, over_b)
@@ -2793,6 +2847,7 @@ class Pipeline:
                 res['limit'], ', '.join('%s (%.0f s)' % x for x in res['statements_over']), log))
         if not res['over']:
             self.calibrate_log(lines + ['fits the model; time_scale %g kept' % cfg.get('time_scale', 1.5)])
+            self.bundle_memory_gate('calibrate')
             return None
         measured = sum(1 for b in plan.get('bundles', []) if (times.get('bundle:' + b['name']) or {}).get('ok'))
         names = [k.split(':', 1)[1] for k, _, _ in res['over']]
@@ -3413,6 +3468,7 @@ class Pipeline:
     def step_publish(self):
         if not self.p.get('go'):
             return 'skipped'
+        self.bundle_memory_gate('publish')
         self.mark_publishing('step publish started')
         self.save()
         if self.overlap():
@@ -3514,6 +3570,7 @@ class Pipeline:
         plan_file = os.path.join(P, 'plan.json')
         if not os.path.exists(plan_file):
             raise StepFailed("step 'publish_early': no publish/plan.json (publish_prep did not run?)")
+        self.bundle_memory_gate('publish_early')
         plan = json.load(open(plan_file))
         dst = self.published_dir()
         os.makedirs(os.path.join(dst, 'lib'), exist_ok=True)
