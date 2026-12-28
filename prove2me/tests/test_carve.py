@@ -2498,8 +2498,9 @@ def test_a_case_name_read_from_text_is_not_written_in_full(g_text):
 
 
 def test_the_text_reading_remains_the_logged_fallback(g, g_text):
-    # with records nothing is read from text in the fixture
-    assert g.fallbacks == []
+    # with records nothing is read from text in the fixture, but for the other names of a notation body that does not
+    # elaborate where it stands (HygNote: `pair … room`, `room` a variable declared further down)
+    assert {(os.path.basename(f), n) for f, _, n in g.fallbacks} == {('HygNote.lean', 'pair')}
     # without them, the text rules of 2026-10-16..23 still decide, and each guess is logged
     assert 'CD.Space.coord_eq' in g_text.nodes['CD.size_via_coord'].deps          # B024
     assert 'CD.Wide.succ' not in g_text.nodes['CD.uses_hk1'].deps                   # UniversalFInfinity
@@ -6108,3 +6109,57 @@ def test_decl_graph_reproduces_the_underscore_recordings(fixture, tmp_path):
     C.record_fixture(src, 'CmdDev', ['CmdDev.V'], str(tmp_path / 'olean'), str(tmp_path / 'rec'))
     new, old = (open(os.path.join(d, 'decl_graph.jsonl'), encoding='utf-8').read() for d in (tmp_path / 'rec', src))
     assert new == old
+
+
+# ---- local notations before the `variable` lines they name, under `set_option hygiene false` (q685) ----
+
+HN = 'CD.HygNote.'
+
+
+def _hygnote_plan(g):
+    p = C.make_plan(g, [HN + x for x in ('lateSum_eq', 'lateSum_le', 'lateFun_app', 'lateWid_pos', 'lateCap_pos', 'lateBox_eq',
+                                         'cap_eq', 'wid_eq')], budget=0.05, piece_size=10**6, bundle_budget=1e9,
+                    bundle_size=10**9, cost=C.size_costs(g, bytes_per_second=10000), bundle_prefix='HN')
+    assert C.check_plan(g, p) == []
+    return p
+
+
+def test_an_unhygienic_notation_names_the_variables_declared_after_it(g):
+    # `wid` and `cap` are project constants too: read as those, lateSum needed `wid`, and lateWid_pos lost its notation
+    deps = {k[len(HN):]: {d[len(HN):] for d in n.deps} for k, n in g.nodes.items() if k.startswith(HN)}
+    assert deps['lateSum'] == {'pair'} and deps['lateCap'] == deps['lateWid_pos'] == deps['lateCap_pos'] == set()
+    assert deps['cap'] == {'lateCap'} and deps['wid_eq'] == {'wid'} and deps['lateBox'] == {'Box'}
+
+
+def test_a_hygienic_notation_is_read_where_it_stands(g):
+    info = g.infos['CarveDev.HygNote']
+    notes = [c for c in info.commands if c.short_kind in C.NOTATION]
+    assert len(notes) == 6 and all(g.scope_vars(info, c) >= {'wid', 'room', 'cap', 'bx', 'spare', 'hroom'} for c in notes)
+    after = next(c for c in info.commands if c.short_kind == 'variable')
+    assert C._unhygienic(info, notes[0]) and not C._unhygienic(info, after)       # `set_option hygiene true` ends it
+    plain = [c for c in g.infos['CarveDev.Mid'].commands if c.short_kind in C.NOTATION]
+    assert plain and not any(C._unhygienic(g.infos['CarveDev.Mid'], c) for c in plain)
+
+
+def test_unhygienic_notations_are_kept_with_their_variables_between_the_hygiene_lines(g, tmp_path):
+    p = _hygnote_plan(g)
+    C.generate(g, p, str(tmp_path))
+    bundle, = [open(os.path.join(tmp_path, 'lib', f)).read() for f in os.listdir(tmp_path / 'lib') if f.startswith('Def_')]
+    stub, piece = ({x: open(os.path.join(tmp_path, d, f % x), encoding='utf-8').read() for x in
+                    ('lateSum_eq', 'lateSum_le', 'lateFun_app', 'lateWid_pos', 'lateCap_pos', 'lateBox_eq')}
+                   for d, f in (('lib', 'Thm_CD_HygNote_%s.lean'), ('solutions', 'Sol_CD_HygNote_%s.lean')))
+    want = {'lateSum_eq': [], 'lateSum_le': ['nWID', 'nPAIR'], 'lateFun_app': ['nFUN'], 'lateWid_pos': ['nWID'],
+            'lateCap_pos': ['nCAP'], 'lateBox_eq': ['nBOX']}
+    texts = [(bundle, ['nWID', 'nPAIR', 'nCAP', 'nBOX'])] + [(t[x], w) for t in (stub, piece) for x, w in want.items()]
+    for t, w in texts:
+        assert re.findall(r'(?m)^local notation "(\w+)"', t) == w, t
+        off, on = t.index('set_option hygiene false\n'), t.index('set_option hygiene true\n')
+        assert all(off < x.start() < on for x in re.finditer(r'(?m)^local notation', t)) and on < t.index('\nvariable'), t
+        assert '_root_' not in t and 'nUNUSED' not in t, t
+    assert 'bx : Box' in bundle and 'bx : Box' in stub['lateBox_eq']
+    assert 'import' not in stub['lateWid_pos'] and 'Box' not in stub['lateWid_pos'], stub['lateWid_pos']   # nothing it does not need
+
+
+@pytest.mark.lean
+def test_unhygienic_notations_compile(g, tmp_path):
+    _compile_in_publish_order(g, _hygnote_plan(g), tmp_path)

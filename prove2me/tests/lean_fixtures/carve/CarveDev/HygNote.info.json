@@ -1,0 +1,2988 @@
+{
+ "commands": [
+  {
+   "attrs": [],
+   "context": [
+    {
+     "cmds": [],
+     "opener": null
+    }
+   ],
+   "declares": [],
+   "declares_kinds": [],
+   "end": {
+    "byte": 457,
+    "col": 86,
+    "line": 4
+   },
+   "heads": [],
+   "idents": [],
+   "ids": [],
+   "inst_keys": [],
+   "insts": [],
+   "kind": "Lean.Parser.Command.moduleDoc",
+   "kinds_used": [],
+   "names": [],
+   "namespace": "",
+   "opens": [],
+   "resolved": [],
+   "sig_insts": [],
+   "sig_used_keys": [],
+   "start": {
+    "byte": 0,
+    "col": 0,
+    "line": 1
+   },
+   "used_keys": []
+  },
+  {
+   "attrs": [],
+   "context": [
+    {
+     "cmds": [],
+     "opener": null
+    }
+   ],
+   "declares": [],
+   "declares_kinds": [],
+   "end": {
+    "byte": 479,
+    "col": 20,
+    "line": 6
+   },
+   "heads": [],
+   "idents": [
+    {
+     "end": 479,
+     "name": "CD.HygNote",
+     "role": "scope",
+     "start": 469
+    }
+   ],
+   "ids": [],
+   "inst_keys": [],
+   "insts": [],
+   "kind": "Lean.Parser.Command.namespace",
+   "kinds_used": [],
+   "names": [],
+   "namespace": "",
+   "opens": [],
+   "resolved": [],
+   "sig_insts": [],
+   "sig_used_keys": [],
+   "start": {
+    "byte": 459,
+    "col": 0,
+    "line": 6
+   },
+   "used_keys": []
+  },
+  {
+   "attrs": [],
+   "context": [
+    {
+     "cmds": [],
+     "opener": null
+    },
+    {
+     "cmds": [],
+     "opener": 1
+    }
+   ],
+   "decl_kind": "Lean.Parser.Command.definition",
+   "declares": [
+    [
+     "CD.HygNote.wid",
+     "",
+     []
+    ]
+   ],
+   "declares_kinds": [],
+   "end": {
+    "byte": 499,
+    "col": 18,
+    "line": 8
+   },
+   "heads": [],
+   "idents": [
+    {
+     "end": 488,
+     "name": "wid",
+     "role": "decl",
+     "start": 485
+    },
+    {
+     "end": 494,
+     "name": "Nat",
+     "role": "ref",
+     "start": 491
+    }
+   ],
+   "ids": [
+    {
+     "end": {
+      "byte": 488,
+      "col": 7,
+      "line": 8
+     },
+     "start": {
+      "byte": 485,
+      "col": 4,
+      "line": 8
+     }
+    }
+   ],
+   "inst_keys": [
+    "OfNat Nat"
+   ],
+   "insts": [],
+   "kind": "Lean.Parser.Command.declaration",
+   "kinds_used": [],
+   "names": [
+    "CD.HygNote.wid"
+   ],
+   "namespace": "CD.HygNote",
+   "opens": [],
+   "resolved": [
+    [
+     485,
+     488,
+     "",
+     "b"
+    ],
+    [
+     485,
+     488,
+     "CD.HygNote.wid",
+     "b"
+    ],
+    [
+     491,
+     494,
+     "Nat"
+    ]
+   ],
+   "sig_insts": [],
+   "sig_used_keys": [],
+   "start": {
+    "byte": 481,
+    "col": 0,
+    "line": 8
+   },
+   "used_keys": [],
+   "value_start": {
+    "byte": 495,
+    "col": 14,
+    "line": 8
+   }
+  },
+  {
+   "attrs": [],
+   "context": [
+    {
+     "cmds": [],
+     "opener": null
+    },
+    {
+     "cmds": [],
+     "opener": 1
+    }
+   ],
+   "decl_kind": "Lean.Parser.Command.definition",
+   "declares": [
+    [
+     "CD.HygNote.pair",
+     "",
+     []
+    ]
+   ],
+   "declares_kinds": [],
+   "end": {
+    "byte": 540,
+    "col": 39,
+    "line": 10
+   },
+   "heads": [],
+   "idents": [
+    {
+     "end": 509,
+     "name": "pair",
+     "role": "decl",
+     "start": 505
+    },
+    {
+     "end": 512,
+     "name": "n",
+     "role": "binder",
+     "start": 511
+    },
+    {
+     "end": 514,
+     "name": "m",
+     "role": "binder",
+     "start": 513
+    },
+    {
+     "end": 520,
+     "name": "Nat",
+     "role": "ref",
+     "start": 517
+    },
+    {
+     "end": 527,
+     "name": "Nat",
+     "role": "ref",
+     "start": 524
+    },
+    {
+     "end": 532,
+     "name": "n",
+     "role": "ref",
+     "start": 531
+    },
+    {
+     "end": 540,
+     "name": "m",
+     "role": "ref",
+     "start": 539
+    }
+   ],
+   "ids": [
+    {
+     "end": {
+      "byte": 509,
+      "col": 8,
+      "line": 10
+     },
+     "start": {
+      "byte": 505,
+      "col": 4,
+      "line": 10
+     }
+    }
+   ],
+   "inst_keys": [
+    "Add Nat",
+    "HAdd",
+    "HAdd Nat Nat Nat",
+    "HMul",
+    "HMul Nat Nat Nat",
+    "Mul Nat",
+    "OfNat Nat"
+   ],
+   "insts": [],
+   "kind": "Lean.Parser.Command.declaration",
+   "kinds_used": [],
+   "names": [
+    "CD.HygNote.pair"
+   ],
+   "namespace": "CD.HygNote",
+   "opens": [],
+   "resolved": [
+    [
+     505,
+     509,
+     "CD.HygNote.pair",
+     "b"
+    ],
+    [
+     505,
+     509,
+     "",
+     "b"
+    ],
+    [
+     511,
+     512,
+     "",
+     "b"
+    ],
+    [
+     513,
+     514,
+     "",
+     "b"
+    ],
+    [
+     517,
+     520,
+     "Nat"
+    ],
+    [
+     524,
+     527,
+     "Nat"
+    ],
+    [
+     531,
+     532,
+     ""
+    ],
+    [
+     539,
+     540,
+     ""
+    ]
+   ],
+   "sig_insts": [],
+   "sig_used_keys": [],
+   "start": {
+    "byte": 501,
+    "col": 0,
+    "line": 10
+   },
+   "used_keys": [],
+   "value_start": {
+    "byte": 528,
+    "col": 27,
+    "line": 10
+   }
+  },
+  {
+   "attrs": [],
+   "context": [
+    {
+     "cmds": [],
+     "opener": null
+    },
+    {
+     "cmds": [],
+     "opener": 1
+    }
+   ],
+   "decl_kind": "Lean.Parser.Command.structure",
+   "declares": [
+    [
+     "CD.HygNote.Box.size",
+     "",
+     []
+    ],
+    [
+     "CD.HygNote.Box",
+     "",
+     []
+    ]
+   ],
+   "declares_kinds": [],
+   "end": {
+    "byte": 574,
+    "col": 12,
+    "line": 13
+   },
+   "heads": [],
+   "idents": [
+    {
+     "end": 555,
+     "name": "Box",
+     "role": "decl",
+     "start": 552
+    },
+    {
+     "end": 568,
+     "name": "size",
+     "role": "ref",
+     "start": 564
+    },
+    {
+     "end": 574,
+     "name": "Nat",
+     "role": "ref",
+     "start": 571
+    }
+   ],
+   "ids": [
+    {
+     "end": {
+      "byte": 555,
+      "col": 13,
+      "line": 12
+     },
+     "start": {
+      "byte": 552,
+      "col": 10,
+      "line": 12
+     }
+    }
+   ],
+   "inst_keys": [],
+   "insts": [],
+   "kind": "Lean.Parser.Command.declaration",
+   "kinds_used": [],
+   "names": [
+    "CD.HygNote.Box"
+   ],
+   "namespace": "CD.HygNote",
+   "opens": [],
+   "resolved": [
+    [
+     552,
+     555,
+     "CD.HygNote.Box",
+     "b"
+    ],
+    [
+     552,
+     555,
+     "",
+     "b"
+    ],
+    [
+     564,
+     568,
+     "CD.HygNote.Box.size",
+     "b"
+    ],
+    [
+     571,
+     574,
+     "Nat"
+    ]
+   ],
+   "sig_insts": [],
+   "sig_used_keys": [],
+   "start": {
+    "byte": 542,
+    "col": 0,
+    "line": 12
+   },
+   "used_keys": []
+  },
+  {
+   "attrs": [],
+   "context": [
+    {
+     "cmds": [],
+     "opener": null
+    },
+    {
+     "cmds": [],
+     "opener": 1
+    }
+   ],
+   "declares": [],
+   "declares_kinds": [],
+   "end": {
+    "byte": 588,
+    "col": 12,
+    "line": 15
+   },
+   "heads": [],
+   "idents": [
+    {
+     "end": 588,
+     "name": "Late",
+     "role": "scope",
+     "start": 584
+    }
+   ],
+   "ids": [],
+   "inst_keys": [],
+   "insts": [],
+   "kind": "Lean.Parser.Command.section",
+   "kinds_used": [],
+   "names": [],
+   "namespace": "CD.HygNote",
+   "opens": [],
+   "resolved": [],
+   "sig_insts": [],
+   "sig_used_keys": [],
+   "start": {
+    "byte": 576,
+    "col": 0,
+    "line": 15
+   },
+   "used_keys": []
+  },
+  {
+   "attrs": [],
+   "context": [
+    {
+     "cmds": [],
+     "opener": null
+    },
+    {
+     "cmds": [],
+     "opener": 1
+    },
+    {
+     "cmds": [],
+     "opener": 5
+    }
+   ],
+   "declares": [],
+   "declares_kinds": [],
+   "end": {
+    "byte": 613,
+    "col": 24,
+    "line": 16
+   },
+   "heads": [],
+   "idents": [
+    {
+     "end": 607,
+     "name": "hygiene",
+     "role": "option",
+     "start": 600
+    }
+   ],
+   "ids": [],
+   "inst_keys": [],
+   "insts": [],
+   "kind": "Lean.Parser.Command.set_option",
+   "kinds_used": [],
+   "names": [],
+   "namespace": "CD.HygNote",
+   "opens": [],
+   "resolved": [],
+   "sig_insts": [],
+   "sig_used_keys": [],
+   "start": {
+    "byte": 589,
+    "col": 0,
+    "line": 16
+   },
+   "used_keys": []
+  },
+  {
+   "attrs": [],
+   "context": [
+    {
+     "cmds": [],
+     "opener": null
+    },
+    {
+     "cmds": [],
+     "opener": 1
+    },
+    {
+     "cmds": [
+      6
+     ],
+     "opener": 5
+    }
+   ],
+   "declares": [],
+   "declares_kinds": [
+    "_private.CarveDev.HygNote.0.CD.HygNote.termNWID"
+   ],
+   "end": {
+    "byte": 651,
+    "col": 37,
+    "line": 17
+   },
+   "heads": [],
+   "idents": [
+    {
+     "end": 647,
+     "name": "Nat.succ",
+     "role": "ref",
+     "start": 639
+    },
+    {
+     "end": 651,
+     "name": "wid",
+     "role": "ref",
+     "start": 648
+    }
+   ],
+   "ids": [],
+   "inst_keys": [],
+   "insts": [],
+   "kind": "Lean.Parser.Command.notation",
+   "kinds_used": [],
+   "names": [],
+   "namespace": "CD.HygNote",
+   "opens": [],
+   "resolved": [],
+   "sig_insts": [],
+   "sig_used_keys": [],
+   "start": {
+    "byte": 614,
+    "col": 0,
+    "line": 17
+   },
+   "used_keys": []
+  },
+  {
+   "attrs": [],
+   "context": [
+    {
+     "cmds": [],
+     "opener": null
+    },
+    {
+     "cmds": [],
+     "opener": 1
+    },
+    {
+     "cmds": [
+      6
+     ],
+     "opener": 5
+    }
+   ],
+   "declares": [],
+   "declares_kinds": [
+    "_private.CarveDev.HygNote.0.CD.HygNote.termNPAIR"
+   ],
+   "end": {
+    "byte": 692,
+    "col": 40,
+    "line": 18
+   },
+   "heads": [],
+   "idents": [
+    {
+     "end": 682,
+     "name": "pair",
+     "role": "ref",
+     "start": 678
+    },
+    {
+     "end": 692,
+     "name": "room",
+     "role": "ref",
+     "start": 688
+    }
+   ],
+   "ids": [],
+   "inst_keys": [],
+   "insts": [],
+   "kind": "Lean.Parser.Command.notation",
+   "kinds_used": [
+    "_private.CarveDev.HygNote.0.CD.HygNote.termNWID"
+   ],
+   "names": [],
+   "namespace": "CD.HygNote",
+   "opens": [],
+   "resolved": [],
+   "sig_insts": [],
+   "sig_used_keys": [],
+   "start": {
+    "byte": 652,
+    "col": 0,
+    "line": 18
+   },
+   "used_keys": []
+  },
+  {
+   "attrs": [],
+   "context": [
+    {
+     "cmds": [],
+     "opener": null
+    },
+    {
+     "cmds": [],
+     "opener": 1
+    },
+    {
+     "cmds": [
+      6
+     ],
+     "opener": 5
+    }
+   ],
+   "declares": [],
+   "declares_kinds": [
+    "_private.CarveDev.HygNote.0.CD.HygNote.termNFUN"
+   ],
+   "end": {
+    "byte": 735,
+    "col": 42,
+    "line": 19
+   },
+   "heads": [],
+   "idents": [
+    {
+     "end": 723,
+     "name": "k",
+     "role": "ref",
+     "start": 722
+    },
+    {
+     "end": 728,
+     "name": "k",
+     "role": "ref",
+     "start": 727
+    },
+    {
+     "end": 735,
+     "name": "room",
+     "role": "ref",
+     "start": 731
+    }
+   ],
+   "ids": [],
+   "inst_keys": [],
+   "insts": [],
+   "kind": "Lean.Parser.Command.notation",
+   "kinds_used": [],
+   "names": [],
+   "namespace": "CD.HygNote",
+   "opens": [],
+   "resolved": [],
+   "sig_insts": [],
+   "sig_used_keys": [],
+   "start": {
+    "byte": 693,
+    "col": 0,
+    "line": 19
+   },
+   "used_keys": []
+  },
+  {
+   "attrs": [],
+   "context": [
+    {
+     "cmds": [],
+     "opener": null
+    },
+    {
+     "cmds": [],
+     "opener": 1
+    },
+    {
+     "cmds": [
+      6
+     ],
+     "opener": 5
+    }
+   ],
+   "declares": [],
+   "declares_kinds": [
+    "_private.CarveDev.HygNote.0.CD.HygNote.termNCAP"
+   ],
+   "end": {
+    "byte": 773,
+    "col": 37,
+    "line": 20
+   },
+   "heads": [],
+   "idents": [
+    {
+     "end": 769,
+     "name": "Nat.succ",
+     "role": "ref",
+     "start": 761
+    },
+    {
+     "end": 773,
+     "name": "cap",
+     "role": "ref",
+     "start": 770
+    }
+   ],
+   "ids": [],
+   "inst_keys": [],
+   "insts": [],
+   "kind": "Lean.Parser.Command.notation",
+   "kinds_used": [],
+   "names": [],
+   "namespace": "CD.HygNote",
+   "opens": [],
+   "resolved": [],
+   "sig_insts": [],
+   "sig_used_keys": [],
+   "start": {
+    "byte": 736,
+    "col": 0,
+    "line": 20
+   },
+   "used_keys": []
+  },
+  {
+   "attrs": [],
+   "context": [
+    {
+     "cmds": [],
+     "opener": null
+    },
+    {
+     "cmds": [],
+     "opener": 1
+    },
+    {
+     "cmds": [
+      6
+     ],
+     "opener": 5
+    }
+   ],
+   "declares": [],
+   "declares_kinds": [
+    "_private.CarveDev.HygNote.0.CD.HygNote.termNBOX"
+   ],
+   "end": {
+    "byte": 813,
+    "col": 39,
+    "line": 21
+   },
+   "heads": [],
+   "idents": [
+    {
+     "end": 806,
+     "name": "bx.size",
+     "role": "ref",
+     "start": 799
+    },
+    {
+     "end": 813,
+     "name": "room",
+     "role": "ref",
+     "start": 809
+    }
+   ],
+   "ids": [],
+   "inst_keys": [],
+   "insts": [],
+   "kind": "Lean.Parser.Command.notation",
+   "kinds_used": [],
+   "names": [],
+   "namespace": "CD.HygNote",
+   "opens": [],
+   "resolved": [],
+   "sig_insts": [],
+   "sig_used_keys": [],
+   "start": {
+    "byte": 774,
+    "col": 0,
+    "line": 21
+   },
+   "used_keys": []
+  },
+  {
+   "attrs": [],
+   "context": [
+    {
+     "cmds": [],
+     "opener": null
+    },
+    {
+     "cmds": [],
+     "opener": 1
+    },
+    {
+     "cmds": [
+      6
+     ],
+     "opener": 5
+    }
+   ],
+   "declares": [],
+   "declares_kinds": [
+    "_private.CarveDev.HygNote.0.CD.HygNote.termNUNUSED"
+   ],
+   "end": {
+    "byte": 856,
+    "col": 42,
+    "line": 22
+   },
+   "heads": [],
+   "idents": [
+    {
+     "end": 846,
+     "name": "pair",
+     "role": "ref",
+     "start": 842
+    },
+    {
+     "end": 852,
+     "name": "spare",
+     "role": "ref",
+     "start": 847
+    },
+    {
+     "end": 856,
+     "name": "wid",
+     "role": "ref",
+     "start": 853
+    }
+   ],
+   "ids": [],
+   "inst_keys": [],
+   "insts": [],
+   "kind": "Lean.Parser.Command.notation",
+   "kinds_used": [],
+   "names": [],
+   "namespace": "CD.HygNote",
+   "opens": [],
+   "resolved": [],
+   "sig_insts": [],
+   "sig_used_keys": [],
+   "start": {
+    "byte": 814,
+    "col": 0,
+    "line": 22
+   },
+   "used_keys": []
+  },
+  {
+   "attrs": [],
+   "context": [
+    {
+     "cmds": [],
+     "opener": null
+    },
+    {
+     "cmds": [],
+     "opener": 1
+    },
+    {
+     "cmds": [
+      6
+     ],
+     "opener": 5
+    }
+   ],
+   "declares": [],
+   "declares_kinds": [],
+   "end": {
+    "byte": 880,
+    "col": 23,
+    "line": 23
+   },
+   "heads": [],
+   "idents": [
+    {
+     "end": 875,
+     "name": "hygiene",
+     "role": "option",
+     "start": 868
+    }
+   ],
+   "ids": [],
+   "inst_keys": [],
+   "insts": [],
+   "kind": "Lean.Parser.Command.set_option",
+   "kinds_used": [],
+   "names": [],
+   "namespace": "CD.HygNote",
+   "opens": [],
+   "resolved": [],
+   "sig_insts": [],
+   "sig_used_keys": [],
+   "start": {
+    "byte": 857,
+    "col": 0,
+    "line": 23
+   },
+   "used_keys": []
+  },
+  {
+   "attrs": [],
+   "binders": [
+    {
+     "end": 911,
+     "names": [
+      "wid",
+      "room",
+      "cap"
+     ],
+     "start": 891
+    },
+    {
+     "end": 922,
+     "names": [
+      "bx"
+     ],
+     "start": 912
+    },
+    {
+     "end": 936,
+     "names": [
+      "spare"
+     ],
+     "start": 923
+    }
+   ],
+   "context": [
+    {
+     "cmds": [],
+     "opener": null
+    },
+    {
+     "cmds": [],
+     "opener": 1
+    },
+    {
+     "cmds": [
+      6,
+      13
+     ],
+     "opener": 5
+    }
+   ],
+   "declares": [],
+   "declares_kinds": [],
+   "end": {
+    "byte": 936,
+    "col": 54,
+    "line": 25
+   },
+   "heads": [],
+   "idents": [
+    {
+     "end": 895,
+     "name": "wid",
+     "role": "binder",
+     "start": 892
+    },
+    {
+     "end": 900,
+     "name": "room",
+     "role": "binder",
+     "start": 896
+    },
+    {
+     "end": 904,
+     "name": "cap",
+     "role": "binder",
+     "start": 901
+    },
+    {
+     "end": 910,
+     "name": "Nat",
+     "role": "ref",
+     "start": 907
+    },
+    {
+     "end": 915,
+     "name": "bx",
+     "role": "binder",
+     "start": 913
+    },
+    {
+     "end": 921,
+     "name": "Box",
+     "role": "ref",
+     "start": 918
+    },
+    {
+     "end": 929,
+     "name": "spare",
+     "role": "binder",
+     "start": 924
+    },
+    {
+     "end": 935,
+     "name": "Nat",
+     "role": "ref",
+     "start": 932
+    }
+   ],
+   "ids": [],
+   "inst_keys": [],
+   "insts": [],
+   "kind": "Lean.Parser.Command.variable",
+   "kinds_used": [],
+   "names": [],
+   "namespace": "CD.HygNote",
+   "opens": [],
+   "resolved": [
+    [
+     892,
+     895,
+     "",
+     "b"
+    ],
+    [
+     896,
+     900,
+     "",
+     "b"
+    ],
+    [
+     901,
+     904,
+     "",
+     "b"
+    ],
+    [
+     907,
+     910,
+     "Nat"
+    ],
+    [
+     913,
+     915,
+     "",
+     "b"
+    ],
+    [
+     918,
+     921,
+     "CD.HygNote.Box"
+    ],
+    [
+     924,
+     929,
+     "",
+     "b"
+    ],
+    [
+     932,
+     935,
+     "Nat"
+    ]
+   ],
+   "sig_insts": [],
+   "sig_used_keys": [],
+   "start": {
+    "byte": 882,
+    "col": 0,
+    "line": 25
+   },
+   "used_keys": []
+  },
+  {
+   "attrs": [],
+   "binders": [
+    {
+     "end": 968,
+     "names": [
+      "hroom"
+     ],
+     "start": 946
+    }
+   ],
+   "context": [
+    {
+     "cmds": [],
+     "opener": null
+    },
+    {
+     "cmds": [],
+     "opener": 1
+    },
+    {
+     "cmds": [
+      6,
+      13,
+      14
+     ],
+     "opener": 5
+    }
+   ],
+   "declares": [],
+   "declares_kinds": [],
+   "end": {
+    "byte": 968,
+    "col": 29,
+    "line": 26
+   },
+   "heads": [],
+   "idents": [
+    {
+     "end": 952,
+     "name": "hroom",
+     "role": "binder",
+     "start": 947
+    },
+    {
+     "end": 958,
+     "name": "wid",
+     "role": "ref",
+     "start": 955
+    },
+    {
+     "end": 967,
+     "name": "room",
+     "role": "ref",
+     "start": 963
+    }
+   ],
+   "ids": [],
+   "inst_keys": [
+    "LE Nat"
+   ],
+   "insts": [],
+   "kind": "Lean.Parser.Command.variable",
+   "kinds_used": [],
+   "names": [],
+   "namespace": "CD.HygNote",
+   "opens": [],
+   "resolved": [
+    [
+     947,
+     952,
+     "",
+     "b"
+    ],
+    [
+     955,
+     958,
+     ""
+    ],
+    [
+     963,
+     967,
+     ""
+    ]
+   ],
+   "sig_insts": [],
+   "sig_used_keys": [],
+   "start": {
+    "byte": 937,
+    "col": 0,
+    "line": 26
+   },
+   "used_keys": []
+  },
+  {
+   "attrs": [],
+   "context": [
+    {
+     "cmds": [],
+     "opener": null
+    },
+    {
+     "cmds": [],
+     "opener": 1
+    },
+    {
+     "cmds": [
+      6,
+      13,
+      14,
+      15
+     ],
+     "opener": 5
+    }
+   ],
+   "decl_kind": "Lean.Parser.Command.definition",
+   "declares": [
+    [
+     "CD.HygNote.lateSum",
+     "",
+     []
+    ]
+   ],
+   "declares_kinds": [],
+   "end": {
+    "byte": 1000,
+    "col": 30,
+    "line": 28
+   },
+   "heads": [],
+   "idents": [
+    {
+     "end": 981,
+     "name": "lateSum",
+     "role": "decl",
+     "start": 974
+    },
+    {
+     "end": 987,
+     "name": "Nat",
+     "role": "ref",
+     "start": 984
+    }
+   ],
+   "ids": [
+    {
+     "end": {
+      "byte": 981,
+      "col": 11,
+      "line": 28
+     },
+     "start": {
+      "byte": 974,
+      "col": 4,
+      "line": 28
+     }
+    }
+   ],
+   "inst_keys": [
+    "Add Nat",
+    "HAdd",
+    "HAdd Nat Nat Nat",
+    "OfNat Nat"
+   ],
+   "insts": [],
+   "kind": "Lean.Parser.Command.declaration",
+   "kinds_used": [
+    "_private.CarveDev.HygNote.0.CD.HygNote.termNPAIR"
+   ],
+   "names": [
+    "CD.HygNote.lateSum"
+   ],
+   "namespace": "CD.HygNote",
+   "opens": [],
+   "resolved": [
+    [
+     974,
+     981,
+     "",
+     "b"
+    ],
+    [
+     974,
+     981,
+     "CD.HygNote.lateSum",
+     "b"
+    ],
+    [
+     984,
+     987,
+     "Nat"
+    ]
+   ],
+   "sig_insts": [],
+   "sig_used_keys": [],
+   "start": {
+    "byte": 970,
+    "col": 0,
+    "line": 28
+   },
+   "used_keys": [],
+   "value_start": {
+    "byte": 988,
+    "col": 18,
+    "line": 28
+   }
+  },
+  {
+   "attrs": [],
+   "context": [
+    {
+     "cmds": [],
+     "opener": null
+    },
+    {
+     "cmds": [],
+     "opener": 1
+    },
+    {
+     "cmds": [
+      6,
+      13,
+      14,
+      15
+     ],
+     "opener": 5
+    }
+   ],
+   "decl_kind": "Lean.Parser.Command.definition",
+   "declares": [
+    [
+     "CD.HygNote.lateFun",
+     "",
+     []
+    ]
+   ],
+   "declares_kinds": [],
+   "end": {
+    "byte": 1035,
+    "col": 31,
+    "line": 30
+   },
+   "heads": [],
+   "idents": [
+    {
+     "end": 1013,
+     "name": "lateFun",
+     "role": "decl",
+     "start": 1006
+    },
+    {
+     "end": 1019,
+     "name": "Nat",
+     "role": "ref",
+     "start": 1016
+    },
+    {
+     "end": 1027,
+     "name": "Nat",
+     "role": "ref",
+     "start": 1024
+    }
+   ],
+   "ids": [
+    {
+     "end": {
+      "byte": 1013,
+      "col": 11,
+      "line": 30
+     },
+     "start": {
+      "byte": 1006,
+      "col": 4,
+      "line": 30
+     }
+    }
+   ],
+   "inst_keys": [
+    "Add Nat",
+    "HAdd",
+    "HAdd Nat Nat Nat"
+   ],
+   "insts": [],
+   "kind": "Lean.Parser.Command.declaration",
+   "kinds_used": [
+    "_private.CarveDev.HygNote.0.CD.HygNote.termNFUN"
+   ],
+   "names": [
+    "CD.HygNote.lateFun"
+   ],
+   "namespace": "CD.HygNote",
+   "opens": [],
+   "resolved": [
+    [
+     1006,
+     1013,
+     "CD.HygNote.lateFun",
+     "b"
+    ],
+    [
+     1006,
+     1013,
+     "",
+     "b"
+    ],
+    [
+     1016,
+     1019,
+     "Nat"
+    ],
+    [
+     1024,
+     1027,
+     "Nat"
+    ]
+   ],
+   "sig_insts": [],
+   "sig_used_keys": [],
+   "start": {
+    "byte": 1002,
+    "col": 0,
+    "line": 30
+   },
+   "used_keys": [],
+   "value_start": {
+    "byte": 1028,
+    "col": 24,
+    "line": 30
+   }
+  },
+  {
+   "attrs": [],
+   "context": [
+    {
+     "cmds": [],
+     "opener": null
+    },
+    {
+     "cmds": [],
+     "opener": 1
+    },
+    {
+     "cmds": [
+      6,
+      13,
+      14,
+      15
+     ],
+     "opener": 5
+    }
+   ],
+   "decl_kind": "Lean.Parser.Command.definition",
+   "declares": [
+    [
+     "CD.HygNote.lateCap",
+     "",
+     []
+    ]
+   ],
+   "declares_kinds": [],
+   "end": {
+    "byte": 1062,
+    "col": 25,
+    "line": 32
+   },
+   "heads": [],
+   "idents": [
+    {
+     "end": 1048,
+     "name": "lateCap",
+     "role": "decl",
+     "start": 1041
+    },
+    {
+     "end": 1054,
+     "name": "Nat",
+     "role": "ref",
+     "start": 1051
+    }
+   ],
+   "ids": [
+    {
+     "end": {
+      "byte": 1048,
+      "col": 11,
+      "line": 32
+     },
+     "start": {
+      "byte": 1041,
+      "col": 4,
+      "line": 32
+     }
+    }
+   ],
+   "inst_keys": [],
+   "insts": [],
+   "kind": "Lean.Parser.Command.declaration",
+   "kinds_used": [
+    "_private.CarveDev.HygNote.0.CD.HygNote.termNCAP"
+   ],
+   "names": [
+    "CD.HygNote.lateCap"
+   ],
+   "namespace": "CD.HygNote",
+   "opens": [],
+   "resolved": [
+    [
+     1041,
+     1048,
+     "",
+     "b"
+    ],
+    [
+     1041,
+     1048,
+     "CD.HygNote.lateCap",
+     "b"
+    ],
+    [
+     1051,
+     1054,
+     "Nat"
+    ]
+   ],
+   "sig_insts": [],
+   "sig_used_keys": [],
+   "start": {
+    "byte": 1037,
+    "col": 0,
+    "line": 32
+   },
+   "used_keys": [],
+   "value_start": {
+    "byte": 1055,
+    "col": 18,
+    "line": 32
+   }
+  },
+  {
+   "attrs": [],
+   "context": [
+    {
+     "cmds": [],
+     "opener": null
+    },
+    {
+     "cmds": [],
+     "opener": 1
+    },
+    {
+     "cmds": [
+      6,
+      13,
+      14,
+      15
+     ],
+     "opener": 5
+    }
+   ],
+   "decl_kind": "Lean.Parser.Command.definition",
+   "declares": [
+    [
+     "CD.HygNote.lateBox",
+     "",
+     []
+    ]
+   ],
+   "declares_kinds": [],
+   "end": {
+    "byte": 1089,
+    "col": 25,
+    "line": 34
+   },
+   "heads": [],
+   "idents": [
+    {
+     "end": 1075,
+     "name": "lateBox",
+     "role": "decl",
+     "start": 1068
+    },
+    {
+     "end": 1081,
+     "name": "Nat",
+     "role": "ref",
+     "start": 1078
+    }
+   ],
+   "ids": [
+    {
+     "end": {
+      "byte": 1075,
+      "col": 11,
+      "line": 34
+     },
+     "start": {
+      "byte": 1068,
+      "col": 4,
+      "line": 34
+     }
+    }
+   ],
+   "inst_keys": [
+    "Add Nat",
+    "HAdd",
+    "HAdd Nat Nat Nat"
+   ],
+   "insts": [],
+   "kind": "Lean.Parser.Command.declaration",
+   "kinds_used": [
+    "_private.CarveDev.HygNote.0.CD.HygNote.termNBOX"
+   ],
+   "names": [
+    "CD.HygNote.lateBox"
+   ],
+   "namespace": "CD.HygNote",
+   "opens": [],
+   "resolved": [
+    [
+     1068,
+     1075,
+     "",
+     "b"
+    ],
+    [
+     1068,
+     1075,
+     "CD.HygNote.lateBox",
+     "b"
+    ],
+    [
+     1078,
+     1081,
+     "Nat"
+    ]
+   ],
+   "sig_insts": [],
+   "sig_used_keys": [],
+   "start": {
+    "byte": 1064,
+    "col": 0,
+    "line": 34
+   },
+   "used_keys": [],
+   "value_start": {
+    "byte": 1082,
+    "col": 18,
+    "line": 34
+   }
+  },
+  {
+   "attrs": [],
+   "context": [
+    {
+     "cmds": [],
+     "opener": null
+    },
+    {
+     "cmds": [],
+     "opener": 1
+    },
+    {
+     "cmds": [
+      6,
+      13,
+      14,
+      15
+     ],
+     "opener": 5
+    }
+   ],
+   "decl_kind": "Lean.Parser.Command.theorem",
+   "declares": [
+    [
+     "CD.HygNote.lateSum_eq",
+     "",
+     []
+    ]
+   ],
+   "declares_kinds": [],
+   "end": {
+    "byte": 1166,
+    "col": 75,
+    "line": 36
+   },
+   "heads": [],
+   "idents": [
+    {
+     "end": 1109,
+     "name": "lateSum_eq",
+     "role": "decl",
+     "start": 1099
+    },
+    {
+     "end": 1119,
+     "name": "lateSum",
+     "role": "ref",
+     "start": 1112
+    },
+    {
+     "end": 1123,
+     "name": "wid",
+     "role": "ref",
+     "start": 1120
+    },
+    {
+     "end": 1128,
+     "name": "room",
+     "role": "ref",
+     "start": 1124
+    },
+    {
+     "end": 1135,
+     "name": "pair",
+     "role": "ref",
+     "start": 1131
+    },
+    {
+     "end": 1137,
+     "name": "[anonymous]",
+     "role": "ref",
+     "start": 1137
+    },
+    {
+     "end": 1145,
+     "name": "Nat.succ",
+     "role": "ref",
+     "start": 1137
+    },
+    {
+     "end": 1149,
+     "name": "wid",
+     "role": "ref",
+     "start": 1146
+    },
+    {
+     "end": 1155,
+     "name": "room",
+     "role": "ref",
+     "start": 1151
+    },
+    {
+     "end": 1166,
+     "name": "rfl",
+     "role": "ref",
+     "start": 1163
+    }
+   ],
+   "ids": [
+    {
+     "end": {
+      "byte": 1109,
+      "col": 18,
+      "line": 36
+     },
+     "start": {
+      "byte": 1099,
+      "col": 8,
+      "line": 36
+     }
+    }
+   ],
+   "inst_keys": [
+    "Add Nat",
+    "HAdd",
+    "HAdd Nat Nat Nat",
+    "OfNat Nat"
+   ],
+   "insts": [],
+   "kind": "Lean.Parser.Command.declaration",
+   "kinds_used": [],
+   "names": [
+    "CD.HygNote.lateSum_eq"
+   ],
+   "namespace": "CD.HygNote",
+   "opens": [],
+   "resolved": [
+    [
+     1099,
+     1109,
+     "CD.HygNote.lateSum_eq",
+     "b"
+    ],
+    [
+     1099,
+     1109,
+     "",
+     "b"
+    ],
+    [
+     1112,
+     1119,
+     "CD.HygNote.lateSum"
+    ],
+    [
+     1120,
+     1123,
+     ""
+    ],
+    [
+     1124,
+     1128,
+     ""
+    ],
+    [
+     1131,
+     1135,
+     "CD.HygNote.pair"
+    ],
+    [
+     1137,
+     1145,
+     "Nat.succ"
+    ],
+    [
+     1146,
+     1149,
+     ""
+    ],
+    [
+     1151,
+     1155,
+     ""
+    ],
+    [
+     1163,
+     1166,
+     "rfl"
+    ]
+   ],
+   "sig_insts": [],
+   "sig_used_keys": [],
+   "start": {
+    "byte": 1091,
+    "col": 0,
+    "line": 36
+   },
+   "used_keys": [],
+   "value_start": {
+    "byte": 1160,
+    "col": 69,
+    "line": 36
+   }
+  },
+  {
+   "attrs": [],
+   "context": [
+    {
+     "cmds": [],
+     "opener": null
+    },
+    {
+     "cmds": [],
+     "opener": 1
+    },
+    {
+     "cmds": [
+      6,
+      13,
+      14,
+      15
+     ],
+     "opener": 5
+    }
+   ],
+   "decl_kind": "Lean.Parser.Command.theorem",
+   "declares": [
+    [
+     "CD.HygNote.lateSum_le",
+     "",
+     []
+    ]
+   ],
+   "declares_kinds": [],
+   "end": {
+    "byte": 1247,
+    "col": 7,
+    "line": 41
+   },
+   "heads": [
+    {
+     "end": 1185,
+     "kind": "Lean.Parser.Command.include",
+     "start": 1168
+    }
+   ],
+   "idents": [
+    {
+     "end": 1181,
+     "name": "hroom",
+     "role": "ref",
+     "start": 1176
+    },
+    {
+     "end": 1203,
+     "name": "lateSum_le",
+     "role": "decl",
+     "start": 1193
+    },
+    {
+     "end": 1209,
+     "name": "wid",
+     "role": "ref",
+     "start": 1206
+    },
+    {
+     "end": 1239,
+     "name": "pair",
+     "role": "ref",
+     "start": 1235
+    }
+   ],
+   "ids": [
+    {
+     "end": {
+      "byte": 1203,
+      "col": 18,
+      "line": 39
+     },
+     "start": {
+      "byte": 1193,
+      "col": 8,
+      "line": 39
+     }
+    }
+   ],
+   "inner_kind": "Lean.Parser.Command.declaration",
+   "inst_keys": [
+    "LE Nat"
+   ],
+   "insts": [],
+   "kind": "Lean.Parser.Command.in",
+   "kinds_used": [
+    "_private.CarveDev.HygNote.0.CD.HygNote.termNPAIR"
+   ],
+   "names": [
+    "CD.HygNote.lateSum_le"
+   ],
+   "namespace": "CD.HygNote",
+   "opens": [],
+   "resolved": [
+    [
+     1193,
+     1203,
+     "CD.HygNote.lateSum_le",
+     "b"
+    ],
+    [
+     1193,
+     1203,
+     "",
+     "b"
+    ],
+    [
+     1206,
+     1209,
+     ""
+    ],
+    [
+     1235,
+     1239,
+     "CD.HygNote.pair"
+    ]
+   ],
+   "sig_insts": [],
+   "sig_used_keys": [],
+   "start": {
+    "byte": 1168,
+    "col": 0,
+    "line": 38
+   },
+   "used_keys": [],
+   "value_start": {
+    "byte": 1220,
+    "col": 33,
+    "line": 39
+   }
+  },
+  {
+   "attrs": [],
+   "context": [
+    {
+     "cmds": [],
+     "opener": null
+    },
+    {
+     "cmds": [],
+     "opener": 1
+    },
+    {
+     "cmds": [
+      6,
+      13,
+      14,
+      15
+     ],
+     "opener": 5
+    }
+   ],
+   "decl_kind": "Lean.Parser.Command.theorem",
+   "declares": [
+    [
+     "CD.HygNote.lateFun_app",
+     "",
+     []
+    ]
+   ],
+   "declares_kinds": [],
+   "end": {
+    "byte": 1297,
+    "col": 48,
+    "line": 43
+   },
+   "heads": [],
+   "idents": [
+    {
+     "end": 1268,
+     "name": "lateFun_app",
+     "role": "decl",
+     "start": 1257
+    },
+    {
+     "end": 1272,
+     "name": "[anonymous]",
+     "role": "ref",
+     "start": 1272
+    },
+    {
+     "end": 1290,
+     "name": "room",
+     "role": "ref",
+     "start": 1286
+    },
+    {
+     "end": 1297,
+     "name": "rfl",
+     "role": "ref",
+     "start": 1294
+    }
+   ],
+   "ids": [
+    {
+     "end": {
+      "byte": 1268,
+      "col": 19,
+      "line": 43
+     },
+     "start": {
+      "byte": 1257,
+      "col": 8,
+      "line": 43
+     }
+    }
+   ],
+   "inst_keys": [
+    "Add Nat",
+    "HAdd",
+    "HAdd Nat Nat Nat",
+    "OfNat Nat"
+   ],
+   "insts": [],
+   "kind": "Lean.Parser.Command.declaration",
+   "kinds_used": [
+    "_private.CarveDev.HygNote.0.CD.HygNote.termNFUN"
+   ],
+   "names": [
+    "CD.HygNote.lateFun_app"
+   ],
+   "namespace": "CD.HygNote",
+   "opens": [],
+   "resolved": [
+    [
+     1257,
+     1268,
+     "CD.HygNote.lateFun_app",
+     "b"
+    ],
+    [
+     1257,
+     1268,
+     "",
+     "b"
+    ],
+    [
+     1286,
+     1290,
+     ""
+    ],
+    [
+     1294,
+     1297,
+     "rfl"
+    ]
+   ],
+   "sig_insts": [],
+   "sig_used_keys": [],
+   "start": {
+    "byte": 1249,
+    "col": 0,
+    "line": 43
+   },
+   "used_keys": [],
+   "value_start": {
+    "byte": 1291,
+    "col": 42,
+    "line": 43
+   }
+  },
+  {
+   "attrs": [],
+   "context": [
+    {
+     "cmds": [],
+     "opener": null
+    },
+    {
+     "cmds": [],
+     "opener": 1
+    },
+    {
+     "cmds": [
+      6,
+      13,
+      14,
+      15
+     ],
+     "opener": 5
+    }
+   ],
+   "decl_kind": "Lean.Parser.Command.theorem",
+   "declares": [
+    [
+     "CD.HygNote.lateWid_pos",
+     "",
+     []
+    ]
+   ],
+   "declares_kinds": [],
+   "end": {
+    "byte": 1347,
+    "col": 48,
+    "line": 45
+   },
+   "heads": [],
+   "idents": [
+    {
+     "end": 1318,
+     "name": "lateWid_pos",
+     "role": "decl",
+     "start": 1307
+    },
+    {
+     "end": 1345,
+     "name": "Nat.succ_pos",
+     "role": "ref",
+     "start": 1333
+    }
+   ],
+   "ids": [
+    {
+     "end": {
+      "byte": 1318,
+      "col": 19,
+      "line": 45
+     },
+     "start": {
+      "byte": 1307,
+      "col": 8,
+      "line": 45
+     }
+    }
+   ],
+   "inst_keys": [
+    "LT Nat",
+    "OfNat Nat"
+   ],
+   "insts": [],
+   "kind": "Lean.Parser.Command.declaration",
+   "kinds_used": [
+    "_private.CarveDev.HygNote.0.CD.HygNote.termNWID"
+   ],
+   "names": [
+    "CD.HygNote.lateWid_pos"
+   ],
+   "namespace": "CD.HygNote",
+   "opens": [],
+   "resolved": [
+    [
+     1307,
+     1318,
+     "",
+     "b"
+    ],
+    [
+     1307,
+     1318,
+     "CD.HygNote.lateWid_pos",
+     "b"
+    ],
+    [
+     1333,
+     1345,
+     "Nat.succ_pos"
+    ]
+   ],
+   "sig_insts": [],
+   "sig_used_keys": [],
+   "start": {
+    "byte": 1299,
+    "col": 0,
+    "line": 45
+   },
+   "used_keys": [],
+   "value_start": {
+    "byte": 1330,
+    "col": 31,
+    "line": 45
+   }
+  },
+  {
+   "attrs": [],
+   "context": [
+    {
+     "cmds": [],
+     "opener": null
+    },
+    {
+     "cmds": [],
+     "opener": 1
+    },
+    {
+     "cmds": [
+      6,
+      13,
+      14,
+      15
+     ],
+     "opener": 5
+    }
+   ],
+   "decl_kind": "Lean.Parser.Command.theorem",
+   "declares": [
+    [
+     "CD.HygNote.lateCap_pos",
+     "",
+     []
+    ]
+   ],
+   "declares_kinds": [],
+   "end": {
+    "byte": 1397,
+    "col": 48,
+    "line": 47
+   },
+   "heads": [],
+   "idents": [
+    {
+     "end": 1368,
+     "name": "lateCap_pos",
+     "role": "decl",
+     "start": 1357
+    },
+    {
+     "end": 1395,
+     "name": "Nat.succ_pos",
+     "role": "ref",
+     "start": 1383
+    }
+   ],
+   "ids": [
+    {
+     "end": {
+      "byte": 1368,
+      "col": 19,
+      "line": 47
+     },
+     "start": {
+      "byte": 1357,
+      "col": 8,
+      "line": 47
+     }
+    }
+   ],
+   "inst_keys": [
+    "LT Nat",
+    "OfNat Nat"
+   ],
+   "insts": [],
+   "kind": "Lean.Parser.Command.declaration",
+   "kinds_used": [
+    "_private.CarveDev.HygNote.0.CD.HygNote.termNCAP"
+   ],
+   "names": [
+    "CD.HygNote.lateCap_pos"
+   ],
+   "namespace": "CD.HygNote",
+   "opens": [],
+   "resolved": [
+    [
+     1357,
+     1368,
+     "",
+     "b"
+    ],
+    [
+     1357,
+     1368,
+     "CD.HygNote.lateCap_pos",
+     "b"
+    ],
+    [
+     1383,
+     1395,
+     "Nat.succ_pos"
+    ]
+   ],
+   "sig_insts": [],
+   "sig_used_keys": [],
+   "start": {
+    "byte": 1349,
+    "col": 0,
+    "line": 47
+   },
+   "used_keys": [],
+   "value_start": {
+    "byte": 1380,
+    "col": 31,
+    "line": 47
+   }
+  },
+  {
+   "attrs": [],
+   "context": [
+    {
+     "cmds": [],
+     "opener": null
+    },
+    {
+     "cmds": [],
+     "opener": 1
+    },
+    {
+     "cmds": [
+      6,
+      13,
+      14,
+      15
+     ],
+     "opener": 5
+    }
+   ],
+   "decl_kind": "Lean.Parser.Command.theorem",
+   "declares": [
+    [
+     "CD.HygNote.lateBox_eq",
+     "",
+     []
+    ]
+   ],
+   "declares_kinds": [],
+   "end": {
+    "byte": 1449,
+    "col": 50,
+    "line": 49
+   },
+   "heads": [],
+   "idents": [
+    {
+     "end": 1417,
+     "name": "lateBox_eq",
+     "role": "decl",
+     "start": 1407
+    },
+    {
+     "end": 1427,
+     "name": "lateBox",
+     "role": "ref",
+     "start": 1420
+    },
+    {
+     "end": 1432,
+     "name": "room",
+     "role": "ref",
+     "start": 1428
+    },
+    {
+     "end": 1435,
+     "name": "bx",
+     "role": "ref",
+     "start": 1433
+    },
+    {
+     "end": 1449,
+     "name": "rfl",
+     "role": "ref",
+     "start": 1446
+    }
+   ],
+   "ids": [
+    {
+     "end": {
+      "byte": 1417,
+      "col": 18,
+      "line": 49
+     },
+     "start": {
+      "byte": 1407,
+      "col": 8,
+      "line": 49
+     }
+    }
+   ],
+   "inst_keys": [
+    "Add Nat",
+    "HAdd",
+    "HAdd Nat Nat Nat"
+   ],
+   "insts": [],
+   "kind": "Lean.Parser.Command.declaration",
+   "kinds_used": [
+    "_private.CarveDev.HygNote.0.CD.HygNote.termNBOX"
+   ],
+   "names": [
+    "CD.HygNote.lateBox_eq"
+   ],
+   "namespace": "CD.HygNote",
+   "opens": [],
+   "resolved": [
+    [
+     1407,
+     1417,
+     "CD.HygNote.lateBox_eq",
+     "b"
+    ],
+    [
+     1407,
+     1417,
+     "",
+     "b"
+    ],
+    [
+     1420,
+     1427,
+     "CD.HygNote.lateBox"
+    ],
+    [
+     1428,
+     1432,
+     ""
+    ],
+    [
+     1433,
+     1435,
+     ""
+    ],
+    [
+     1446,
+     1449,
+     "rfl"
+    ]
+   ],
+   "sig_insts": [],
+   "sig_used_keys": [],
+   "start": {
+    "byte": 1399,
+    "col": 0,
+    "line": 49
+   },
+   "used_keys": [],
+   "value_start": {
+    "byte": 1443,
+    "col": 44,
+    "line": 49
+   }
+  },
+  {
+   "attrs": [],
+   "context": [
+    {
+     "cmds": [],
+     "opener": null
+    },
+    {
+     "cmds": [],
+     "opener": 1
+    },
+    {
+     "cmds": [
+      6,
+      13,
+      14,
+      15
+     ],
+     "opener": 5
+    }
+   ],
+   "declares": [],
+   "declares_kinds": [],
+   "end": {
+    "byte": 1458,
+    "col": 8,
+    "line": 50
+   },
+   "heads": [],
+   "idents": [
+    {
+     "end": 1458,
+     "name": "Late",
+     "role": "scope",
+     "start": 1454
+    }
+   ],
+   "ids": [],
+   "inst_keys": [],
+   "insts": [],
+   "kind": "Lean.Parser.Command.end",
+   "kinds_used": [],
+   "names": [],
+   "namespace": "CD.HygNote",
+   "opens": [],
+   "resolved": [],
+   "sig_insts": [],
+   "sig_used_keys": [],
+   "start": {
+    "byte": 1450,
+    "col": 0,
+    "line": 50
+   },
+   "used_keys": []
+  },
+  {
+   "attrs": [],
+   "context": [
+    {
+     "cmds": [],
+     "opener": null
+    },
+    {
+     "cmds": [],
+     "opener": 1
+    }
+   ],
+   "decl_kind": "Lean.Parser.Command.definition",
+   "declares": [
+    [
+     "CD.HygNote.cap",
+     "",
+     []
+    ]
+   ],
+   "declares_kinds": [],
+   "doc": {
+    "end": 1551,
+    "start": 1460
+   },
+   "end": {
+    "byte": 1578,
+    "col": 26,
+    "line": 53
+   },
+   "heads": [],
+   "idents": [
+    {
+     "end": 1559,
+     "name": "cap",
+     "role": "decl",
+     "start": 1556
+    },
+    {
+     "end": 1565,
+     "name": "Nat",
+     "role": "ref",
+     "start": 1562
+    },
+    {
+     "end": 1576,
+     "name": "lateCap",
+     "role": "ref",
+     "start": 1569
+    }
+   ],
+   "ids": [
+    {
+     "end": {
+      "byte": 1559,
+      "col": 7,
+      "line": 53
+     },
+     "start": {
+      "byte": 1556,
+      "col": 4,
+      "line": 53
+     }
+    }
+   ],
+   "inst_keys": [
+    "OfNat Nat"
+   ],
+   "insts": [],
+   "kind": "Lean.Parser.Command.declaration",
+   "kinds_used": [],
+   "names": [
+    "CD.HygNote.cap"
+   ],
+   "namespace": "CD.HygNote",
+   "opens": [],
+   "resolved": [
+    [
+     1556,
+     1559,
+     "CD.HygNote.cap",
+     "b"
+    ],
+    [
+     1556,
+     1559,
+     "",
+     "b"
+    ],
+    [
+     1562,
+     1565,
+     "Nat"
+    ],
+    [
+     1569,
+     1576,
+     "CD.HygNote.lateCap"
+    ]
+   ],
+   "sig_insts": [],
+   "sig_used_keys": [],
+   "start": {
+    "byte": 1460,
+    "col": 0,
+    "line": 52
+   },
+   "used_keys": [],
+   "value_start": {
+    "byte": 1566,
+    "col": 14,
+    "line": 53
+   }
+  },
+  {
+   "attrs": [],
+   "context": [
+    {
+     "cmds": [],
+     "opener": null
+    },
+    {
+     "cmds": [],
+     "opener": 1
+    }
+   ],
+   "decl_kind": "Lean.Parser.Command.theorem",
+   "declares": [
+    [
+     "CD.HygNote.cap_eq",
+     "",
+     []
+    ]
+   ],
+   "declares_kinds": [],
+   "end": {
+    "byte": 1611,
+    "col": 31,
+    "line": 55
+   },
+   "heads": [],
+   "idents": [
+    {
+     "end": 1594,
+     "name": "cap_eq",
+     "role": "decl",
+     "start": 1588
+    },
+    {
+     "end": 1600,
+     "name": "cap",
+     "role": "ref",
+     "start": 1597
+    },
+    {
+     "end": 1611,
+     "name": "rfl",
+     "role": "ref",
+     "start": 1608
+    }
+   ],
+   "ids": [
+    {
+     "end": {
+      "byte": 1594,
+      "col": 14,
+      "line": 55
+     },
+     "start": {
+      "byte": 1588,
+      "col": 8,
+      "line": 55
+     }
+    }
+   ],
+   "inst_keys": [
+    "OfNat Nat"
+   ],
+   "insts": [],
+   "kind": "Lean.Parser.Command.declaration",
+   "kinds_used": [],
+   "names": [
+    "CD.HygNote.cap_eq"
+   ],
+   "namespace": "CD.HygNote",
+   "opens": [],
+   "resolved": [
+    [
+     1588,
+     1594,
+     "CD.HygNote.cap_eq",
+     "b"
+    ],
+    [
+     1588,
+     1594,
+     "",
+     "b"
+    ],
+    [
+     1597,
+     1600,
+     "CD.HygNote.cap"
+    ],
+    [
+     1608,
+     1611,
+     "rfl"
+    ]
+   ],
+   "sig_insts": [],
+   "sig_used_keys": [],
+   "start": {
+    "byte": 1580,
+    "col": 0,
+    "line": 55
+   },
+   "used_keys": [],
+   "value_start": {
+    "byte": 1605,
+    "col": 25,
+    "line": 55
+   }
+  },
+  {
+   "attrs": [],
+   "context": [
+    {
+     "cmds": [],
+     "opener": null
+    },
+    {
+     "cmds": [],
+     "opener": 1
+    }
+   ],
+   "decl_kind": "Lean.Parser.Command.theorem",
+   "declares": [
+    [
+     "CD.HygNote.wid_eq",
+     "",
+     []
+    ]
+   ],
+   "declares_kinds": [],
+   "end": {
+    "byte": 1644,
+    "col": 31,
+    "line": 57
+   },
+   "heads": [],
+   "idents": [
+    {
+     "end": 1627,
+     "name": "wid_eq",
+     "role": "decl",
+     "start": 1621
+    },
+    {
+     "end": 1633,
+     "name": "wid",
+     "role": "ref",
+     "start": 1630
+    },
+    {
+     "end": 1644,
+     "name": "rfl",
+     "role": "ref",
+     "start": 1641
+    }
+   ],
+   "ids": [
+    {
+     "end": {
+      "byte": 1627,
+      "col": 14,
+      "line": 57
+     },
+     "start": {
+      "byte": 1621,
+      "col": 8,
+      "line": 57
+     }
+    }
+   ],
+   "inst_keys": [
+    "OfNat Nat"
+   ],
+   "insts": [],
+   "kind": "Lean.Parser.Command.declaration",
+   "kinds_used": [],
+   "names": [
+    "CD.HygNote.wid_eq"
+   ],
+   "namespace": "CD.HygNote",
+   "opens": [],
+   "resolved": [
+    [
+     1621,
+     1627,
+     "CD.HygNote.wid_eq",
+     "b"
+    ],
+    [
+     1621,
+     1627,
+     "",
+     "b"
+    ],
+    [
+     1630,
+     1633,
+     "CD.HygNote.wid"
+    ],
+    [
+     1641,
+     1644,
+     "rfl"
+    ]
+   ],
+   "sig_insts": [],
+   "sig_used_keys": [],
+   "start": {
+    "byte": 1613,
+    "col": 0,
+    "line": 57
+   },
+   "used_keys": [],
+   "value_start": {
+    "byte": 1638,
+    "col": 25,
+    "line": 57
+   }
+  },
+  {
+   "attrs": [],
+   "context": [
+    {
+     "cmds": [],
+     "opener": null
+    },
+    {
+     "cmds": [],
+     "opener": 1
+    }
+   ],
+   "declares": [],
+   "declares_kinds": [],
+   "end": {
+    "byte": 1660,
+    "col": 14,
+    "line": 59
+   },
+   "heads": [],
+   "idents": [
+    {
+     "end": 1660,
+     "name": "CD.HygNote",
+     "role": "scope",
+     "start": 1650
+    }
+   ],
+   "ids": [],
+   "inst_keys": [],
+   "insts": [],
+   "kind": "Lean.Parser.Command.end",
+   "kinds_used": [],
+   "names": [],
+   "namespace": "CD.HygNote",
+   "opens": [],
+   "resolved": [],
+   "sig_insts": [],
+   "sig_used_keys": [],
+   "start": {
+    "byte": 1646,
+    "col": 0,
+    "line": 59
+   },
+   "used_keys": []
+  },
+  {
+   "attrs": [],
+   "context": [
+    {
+     "cmds": [],
+     "opener": null
+    }
+   ],
+   "declares": [],
+   "declares_kinds": [],
+   "end": {
+    "byte": 1661,
+    "col": 0,
+    "line": 60
+   },
+   "heads": [],
+   "idents": [],
+   "ids": [],
+   "inst_keys": [],
+   "insts": [],
+   "kind": "Lean.Parser.Command.eoi",
+   "kinds_used": [],
+   "names": [],
+   "namespace": "",
+   "opens": [],
+   "resolved": [],
+   "sig_insts": [],
+   "sig_used_keys": [],
+   "start": {
+    "byte": 1661,
+    "col": 0,
+    "line": 60
+   },
+   "used_keys": []
+  }
+ ],
+ "decls": [],
+ "file": "CarveDev/HygNote.lean",
+ "messages": [],
+ "mode": "elaborate"
+}

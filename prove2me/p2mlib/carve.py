@@ -507,6 +507,16 @@ def _in_scope(info, vi, c):
     return len(a) <= len(b) and all(x[0] == y[0] for x, y in zip(a, b))
 
 
+def _unhygienic(info, c):
+    """Is `set_option hygiene false` in force at command c?"""
+    for o in reversed(info.commands[:c.index]):
+        if o.short_kind == 'set_option' and _in_scope(info, o.index, c):
+            v = re.match(r'\s*set_option\s+hygiene\s+(true|false)\b', leanedit.text(info, o.index))
+            if v:
+                return v[1] == 'false'
+    return False
+
+
 # the characters Lean reads inside an identifier (Lean.isIdRest: ASCII letters and digits, `_ ' ! ?`,
 # letter-like symbols, subscripts). Not Python's `\w`, which takes modifier letters too: `Cᵐᵒᵖ` is the
 # token `C` and the postfix `ᵐᵒᵖ` (Auslander–Reiten oaiq-031: a bundle whose first declarations were
@@ -1146,11 +1156,16 @@ class Graph:
         return list(dict.fromkeys(out))
 
     def scope_vars(self, info, c):
-        """The names the `variable` commands in force at command c bind."""
+        """The names the `variable` commands in force at command c bind; for a notation under `set_option hygiene false` also
+        those of its scope's later ones: its body is read where the notation is used (q685 2026-12-29: `local notation
+        "nW" => Nat.succ wid` before `variable (wid : Nat)`, read as a project constant `wid`, needed that constant's
+        bundle, and a statement without it lost the notation: "Unknown identifier `nW`")."""
         key = ('vars', info.path, c.index)
         if key not in self._readings:
             out = set()
-            for _, cs in c.context:
+            late = [vc.index for vc in info.commands[c.index + 1:] if vc.short_kind == 'variable' and _in_scope(info, c.index, vc)] \
+                if c.short_kind in NOTATION and _unhygienic(info, c) else []
+            for cs in [cs for _, cs in c.context] + [late]:
                 for vi in cs:
                     vc = info.commands[vi]
                     if vc.short_kind == 'variable':
