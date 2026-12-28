@@ -1,0 +1,857 @@
+{
+ "commands": [
+  {
+   "attrs": [],
+   "context": [
+    {
+     "cmds": [],
+     "opener": null
+    }
+   ],
+   "declares": [],
+   "declares_kinds": [],
+   "end": {
+    "byte": 29,
+    "col": 12,
+    "line": 3
+   },
+   "heads": [],
+   "idents": [
+    {
+     "end": 29,
+     "name": "CM",
+     "role": "scope",
+     "start": 27
+    }
+   ],
+   "ids": [],
+   "inst_keys": [],
+   "insts": [],
+   "kind": "Lean.Parser.Command.namespace",
+   "kinds_used": [],
+   "names": [],
+   "namespace": "",
+   "opens": [],
+   "resolved": [],
+   "sig_insts": [],
+   "sig_used_keys": [],
+   "start": {
+    "byte": 17,
+    "col": 0,
+    "line": 3
+   },
+   "used_keys": []
+  },
+  {
+   "attrs": [],
+   "context": [
+    {
+     "cmds": [],
+     "opener": null
+    },
+    {
+     "cmds": [],
+     "opener": 0
+    }
+   ],
+   "declares": [],
+   "declares_kinds": [],
+   "end": {
+    "byte": 44,
+    "col": 14,
+    "line": 4
+   },
+   "heads": [],
+   "idents": [
+    {
+     "end": 44,
+     "name": "Diag",
+     "role": "scope",
+     "start": 40
+    }
+   ],
+   "ids": [],
+   "inst_keys": [],
+   "insts": [],
+   "kind": "Lean.Parser.Command.namespace",
+   "kinds_used": [],
+   "names": [],
+   "namespace": "CM",
+   "opens": [],
+   "resolved": [],
+   "sig_insts": [],
+   "sig_used_keys": [],
+   "start": {
+    "byte": 30,
+    "col": 0,
+    "line": 4
+   },
+   "used_keys": []
+  },
+  {
+   "attrs": [],
+   "context": [
+    {
+     "cmds": [],
+     "opener": null
+    },
+    {
+     "cmds": [],
+     "opener": 0
+    },
+    {
+     "cmds": [],
+     "opener": 1
+    }
+   ],
+   "decl_kind": "Lean.Parser.Command.definition",
+   "declares": [
+    [
+     "CM.Diag.Q",
+     "",
+     []
+    ]
+   ],
+   "declares_kinds": [],
+   "end": {
+    "byte": 87,
+    "col": 42,
+    "line": 5
+   },
+   "heads": [],
+   "idents": [
+    {
+     "end": 64,
+     "name": "Q",
+     "role": "decl",
+     "start": 63
+    },
+    {
+     "end": 67,
+     "name": "n",
+     "role": "binder",
+     "start": 66
+    },
+    {
+     "end": 73,
+     "name": "Nat",
+     "role": "ref",
+     "start": 70
+    },
+    {
+     "end": 78,
+     "name": "R",
+     "role": "ref",
+     "start": 77
+    },
+    {
+     "end": 80,
+     "name": "n",
+     "role": "ref",
+     "start": 79
+    },
+    {
+     "end": 85,
+     "name": "P",
+     "role": "ref",
+     "start": 84
+    },
+    {
+     "end": 87,
+     "name": "n",
+     "role": "ref",
+     "start": 86
+    }
+   ],
+   "ids": [
+    {
+     "end": {
+      "byte": 64,
+      "col": 19,
+      "line": 5
+     },
+     "start": {
+      "byte": 63,
+      "col": 18,
+      "line": 5
+     }
+    }
+   ],
+   "inst_keys": [],
+   "insts": [],
+   "kind": "Lean.Parser.Command.declaration",
+   "kinds_used": [],
+   "names": [
+    "CM.Diag.Q"
+   ],
+   "namespace": "CM.Diag",
+   "opens": [],
+   "resolved": [
+    [
+     63,
+     64,
+     "CM.Diag.Q",
+     "b"
+    ],
+    [
+     63,
+     64,
+     "",
+     "b"
+    ],
+    [
+     66,
+     67,
+     "",
+     "b"
+    ],
+    [
+     70,
+     73,
+     "Nat"
+    ],
+    [
+     77,
+     78,
+     "CM.Diag.R"
+    ],
+    [
+     79,
+     80,
+     ""
+    ],
+    [
+     84,
+     85,
+     "CM.Diag.P"
+    ],
+    [
+     86,
+     87,
+     ""
+    ]
+   ],
+   "sig_insts": [],
+   "sig_used_keys": [],
+   "start": {
+    "byte": 45,
+    "col": 0,
+    "line": 5
+   },
+   "used_keys": [],
+   "value_start": {
+    "byte": 81,
+    "col": 36,
+    "line": 5
+   }
+  },
+  {
+   "attrs": [],
+   "context": [
+    {
+     "cmds": [],
+     "opener": null
+    },
+    {
+     "cmds": [],
+     "opener": 0
+    },
+    {
+     "cmds": [],
+     "opener": 1
+    }
+   ],
+   "decl_kind": "Lean.Parser.Command.theorem",
+   "declares": [
+    [
+     "CM.Diag.Q_val",
+     "",
+     []
+    ]
+   ],
+   "declares_kinds": [],
+   "end": {
+    "byte": 136,
+    "col": 48,
+    "line": 6
+   },
+   "heads": [],
+   "idents": [
+    {
+     "end": 101,
+     "name": "Q_val",
+     "role": "decl",
+     "start": 96
+    },
+    {
+     "end": 104,
+     "name": "n",
+     "role": "binder",
+     "start": 103
+    },
+    {
+     "end": 110,
+     "name": "Nat",
+     "role": "ref",
+     "start": 107
+    },
+    {
+     "end": 115,
+     "name": "[anonymous]",
+     "role": "ref",
+     "start": 115
+    },
+    {
+     "end": 116,
+     "name": "Q",
+     "role": "ref",
+     "start": 115
+    },
+    {
+     "end": 118,
+     "name": "n",
+     "role": "ref",
+     "start": 117
+    },
+    {
+     "end": 134,
+     "name": "P_val",
+     "role": "ref",
+     "start": 129
+    },
+    {
+     "end": 136,
+     "name": "n",
+     "role": "ref",
+     "start": 135
+    }
+   ],
+   "ids": [
+    {
+     "end": {
+      "byte": 101,
+      "col": 13,
+      "line": 6
+     },
+     "start": {
+      "byte": 96,
+      "col": 8,
+      "line": 6
+     }
+    }
+   ],
+   "inst_keys": [
+    "LT Nat",
+    "OfNat Nat"
+   ],
+   "insts": [],
+   "kind": "Lean.Parser.Command.declaration",
+   "kinds_used": [],
+   "names": [
+    "CM.Diag.Q_val"
+   ],
+   "namespace": "CM.Diag",
+   "opens": [],
+   "resolved": [
+    [
+     96,
+     101,
+     "CM.Diag.Q_val",
+     "b"
+    ],
+    [
+     96,
+     101,
+     "",
+     "b"
+    ],
+    [
+     103,
+     104,
+     "",
+     "b"
+    ],
+    [
+     107,
+     110,
+     "Nat"
+    ],
+    [
+     115,
+     116,
+     "CM.Diag.Q"
+    ],
+    [
+     117,
+     118,
+     ""
+    ],
+    [
+     129,
+     134,
+     "CM.Diag.P_val"
+    ],
+    [
+     135,
+     136,
+     ""
+    ]
+   ],
+   "sig_insts": [],
+   "sig_used_keys": [],
+   "start": {
+    "byte": 88,
+    "col": 0,
+    "line": 6
+   },
+   "used_keys": [],
+   "value_start": {
+    "byte": 126,
+    "col": 38,
+    "line": 6
+   }
+  },
+  {
+   "attrs": [],
+   "context": [
+    {
+     "cmds": [],
+     "opener": null
+    },
+    {
+     "cmds": [],
+     "opener": 0
+    },
+    {
+     "cmds": [],
+     "opener": 1
+    }
+   ],
+   "decl_kind": "Lean.Parser.Command.theorem",
+   "declares": [
+    [
+     "CM.Diag.Q_ex",
+     "",
+     []
+    ]
+   ],
+   "declares_kinds": [],
+   "end": {
+    "byte": 249,
+    "col": 104,
+    "line": 7
+   },
+   "heads": [],
+   "idents": [
+    {
+     "end": 149,
+     "name": "Q_ex",
+     "role": "decl",
+     "start": 145
+    },
+    {
+     "end": 152,
+     "name": "n",
+     "role": "binder",
+     "start": 151
+    },
+    {
+     "end": 158,
+     "name": "Nat",
+     "role": "ref",
+     "start": 155
+    },
+    {
+     "end": 167,
+     "name": "r",
+     "role": "ref",
+     "start": 166
+    },
+    {
+     "end": 171,
+     "name": "R",
+     "role": "ref",
+     "start": 170
+    },
+    {
+     "end": 173,
+     "name": "n",
+     "role": "ref",
+     "start": 172
+    },
+    {
+     "end": 176,
+     "name": "r",
+     "role": "ref",
+     "start": 175
+    },
+    {
+     "end": 180,
+     "name": "C",
+     "role": "ref",
+     "start": 179
+    },
+    {
+     "end": 182,
+     "name": "n",
+     "role": "ref",
+     "start": 181
+    },
+    {
+     "end": 190,
+     "name": "trivial",
+     "role": "ref",
+     "start": 183
+    },
+    {
+     "end": 196,
+     "name": "[anonymous]",
+     "role": "ref",
+     "start": 196
+    },
+    {
+     "end": 200,
+     "name": "last",
+     "role": "ref",
+     "start": 196
+    },
+    {
+     "end": 202,
+     "name": "n",
+     "role": "ref",
+     "start": 201
+    },
+    {
+     "end": 207,
+     "name": "val",
+     "role": "ref",
+     "start": 204
+    },
+    {
+     "end": 211,
+     "name": "n",
+     "role": "ref",
+     "start": 210
+    },
+    {
+     "end": 219,
+     "name": "C",
+     "role": "ref",
+     "start": 218
+    },
+    {
+     "end": 221,
+     "name": "n",
+     "role": "ref",
+     "start": 220
+    },
+    {
+     "end": 229,
+     "name": "trivial",
+     "role": "ref",
+     "start": 222
+    },
+    {
+     "end": 234,
+     "name": "rfl",
+     "role": "ref",
+     "start": 231
+    },
+    {
+     "end": 244,
+     "name": "last_val",
+     "role": "ref",
+     "start": 236
+    },
+    {
+     "end": 246,
+     "name": "n",
+     "role": "ref",
+     "start": 245
+    }
+   ],
+   "ids": [
+    {
+     "end": {
+      "byte": 149,
+      "col": 12,
+      "line": 7
+     },
+     "start": {
+      "byte": 145,
+      "col": 8,
+      "line": 7
+     }
+    }
+   ],
+   "inst_keys": [],
+   "insts": [],
+   "kind": "Lean.Parser.Command.declaration",
+   "kinds_used": [],
+   "names": [
+    "CM.Diag.Q_ex"
+   ],
+   "namespace": "CM.Diag",
+   "opens": [],
+   "resolved": [
+    [
+     145,
+     149,
+     "CM.Diag.Q_ex",
+     "b"
+    ],
+    [
+     145,
+     149,
+     "",
+     "b"
+    ],
+    [
+     151,
+     152,
+     "",
+     "b"
+    ],
+    [
+     155,
+     158,
+     "Nat"
+    ],
+    [
+     166,
+     167,
+     "",
+     "b"
+    ],
+    [
+     170,
+     171,
+     "CM.Diag.R"
+    ],
+    [
+     172,
+     173,
+     ""
+    ],
+    [
+     175,
+     176,
+     ""
+    ],
+    [
+     179,
+     180,
+     "CM.Diag.C"
+    ],
+    [
+     181,
+     182,
+     ""
+    ],
+    [
+     183,
+     190,
+     "trivial"
+    ],
+    [
+     196,
+     200,
+     "CM.last"
+    ],
+    [
+     201,
+     202,
+     ""
+    ],
+    [
+     204,
+     207,
+     "Fin.val"
+    ],
+    [
+     210,
+     211,
+     ""
+    ],
+    [
+     218,
+     219,
+     "CM.Diag.C"
+    ],
+    [
+     220,
+     221,
+     ""
+    ],
+    [
+     222,
+     229,
+     "trivial"
+    ],
+    [
+     231,
+     234,
+     "rfl"
+    ],
+    [
+     236,
+     244,
+     "CM.last_val"
+    ],
+    [
+     245,
+     246,
+     ""
+    ]
+   ],
+   "sig_insts": [],
+   "sig_used_keys": [],
+   "start": {
+    "byte": 137,
+    "col": 0,
+    "line": 7
+   },
+   "used_keys": [],
+   "value_start": {
+    "byte": 212,
+    "col": 71,
+    "line": 7
+   }
+  },
+  {
+   "attrs": [],
+   "context": [
+    {
+     "cmds": [],
+     "opener": null
+    },
+    {
+     "cmds": [],
+     "opener": 0
+    },
+    {
+     "cmds": [],
+     "opener": 1
+    }
+   ],
+   "declares": [],
+   "declares_kinds": [],
+   "end": {
+    "byte": 258,
+    "col": 8,
+    "line": 8
+   },
+   "heads": [],
+   "idents": [
+    {
+     "end": 258,
+     "name": "Diag",
+     "role": "scope",
+     "start": 254
+    }
+   ],
+   "ids": [],
+   "inst_keys": [],
+   "insts": [],
+   "kind": "Lean.Parser.Command.end",
+   "kinds_used": [],
+   "names": [],
+   "namespace": "CM.Diag",
+   "opens": [],
+   "resolved": [],
+   "sig_insts": [],
+   "sig_used_keys": [],
+   "start": {
+    "byte": 250,
+    "col": 0,
+    "line": 8
+   },
+   "used_keys": []
+  },
+  {
+   "attrs": [],
+   "context": [
+    {
+     "cmds": [],
+     "opener": null
+    },
+    {
+     "cmds": [],
+     "opener": 0
+    }
+   ],
+   "declares": [],
+   "declares_kinds": [],
+   "end": {
+    "byte": 265,
+    "col": 6,
+    "line": 9
+   },
+   "heads": [],
+   "idents": [
+    {
+     "end": 265,
+     "name": "CM",
+     "role": "scope",
+     "start": 263
+    }
+   ],
+   "ids": [],
+   "inst_keys": [],
+   "insts": [],
+   "kind": "Lean.Parser.Command.end",
+   "kinds_used": [],
+   "names": [],
+   "namespace": "CM",
+   "opens": [],
+   "resolved": [],
+   "sig_insts": [],
+   "sig_used_keys": [],
+   "start": {
+    "byte": 259,
+    "col": 0,
+    "line": 9
+   },
+   "used_keys": []
+  },
+  {
+   "attrs": [],
+   "context": [
+    {
+     "cmds": [],
+     "opener": null
+    }
+   ],
+   "declares": [],
+   "declares_kinds": [],
+   "end": {
+    "byte": 266,
+    "col": 0,
+    "line": 10
+   },
+   "heads": [],
+   "idents": [],
+   "ids": [],
+   "inst_keys": [],
+   "insts": [],
+   "kind": "Lean.Parser.Command.eoi",
+   "kinds_used": [],
+   "names": [],
+   "namespace": "",
+   "opens": [],
+   "resolved": [],
+   "sig_insts": [],
+   "sig_used_keys": [],
+   "start": {
+    "byte": 266,
+    "col": 0,
+    "line": 10
+   },
+   "used_keys": []
+  }
+ ],
+ "decls": [],
+ "file": "CmdDev/V.lean",
+ "messages": [],
+ "mode": "elaborate"
+}

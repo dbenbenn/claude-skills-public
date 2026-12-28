@@ -94,3 +94,18 @@ def test_a_max_only_universe_with_an_instance_binder_fails_the_local_check(tmp_p
     with pytest.raises(C.CarveError) as e:
         C.compile_file(str(chk), None, str(tmp_path / 'olean'))
     assert L.COE_FAILURE in str(e.value)
+
+
+HINT = 'local unif_hint%s (n : Nat) where\n  ⊢ base n ≟ base n - 1 + 1\n'
+
+
+def test_a_named_local_unif_hint_of_solution_and_statement_is_declared_once():
+    # q685 2026-12-28: "private declaration `basePredSucc` has already been declared"; prove2.me accepts the pair
+    t = L.server_check_text(HINT % ' predSucc' + SOL, PRE, HINT % ' predSucc' + FS, 'foo')
+    assert t.count('unif_hint predSucc (n : Nat)') == 1 and t.count('unif_hint (n : Nat)') == 1
+    assert t.index('unif_hint predSucc') < t.index('unif_hint (n')
+    # another name, an unnamed hint and a hint without binders stay as they are
+    for h in (HINT % ' other', HINT % '', 'local unif_hint where\n  ⊢ a ≟ b\n'):
+        assert h in L.server_check_text(HINT % ' predSucc' + SOL, PRE, h + FS, 'foo')
+    # no hint: the text is the one of before
+    assert L._unname_hints(SOL, FS) == FS

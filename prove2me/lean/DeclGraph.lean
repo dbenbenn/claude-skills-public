@@ -110,7 +110,40 @@ unsafe def main (args0 : List String) : IO UInt32 := do
   let modOf (n : Name) : Option Name := (env.getModuleIdxFor? n).bind (modNames[·.toNat]?)
   let isProjMod (m : Name) : Bool := projPrefixes.any (·.isPrefixOf m) || also.contains m
   let isProj (n : Name) : Bool := (modOf n).any isProjMod
-  let keep (n : Name) : Bool := !n.isInternal || (privateToUserName? n).isSome
+  -- a declaration the text itself names with a leading `_` (`theorem _goodI`, q685 2026-12-28: Lean's export
+  -- walk skips such names) is internal by its name only. Many auxiliaries Lean makes have a declaration range
+  -- too (`X._f`, `X._to_dual_1`, `X._auto_1`, `X._proof_7`, a macro's parts), so ask the text: the selection
+  -- range is as wide as the name written there (`_goodI`, or `A._goodI`), and no other constant has it, except
+  -- those under the name itself
+  let selKey (n : Name) : Option (Name × Nat × Nat) := do
+    let r ← declRangeExt.find? env n
+    return ((← modOf n), r.selectionRange.pos.line, r.selectionRange.pos.column)
+  let cand (n : Name) : Bool := match n with
+    | .str p s => s.startsWith "_" && !p.isInternal && (declRangeExt.find? env n).isSome
+    | _ => false
+  let named : NameSet := Id.run do
+    let mut cands : Std.HashMap (Name × Nat × Nat) (Array Name) := {}
+    let mut out : NameSet := {}
+    for (n, _) in env.constants.toList do
+      unless cand n && isProj n do continue
+      let some r := declRangeExt.find? env n | continue
+      let (a, b) := (r.selectionRange.pos, r.selectionRange.endPos)
+      let comps := n.componentsRev.map (·.toString.length)
+      -- the lengths of `_x`, `A._x`, `B.A._x`, …
+      let widths := (comps.foldl (fun (acc : List Nat × Nat) l => ((acc.2 + l) :: acc.1, acc.2 + l + 1)) ([], 0)).1
+      unless a.line == b.line && b.column > a.column && widths.contains (b.column - a.column) do continue
+      if let some k := selKey n then cands := cands.insert k #[n]; out := out.insert n
+    if out.isEmpty then return out
+    for (n, _) in env.constants.toList do
+      unless isProj n do continue
+      let some k := selKey n | continue
+      let some ns := cands[k]? | continue
+      unless ns.contains n do cands := cands.insert k (ns.push n)
+    for (_, ns) in cands do
+      for c in ns do
+        unless ns.all c.isPrefixOf do out := out.erase c
+    return out
+  let keep (n : Name) : Bool := !n.isInternal || (privateToUserName? n).isSome || named.contains n
   let ctx : Core.Context := { fileName := "<DeclGraph>", fileMap := default, maxHeartbeats := 0 }
   let runMeta {α : Type} (x : MetaM α) (dflt : α) : IO α := do
     match ← ((Meta.MetaM.run' x).run' ctx { env }).toBaseIO with

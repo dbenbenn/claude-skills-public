@@ -81,7 +81,19 @@ run_meta do
 """
 
 
+_NAMED_HINT = re.compile(r'(?m)^([ \t]*local[ \t]+unif_hint)[ \t]+([^\s(){}\[\]⦃⦄:]+)(?=\s)(?<!\bwhere)')
+
+
+def _unname_hints(solution, formal_statement):
+    """A `local unif_hint NAME …` declares a private constant NAME. The carver writes a local hint into the
+    statement and into its solution, which prove2.me accepts (private test 2026-12-28, q685), but this check puts
+    both in one file, where NAME would be declared twice: the statement's copy loses its name here."""
+    has = {m.group(2) for m in _NAMED_HINT.finditer(solution)}
+    return _NAMED_HINT.sub(lambda m: m.group(1) if m.group(2) in has else m.group(0), formal_statement)
+
+
 def server_check_text(solution, preamble, formal_statement, target):
+    formal_statement = _unname_hints(solution, formal_statement)
     body = solution.rstrip('\n') + '\n\n' + formal_statement.rstrip('\n') + '\n\n' + \
         'theorem _check : type_of%% @%s := @solution\n' % target + COE_CHECK % (target, COE_FAILURE, COE_FAILURE)
     imps = list(dict.fromkeys(IMPORT.findall(solution) + IMPORT.findall(preamble or '') + ['Lean']))

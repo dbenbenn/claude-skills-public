@@ -1,0 +1,1950 @@
+{
+ "commands": [
+  {
+   "attrs": [],
+   "context": [
+    {
+     "cmds": [],
+     "opener": null
+    }
+   ],
+   "declares": [],
+   "declares_kinds": [],
+   "end": {
+    "byte": 99,
+    "col": 12,
+    "line": 5
+   },
+   "heads": [],
+   "idents": [
+    {
+     "end": 99,
+     "name": "CM",
+     "role": "scope",
+     "start": 97
+    }
+   ],
+   "ids": [],
+   "inst_keys": [],
+   "insts": [],
+   "kind": "Lean.Parser.Command.namespace",
+   "kinds_used": [],
+   "names": [],
+   "namespace": "",
+   "opens": [],
+   "resolved": [],
+   "sig_insts": [],
+   "sig_used_keys": [],
+   "start": {
+    "byte": 87,
+    "col": 0,
+    "line": 5
+   },
+   "used_keys": []
+  },
+  {
+   "attrs": [],
+   "context": [
+    {
+     "cmds": [],
+     "opener": null
+    },
+    {
+     "cmds": [],
+     "opener": 0
+    }
+   ],
+   "declares": [],
+   "declares_kinds": [],
+   "end": {
+    "byte": 114,
+    "col": 14,
+    "line": 6
+   },
+   "heads": [],
+   "idents": [
+    {
+     "end": 114,
+     "name": "Diag",
+     "role": "scope",
+     "start": 110
+    }
+   ],
+   "ids": [],
+   "inst_keys": [],
+   "insts": [],
+   "kind": "Lean.Parser.Command.namespace",
+   "kinds_used": [],
+   "names": [],
+   "namespace": "CM",
+   "opens": [],
+   "resolved": [],
+   "sig_insts": [],
+   "sig_used_keys": [],
+   "start": {
+    "byte": 100,
+    "col": 0,
+    "line": 6
+   },
+   "used_keys": []
+  },
+  {
+   "attrs": [],
+   "context": [
+    {
+     "cmds": [],
+     "opener": null
+    },
+    {
+     "cmds": [],
+     "opener": 0
+    },
+    {
+     "cmds": [],
+     "opener": 1
+    }
+   ],
+   "decl_kind": "Lean.Parser.Command.definition",
+   "declares": [
+    [
+     "CM.Diag.eoOpen",
+     "",
+     []
+    ]
+   ],
+   "declares_kinds": [],
+   "doc": {
+    "end": 158,
+    "start": 116
+   },
+   "end": {
+    "byte": 185,
+    "col": 26,
+    "line": 9
+   },
+   "heads": [],
+   "idents": [
+    {
+     "end": 169,
+     "name": "eoOpen",
+     "role": "decl",
+     "start": 163
+    },
+    {
+     "end": 185,
+     "name": "False",
+     "role": "ref",
+     "start": 180
+    }
+   ],
+   "ids": [
+    {
+     "end": {
+      "byte": 169,
+      "col": 10,
+      "line": 9
+     },
+     "start": {
+      "byte": 163,
+      "col": 4,
+      "line": 9
+     }
+    }
+   ],
+   "inst_keys": [],
+   "insts": [],
+   "kind": "Lean.Parser.Command.declaration",
+   "kinds_used": [],
+   "names": [
+    "CM.Diag.eoOpen"
+   ],
+   "namespace": "CM.Diag",
+   "opens": [],
+   "resolved": [
+    [
+     163,
+     169,
+     "",
+     "b"
+    ],
+    [
+     163,
+     169,
+     "CM.Diag.eoOpen",
+     "b"
+    ],
+    [
+     180,
+     185,
+     "False"
+    ]
+   ],
+   "sig_insts": [],
+   "sig_used_keys": [],
+   "start": {
+    "byte": 116,
+    "col": 0,
+    "line": 8
+   },
+   "used_keys": [],
+   "value_start": {
+    "byte": 177,
+    "col": 18,
+    "line": 9
+   }
+  },
+  {
+   "attrs": [],
+   "context": [
+    {
+     "cmds": [],
+     "opener": null
+    },
+    {
+     "cmds": [],
+     "opener": 0
+    },
+    {
+     "cmds": [],
+     "opener": 1
+    }
+   ],
+   "decl_kind": "Lean.Parser.Command.definition",
+   "declares": [
+    [
+     "CM.Diag.eoFilled",
+     "",
+     []
+    ]
+   ],
+   "declares_kinds": [],
+   "doc": {
+    "end": 216,
+    "start": 186
+   },
+   "end": {
+    "byte": 244,
+    "col": 27,
+    "line": 11
+   },
+   "heads": [],
+   "idents": [
+    {
+     "end": 229,
+     "name": "eoFilled",
+     "role": "decl",
+     "start": 221
+    },
+    {
+     "end": 244,
+     "name": "True",
+     "role": "ref",
+     "start": 240
+    }
+   ],
+   "ids": [
+    {
+     "end": {
+      "byte": 229,
+      "col": 12,
+      "line": 11
+     },
+     "start": {
+      "byte": 221,
+      "col": 4,
+      "line": 11
+     }
+    }
+   ],
+   "inst_keys": [],
+   "insts": [],
+   "kind": "Lean.Parser.Command.declaration",
+   "kinds_used": [],
+   "names": [
+    "CM.Diag.eoFilled"
+   ],
+   "namespace": "CM.Diag",
+   "opens": [],
+   "resolved": [
+    [
+     221,
+     229,
+     "",
+     "b"
+    ],
+    [
+     221,
+     229,
+     "CM.Diag.eoFilled",
+     "b"
+    ],
+    [
+     240,
+     244,
+     "True"
+    ]
+   ],
+   "sig_insts": [],
+   "sig_used_keys": [],
+   "start": {
+    "byte": 186,
+    "col": 0,
+    "line": 10
+   },
+   "used_keys": [],
+   "value_start": {
+    "byte": 237,
+    "col": 20,
+    "line": 11
+   }
+  },
+  {
+   "attrs": [],
+   "context": [
+    {
+     "cmds": [],
+     "opener": null
+    },
+    {
+     "cmds": [],
+     "opener": 0
+    },
+    {
+     "cmds": [],
+     "opener": 1
+    }
+   ],
+   "decl_kind": "Lean.Parser.Command.definition",
+   "declares": [
+    [
+     "CM.Diag.R",
+     "",
+     []
+    ]
+   ],
+   "declares_kinds": [],
+   "end": {
+    "byte": 295,
+    "col": 49,
+    "line": 13
+   },
+   "heads": [],
+   "idents": [
+    {
+     "end": 251,
+     "name": "R",
+     "role": "decl",
+     "start": 250
+    },
+    {
+     "end": 254,
+     "name": "n",
+     "role": "binder",
+     "start": 253
+    },
+    {
+     "end": 260,
+     "name": "Nat",
+     "role": "ref",
+     "start": 257
+    },
+    {
+     "end": 274,
+     "name": "i",
+     "role": "ref",
+     "start": 273
+    },
+    {
+     "end": 280,
+     "name": "Nat",
+     "role": "ref",
+     "start": 277
+    },
+    {
+     "end": 285,
+     "name": "i",
+     "role": "ref",
+     "start": 284
+    },
+    {
+     "end": 292,
+     "name": "base",
+     "role": "ref",
+     "start": 288
+    },
+    {
+     "end": 294,
+     "name": "n",
+     "role": "ref",
+     "start": 293
+    }
+   ],
+   "ids": [
+    {
+     "end": {
+      "byte": 251,
+      "col": 5,
+      "line": 13
+     },
+     "start": {
+      "byte": 250,
+      "col": 4,
+      "line": 13
+     }
+    }
+   ],
+   "inst_keys": [
+    "LT Nat"
+   ],
+   "insts": [],
+   "kind": "Lean.Parser.Command.declaration",
+   "kinds_used": [],
+   "names": [
+    "CM.Diag.R"
+   ],
+   "namespace": "CM.Diag",
+   "opens": [],
+   "resolved": [
+    [
+     250,
+     251,
+     "CM.Diag.R",
+     "b"
+    ],
+    [
+     250,
+     251,
+     "",
+     "b"
+    ],
+    [
+     253,
+     254,
+     "",
+     "b"
+    ],
+    [
+     257,
+     260,
+     "Nat"
+    ],
+    [
+     273,
+     274,
+     "",
+     "b"
+    ],
+    [
+     277,
+     280,
+     "Nat"
+    ],
+    [
+     284,
+     285,
+     ""
+    ],
+    [
+     288,
+     292,
+     "CM.base"
+    ],
+    [
+     293,
+     294,
+     ""
+    ]
+   ],
+   "sig_insts": [],
+   "sig_used_keys": [],
+   "start": {
+    "byte": 246,
+    "col": 0,
+    "line": 13
+   },
+   "used_keys": [],
+   "value_start": {
+    "byte": 269,
+    "col": 23,
+    "line": 13
+   }
+  },
+  {
+   "attrs": [],
+   "context": [
+    {
+     "cmds": [],
+     "opener": null
+    },
+    {
+     "cmds": [],
+     "opener": 0
+    },
+    {
+     "cmds": [],
+     "opener": 1
+    }
+   ],
+   "decl_kind": "Lean.Parser.Command.theorem",
+   "declares": [
+    [
+     "CM.Diag._goodI",
+     "",
+     []
+    ]
+   ],
+   "declares_kinds": [],
+   "end": {
+    "byte": 367,
+    "col": 70,
+    "line": 15
+   },
+   "heads": [],
+   "idents": [
+    {
+     "end": 311,
+     "name": "_goodI",
+     "role": "decl",
+     "start": 305
+    },
+    {
+     "end": 314,
+     "name": "n",
+     "role": "binder",
+     "start": 313
+    },
+    {
+     "end": 320,
+     "name": "Nat",
+     "role": "ref",
+     "start": 317
+    },
+    {
+     "end": 335,
+     "name": "eoFilled",
+     "role": "ref",
+     "start": 327
+    },
+    {
+     "end": 347,
+     "name": "base",
+     "role": "ref",
+     "start": 343
+    },
+    {
+     "end": 349,
+     "name": "n",
+     "role": "ref",
+     "start": 348
+    },
+    {
+     "end": 365,
+     "name": "Nat.succ_pos",
+     "role": "ref",
+     "start": 353
+    },
+    {
+     "end": 367,
+     "name": "n",
+     "role": "ref",
+     "start": 366
+    }
+   ],
+   "ids": [
+    {
+     "end": {
+      "byte": 311,
+      "col": 14,
+      "line": 15
+     },
+     "start": {
+      "byte": 305,
+      "col": 8,
+      "line": 15
+     }
+    }
+   ],
+   "inst_keys": [
+    "LT Nat",
+    "OfNat Nat"
+   ],
+   "insts": [],
+   "kind": "Lean.Parser.Command.declaration",
+   "kinds_used": [],
+   "names": [
+    "CM.Diag._goodI"
+   ],
+   "namespace": "CM.Diag",
+   "opens": [],
+   "resolved": [
+    [
+     305,
+     311,
+     "CM.Diag._goodI",
+     "b"
+    ],
+    [
+     305,
+     311,
+     "",
+     "b"
+    ],
+    [
+     313,
+     314,
+     "",
+     "b"
+    ],
+    [
+     317,
+     320,
+     "Nat"
+    ],
+    [
+     327,
+     335,
+     "CM.Diag.eoFilled"
+    ],
+    [
+     343,
+     347,
+     "CM.base"
+    ],
+    [
+     348,
+     349,
+     ""
+    ],
+    [
+     353,
+     365,
+     "Nat.succ_pos"
+    ],
+    [
+     366,
+     367,
+     ""
+    ]
+   ],
+   "sig_insts": [],
+   "sig_used_keys": [],
+   "start": {
+    "byte": 297,
+    "col": 0,
+    "line": 15
+   },
+   "used_keys": [],
+   "value_start": {
+    "byte": 350,
+    "col": 53,
+    "line": 15
+   }
+  },
+  {
+   "attrs": [],
+   "context": [
+    {
+     "cmds": [],
+     "opener": null
+    },
+    {
+     "cmds": [],
+     "opener": 0
+    },
+    {
+     "cmds": [],
+     "opener": 1
+    }
+   ],
+   "decl_kind": "Lean.Parser.Command.theorem",
+   "declares": [
+    [
+     "CM.Diag.holeI",
+     "",
+     []
+    ]
+   ],
+   "declares_kinds": [],
+   "end": {
+    "byte": 431,
+    "col": 63,
+    "line": 16
+   },
+   "heads": [],
+   "idents": [
+    {
+     "end": 381,
+     "name": "holeI",
+     "role": "decl",
+     "start": 376
+    },
+    {
+     "end": 384,
+     "name": "n",
+     "role": "binder",
+     "start": 383
+    },
+    {
+     "end": 390,
+     "name": "Nat",
+     "role": "ref",
+     "start": 387
+    },
+    {
+     "end": 401,
+     "name": "openMark",
+     "role": "binder",
+     "start": 393
+    },
+    {
+     "end": 410,
+     "name": "eoOpen",
+     "role": "ref",
+     "start": 404
+    },
+    {
+     "end": 419,
+     "name": "False",
+     "role": "ref",
+     "start": 414
+    },
+    {
+     "end": 431,
+     "name": "openMark",
+     "role": "ref",
+     "start": 423
+    }
+   ],
+   "ids": [
+    {
+     "end": {
+      "byte": 381,
+      "col": 13,
+      "line": 16
+     },
+     "start": {
+      "byte": 376,
+      "col": 8,
+      "line": 16
+     }
+    }
+   ],
+   "inst_keys": [],
+   "insts": [],
+   "kind": "Lean.Parser.Command.declaration",
+   "kinds_used": [],
+   "names": [
+    "CM.Diag.holeI"
+   ],
+   "namespace": "CM.Diag",
+   "opens": [],
+   "resolved": [
+    [
+     376,
+     381,
+     "CM.Diag.holeI",
+     "b"
+    ],
+    [
+     376,
+     381,
+     "",
+     "b"
+    ],
+    [
+     383,
+     384,
+     "",
+     "b"
+    ],
+    [
+     387,
+     390,
+     "Nat"
+    ],
+    [
+     393,
+     401,
+     "",
+     "b"
+    ],
+    [
+     404,
+     410,
+     "CM.Diag.eoOpen"
+    ],
+    [
+     414,
+     419,
+     "False"
+    ],
+    [
+     423,
+     431,
+     ""
+    ]
+   ],
+   "sig_insts": [],
+   "sig_used_keys": [],
+   "start": {
+    "byte": 368,
+    "col": 0,
+    "line": 16
+   },
+   "used_keys": [],
+   "value_start": {
+    "byte": 420,
+    "col": 52,
+    "line": 16
+   }
+  },
+  {
+   "attrs": [],
+   "context": [
+    {
+     "cmds": [],
+     "opener": null
+    },
+    {
+     "cmds": [],
+     "opener": 0
+    },
+    {
+     "cmds": [],
+     "opener": 1
+    }
+   ],
+   "decl_kind": "Lean.Parser.Command.definition",
+   "declares": [
+    [
+     "CM.Diag.goodP",
+     "",
+     []
+    ]
+   ],
+   "declares_kinds": [],
+   "end": {
+    "byte": 488,
+    "col": 52,
+    "line": 17
+   },
+   "heads": [],
+   "idents": [
+    {
+     "end": 441,
+     "name": "goodP",
+     "role": "decl",
+     "start": 436
+    },
+    {
+     "end": 444,
+     "name": "n",
+     "role": "binder",
+     "start": 443
+    },
+    {
+     "end": 450,
+     "name": "Nat",
+     "role": "ref",
+     "start": 447
+    },
+    {
+     "end": 454,
+     "name": "h",
+     "role": "binder",
+     "start": 453
+    },
+    {
+     "end": 465,
+     "name": "base",
+     "role": "ref",
+     "start": 461
+    },
+    {
+     "end": 467,
+     "name": "n",
+     "role": "ref",
+     "start": 466
+    },
+    {
+     "end": 472,
+     "name": "R",
+     "role": "ref",
+     "start": 471
+    },
+    {
+     "end": 474,
+     "name": "n",
+     "role": "ref",
+     "start": 473
+    },
+    {
+     "end": 485,
+     "name": "h",
+     "role": "ref",
+     "start": 484
+    }
+   ],
+   "ids": [
+    {
+     "end": {
+      "byte": 441,
+      "col": 9,
+      "line": 17
+     },
+     "start": {
+      "byte": 436,
+      "col": 4,
+      "line": 17
+     }
+    }
+   ],
+   "inst_keys": [
+    "LT Nat",
+    "OfNat Nat"
+   ],
+   "insts": [],
+   "kind": "Lean.Parser.Command.declaration",
+   "kinds_used": [],
+   "names": [
+    "CM.Diag.goodP"
+   ],
+   "namespace": "CM.Diag",
+   "opens": [],
+   "resolved": [
+    [
+     436,
+     441,
+     "CM.Diag.goodP",
+     "b"
+    ],
+    [
+     436,
+     441,
+     "",
+     "b"
+    ],
+    [
+     443,
+     444,
+     "",
+     "b"
+    ],
+    [
+     447,
+     450,
+     "Nat"
+    ],
+    [
+     453,
+     454,
+     "",
+     "b"
+    ],
+    [
+     461,
+     465,
+     "CM.base"
+    ],
+    [
+     466,
+     467,
+     ""
+    ],
+    [
+     471,
+     472,
+     "CM.Diag.R"
+    ],
+    [
+     473,
+     474,
+     ""
+    ],
+    [
+     484,
+     485,
+     ""
+    ]
+   ],
+   "sig_insts": [],
+   "sig_used_keys": [],
+   "start": {
+    "byte": 432,
+    "col": 0,
+    "line": 17
+   },
+   "used_keys": [],
+   "value_start": {
+    "byte": 475,
+    "col": 43,
+    "line": 17
+   }
+  },
+  {
+   "attrs": [],
+   "context": [
+    {
+     "cmds": [],
+     "opener": null
+    },
+    {
+     "cmds": [],
+     "opener": 0
+    },
+    {
+     "cmds": [],
+     "opener": 1
+    }
+   ],
+   "decl_kind": "Lean.Parser.Command.definition",
+   "declares": [
+    [
+     "CM.Diag.holeP",
+     "",
+     []
+    ]
+   ],
+   "declares_kinds": [],
+   "end": {
+    "byte": 652,
+    "col": 94,
+    "line": 19
+   },
+   "heads": [],
+   "idents": [
+    {
+     "end": 512,
+     "name": "holeP",
+     "role": "decl",
+     "start": 507
+    },
+    {
+     "end": 515,
+     "name": "n",
+     "role": "binder",
+     "start": 514
+    },
+    {
+     "end": 521,
+     "name": "Nat",
+     "role": "ref",
+     "start": 518
+    },
+    {
+     "end": 531,
+     "name": "noProof",
+     "role": "binder",
+     "start": 524
+    },
+    {
+     "end": 539,
+     "name": "False",
+     "role": "ref",
+     "start": 534
+    },
+    {
+     "end": 544,
+     "name": "R",
+     "role": "ref",
+     "start": 543
+    },
+    {
+     "end": 546,
+     "name": "n",
+     "role": "ref",
+     "start": 545
+    },
+    {
+     "end": 556,
+     "name": "[anonymous]",
+     "role": "ref",
+     "start": 556
+    },
+    {
+     "end": 574,
+     "name": "Nat.succ_pos",
+     "role": "ref",
+     "start": 562
+    },
+    {
+     "end": 576,
+     "name": "n",
+     "role": "ref",
+     "start": 575
+    },
+    {
+     "end": 585,
+     "name": "Fin",
+     "role": "ref",
+     "start": 582
+    },
+    {
+     "end": 587,
+     "name": "[anonymous]",
+     "role": "ref",
+     "start": 587
+    },
+    {
+     "end": 588,
+     "name": "n",
+     "role": "ref",
+     "start": 587
+    },
+    {
+     "end": 613,
+     "name": "noProof.elim",
+     "role": "ref",
+     "start": 601
+    },
+    {
+     "end": 634,
+     "name": "noProof.elim",
+     "role": "ref",
+     "start": 622
+    },
+    {
+     "end": 652,
+     "name": "noProof.elim",
+     "role": "ref",
+     "start": 640
+    }
+   ],
+   "ids": [
+    {
+     "end": {
+      "byte": 512,
+      "col": 23,
+      "line": 18
+     },
+     "start": {
+      "byte": 507,
+      "col": 18,
+      "line": 18
+     }
+    }
+   ],
+   "inst_keys": [
+    "Add Nat",
+    "DecidableEq Fin",
+    "HAdd",
+    "HAdd Nat Nat Nat",
+    "LT Nat",
+    "OfNat Nat"
+   ],
+   "insts": [],
+   "kind": "Lean.Parser.Command.declaration",
+   "kinds_used": [],
+   "names": [
+    "CM.Diag.holeP"
+   ],
+   "namespace": "CM.Diag",
+   "opens": [],
+   "resolved": [
+    [
+     507,
+     512,
+     "CM.Diag.holeP",
+     "b"
+    ],
+    [
+     507,
+     512,
+     "",
+     "b"
+    ],
+    [
+     514,
+     515,
+     "",
+     "b"
+    ],
+    [
+     518,
+     521,
+     "Nat"
+    ],
+    [
+     524,
+     531,
+     "",
+     "b"
+    ],
+    [
+     534,
+     539,
+     "False"
+    ],
+    [
+     543,
+     544,
+     "CM.Diag.R"
+    ],
+    [
+     545,
+     546,
+     ""
+    ],
+    [
+     562,
+     574,
+     "Nat.succ_pos"
+    ],
+    [
+     575,
+     576,
+     ""
+    ],
+    [
+     582,
+     585,
+     "Fin"
+    ],
+    [
+     587,
+     588,
+     ""
+    ],
+    [
+     601,
+     608,
+     ""
+    ],
+    [
+     601,
+     613,
+     "False.elim"
+    ],
+    [
+     609,
+     613,
+     "False.elim"
+    ],
+    [
+     622,
+     629,
+     ""
+    ],
+    [
+     622,
+     634,
+     "False.elim"
+    ],
+    [
+     630,
+     634,
+     "False.elim"
+    ],
+    [
+     640,
+     647,
+     ""
+    ],
+    [
+     640,
+     652,
+     "False.elim"
+    ],
+    [
+     648,
+     652,
+     "False.elim"
+    ]
+   ],
+   "sig_insts": [],
+   "sig_used_keys": [],
+   "start": {
+    "byte": 489,
+    "col": 0,
+    "line": 18
+   },
+   "used_keys": [],
+   "value_start": {
+    "byte": 547,
+    "col": 58,
+    "line": 18
+   }
+  },
+  {
+   "attrs": [],
+   "context": [
+    {
+     "cmds": [],
+     "opener": null
+    },
+    {
+     "cmds": [],
+     "opener": 0
+    },
+    {
+     "cmds": [],
+     "opener": 1
+    }
+   ],
+   "declares": [],
+   "declares_kinds": [],
+   "end": {
+    "byte": 716,
+    "col": 62,
+    "line": 21
+   },
+   "heads": [],
+   "idents": [
+    {
+     "end": 699,
+     "name": "CM.Diag.eoOpen",
+     "role": "ref",
+     "start": 685
+    },
+    {
+     "end": 716,
+     "name": "CM.Diag.eoFilled",
+     "role": "ref",
+     "start": 700
+    }
+   ],
+   "ids": [],
+   "inst_keys": [],
+   "insts": [],
+   "kind": "Mathlib.Tactic.ToAdditive.commandInsert_to_additive_translation__",
+   "kinds_used": [],
+   "names": [],
+   "namespace": "CM.Diag",
+   "opens": [],
+   "resolved": [],
+   "sig_insts": [],
+   "sig_used_keys": [],
+   "start": {
+    "byte": 654,
+    "col": 0,
+    "line": 21
+   },
+   "used_keys": []
+  },
+  {
+   "attrs": [],
+   "context": [
+    {
+     "cmds": [],
+     "opener": null
+    },
+    {
+     "cmds": [],
+     "opener": 0
+    },
+    {
+     "cmds": [],
+     "opener": 1
+    }
+   ],
+   "declares": [],
+   "declares_kinds": [],
+   "end": {
+    "byte": 776,
+    "col": 59,
+    "line": 22
+   },
+   "heads": [],
+   "idents": [
+    {
+     "end": 761,
+     "name": "CM.Diag.holeI",
+     "role": "ref",
+     "start": 748
+    },
+    {
+     "end": 776,
+     "name": "CM.Diag._goodI",
+     "role": "ref",
+     "start": 762
+    }
+   ],
+   "ids": [],
+   "inst_keys": [],
+   "insts": [],
+   "kind": "Mathlib.Tactic.ToAdditive.commandInsert_to_additive_translation__",
+   "kinds_used": [],
+   "names": [],
+   "namespace": "CM.Diag",
+   "opens": [],
+   "resolved": [],
+   "sig_insts": [],
+   "sig_used_keys": [],
+   "start": {
+    "byte": 717,
+    "col": 0,
+    "line": 22
+   },
+   "used_keys": []
+  },
+  {
+   "attrs": [],
+   "context": [
+    {
+     "cmds": [],
+     "opener": null
+    },
+    {
+     "cmds": [],
+     "opener": 0
+    },
+    {
+     "cmds": [],
+     "opener": 1
+    }
+   ],
+   "declares": [],
+   "declares_kinds": [],
+   "end": {
+    "byte": 835,
+    "col": 58,
+    "line": 23
+   },
+   "heads": [],
+   "idents": [
+    {
+     "end": 821,
+     "name": "CM.Diag.holeP",
+     "role": "ref",
+     "start": 808
+    },
+    {
+     "end": 835,
+     "name": "CM.Diag.goodP",
+     "role": "ref",
+     "start": 822
+    }
+   ],
+   "ids": [],
+   "inst_keys": [],
+   "insts": [],
+   "kind": "Mathlib.Tactic.ToAdditive.commandInsert_to_additive_translation__",
+   "kinds_used": [],
+   "names": [],
+   "namespace": "CM.Diag",
+   "opens": [],
+   "resolved": [],
+   "sig_insts": [],
+   "sig_used_keys": [],
+   "start": {
+    "byte": 777,
+    "col": 0,
+    "line": 23
+   },
+   "used_keys": []
+  },
+  {
+   "attrs": [
+    "to_additive self"
+   ],
+   "context": [
+    {
+     "cmds": [],
+     "opener": null
+    },
+    {
+     "cmds": [],
+     "opener": 0
+    },
+    {
+     "cmds": [],
+     "opener": 1
+    }
+   ],
+   "declares": [],
+   "declares_kinds": [],
+   "end": {
+    "byte": 879,
+    "col": 43,
+    "line": 24
+   },
+   "heads": [],
+   "idents": [
+    {
+     "end": 879,
+     "name": "holeP._proof_1",
+     "role": "ref",
+     "start": 865
+    }
+   ],
+   "ids": [],
+   "inst_keys": [],
+   "insts": [],
+   "kind": "Lean.Parser.Command.attribute",
+   "kinds_used": [],
+   "names": [],
+   "namespace": "CM.Diag",
+   "opens": [],
+   "resolved": [
+    [
+     865,
+     879,
+     "CM.Diag.holeP._proof_1"
+    ]
+   ],
+   "sig_insts": [],
+   "sig_used_keys": [],
+   "start": {
+    "byte": 836,
+    "col": 0,
+    "line": 24
+   },
+   "used_keys": []
+  },
+  {
+   "attrs": [
+    "eqns",
+    "to_additive (relevant_arg := _) C"
+   ],
+   "context": [
+    {
+     "cmds": [],
+     "opener": null
+    },
+    {
+     "cmds": [],
+     "opener": 0
+    },
+    {
+     "cmds": [],
+     "opener": 1
+    }
+   ],
+   "decl_kind": "Lean.Parser.Command.definition",
+   "declares": [
+    [
+     "CM.Diag.C",
+     "",
+     []
+    ],
+    [
+     "CM.Diag.C'",
+     "",
+     []
+    ]
+   ],
+   "declares_kinds": [],
+   "end": {
+    "byte": 1076,
+    "col": 86,
+    "line": 28
+   },
+   "heads": [
+    {
+     "end": 912,
+     "kind": "Lean.Parser.Command.set_option",
+     "start": 880
+    },
+    {
+     "end": 947,
+     "kind": "Lean.Parser.Command.set_option",
+     "start": 912
+    }
+   ],
+   "idents": [
+    {
+     "end": 902,
+     "name": "maxRecDepth",
+     "role": "option",
+     "start": 891
+    },
+    {
+     "end": 937,
+     "name": "linter.defProp",
+     "role": "option",
+     "start": 923
+    },
+    {
+     "end": 988,
+     "name": "C",
+     "role": "attr",
+     "start": 987
+    },
+    {
+     "end": 1010,
+     "name": "C'",
+     "role": "decl",
+     "start": 1008
+    },
+    {
+     "end": 1013,
+     "name": "n",
+     "role": "binder",
+     "start": 1012
+    },
+    {
+     "end": 1019,
+     "name": "Nat",
+     "role": "ref",
+     "start": 1016
+    },
+    {
+     "end": 1030,
+     "name": "openMark",
+     "role": "binder",
+     "start": 1022
+    },
+    {
+     "end": 1039,
+     "name": "eoOpen",
+     "role": "ref",
+     "start": 1033
+    },
+    {
+     "end": 1044,
+     "name": "R",
+     "role": "ref",
+     "start": 1043
+    },
+    {
+     "end": 1046,
+     "name": "n",
+     "role": "ref",
+     "start": 1045
+    },
+    {
+     "end": 1055,
+     "name": "holeP",
+     "role": "ref",
+     "start": 1050
+    },
+    {
+     "end": 1057,
+     "name": "n",
+     "role": "ref",
+     "start": 1056
+    },
+    {
+     "end": 1059,
+     "name": "[anonymous]",
+     "role": "ref",
+     "start": 1059
+    },
+    {
+     "end": 1064,
+     "name": "holeI",
+     "role": "ref",
+     "start": 1059
+    },
+    {
+     "end": 1066,
+     "name": "n",
+     "role": "ref",
+     "start": 1065
+    },
+    {
+     "end": 1075,
+     "name": "openMark",
+     "role": "ref",
+     "start": 1067
+    }
+   ],
+   "ids": [
+    {
+     "end": {
+      "byte": 1010,
+      "col": 20,
+      "line": 28
+     },
+     "start": {
+      "byte": 1008,
+      "col": 18,
+      "line": 28
+     }
+    }
+   ],
+   "inner_kind": "Lean.Parser.Command.in",
+   "inst_keys": [],
+   "insts": [],
+   "kind": "Lean.Parser.Command.in",
+   "kinds_used": [],
+   "names": [
+    "CM.Diag.C'"
+   ],
+   "namespace": "CM.Diag",
+   "opens": [],
+   "resolved": [
+    [
+     987,
+     988,
+     "CM.Diag.C",
+     "b"
+    ],
+    [
+     1008,
+     1010,
+     "",
+     "b"
+    ],
+    [
+     1008,
+     1010,
+     "CM.Diag.C'",
+     "b"
+    ],
+    [
+     1012,
+     1013,
+     "",
+     "b"
+    ],
+    [
+     1016,
+     1019,
+     "Nat"
+    ],
+    [
+     1022,
+     1030,
+     "",
+     "b"
+    ],
+    [
+     1033,
+     1039,
+     "CM.Diag.eoOpen"
+    ],
+    [
+     1043,
+     1044,
+     "CM.Diag.R"
+    ],
+    [
+     1045,
+     1046,
+     ""
+    ],
+    [
+     1050,
+     1055,
+     "CM.Diag.holeP"
+    ],
+    [
+     1056,
+     1057,
+     ""
+    ],
+    [
+     1059,
+     1064,
+     "CM.Diag.holeI"
+    ],
+    [
+     1065,
+     1066,
+     ""
+    ],
+    [
+     1067,
+     1075,
+     ""
+    ]
+   ],
+   "sig_insts": [],
+   "sig_used_keys": [],
+   "start": {
+    "byte": 880,
+    "col": 0,
+    "line": 25
+   },
+   "used_keys": [],
+   "value_start": {
+    "byte": 1047,
+    "col": 57,
+    "line": 28
+   }
+  },
+  {
+   "attrs": [],
+   "context": [
+    {
+     "cmds": [],
+     "opener": null
+    },
+    {
+     "cmds": [],
+     "opener": 0
+    },
+    {
+     "cmds": [],
+     "opener": 1
+    }
+   ],
+   "declares": [],
+   "declares_kinds": [],
+   "end": {
+    "byte": 1086,
+    "col": 8,
+    "line": 30
+   },
+   "heads": [],
+   "idents": [
+    {
+     "end": 1086,
+     "name": "Diag",
+     "role": "scope",
+     "start": 1082
+    }
+   ],
+   "ids": [],
+   "inst_keys": [],
+   "insts": [],
+   "kind": "Lean.Parser.Command.end",
+   "kinds_used": [],
+   "names": [],
+   "namespace": "CM.Diag",
+   "opens": [],
+   "resolved": [],
+   "sig_insts": [],
+   "sig_used_keys": [],
+   "start": {
+    "byte": 1078,
+    "col": 0,
+    "line": 30
+   },
+   "used_keys": []
+  },
+  {
+   "attrs": [],
+   "context": [
+    {
+     "cmds": [],
+     "opener": null
+    },
+    {
+     "cmds": [],
+     "opener": 0
+    }
+   ],
+   "declares": [],
+   "declares_kinds": [],
+   "end": {
+    "byte": 1093,
+    "col": 6,
+    "line": 31
+   },
+   "heads": [],
+   "idents": [
+    {
+     "end": 1093,
+     "name": "CM",
+     "role": "scope",
+     "start": 1091
+    }
+   ],
+   "ids": [],
+   "inst_keys": [],
+   "insts": [],
+   "kind": "Lean.Parser.Command.end",
+   "kinds_used": [],
+   "names": [],
+   "namespace": "CM",
+   "opens": [],
+   "resolved": [],
+   "sig_insts": [],
+   "sig_used_keys": [],
+   "start": {
+    "byte": 1087,
+    "col": 0,
+    "line": 31
+   },
+   "used_keys": []
+  },
+  {
+   "attrs": [],
+   "context": [
+    {
+     "cmds": [],
+     "opener": null
+    }
+   ],
+   "declares": [],
+   "declares_kinds": [],
+   "end": {
+    "byte": 1094,
+    "col": 0,
+    "line": 32
+   },
+   "heads": [],
+   "idents": [],
+   "ids": [],
+   "inst_keys": [],
+   "insts": [],
+   "kind": "Lean.Parser.Command.eoi",
+   "kinds_used": [],
+   "names": [],
+   "namespace": "",
+   "opens": [],
+   "resolved": [],
+   "sig_insts": [],
+   "sig_used_keys": [],
+   "start": {
+    "byte": 1094,
+    "col": 0,
+    "line": 32
+   },
+   "used_keys": []
+  }
+ ],
+ "decls": [],
+ "file": "CmdDev/T.lean",
+ "messages": [
+  {
+   "end": {
+    "byte": 384,
+    "col": 16,
+    "line": 16
+   },
+   "severity": "warning",
+   "start": {
+    "byte": 383,
+    "col": 15,
+    "line": 16
+   },
+   "text": "Variable name `n` is not explicitly referenced.\n\nHint: The binding can be removed (if unused) or named `_` (if used implicitly). Alternatively, prefix the name with `_` to silence this warning:\n  [apply] _n\n\nNote: This linter can be disabled with `set_option linter.unusedVariables false`"
+  },
+  {
+   "end": {
+    "byte": 858,
+    "col": 22,
+    "line": 24
+   },
+   "severity": "warning",
+   "start": {
+    "byte": 847,
+    "col": 11,
+    "line": 24
+   },
+   "text": "`to_additive self` is redundant when none of the arguments are reordered.\nPlease remove the attribute, or provide an explicit `(reorder := ...)` argument.\nIf you need to give a hint to `to_additive` to translate expressions involving `CM.Diag.holeP._proof_1`,\nuse `to_additive_do_translate` instead\n\nNote: This linter can be disabled with `set_option linter.translateRedundant false`"
+  },
+  {
+   "end": {
+    "byte": 879,
+    "col": 43,
+    "line": 24
+   },
+   "severity": "warning",
+   "start": {
+    "byte": 865,
+    "col": 29,
+    "line": 24
+   },
+   "text": "`holeP._proof_1` refers to an auto-generated auxiliary declaration. These are not stable across refactors; consider using a different approach.\n\nNote: This linter can be disabled with `set_option linter.auxLemma false`"
+  },
+  {
+   "end": {
+    "byte": 988,
+    "col": 41,
+    "line": 27
+   },
+   "severity": "warning",
+   "start": {
+    "byte": 987,
+    "col": 40,
+    "line": 27
+   },
+   "text": "`to_additive` determined that `(relevant_arg := 1)` is the right option for `C'`, rather than `(relevant_arg := _)`.\nYou may remove the option.\n\nNote: This linter can be disabled with `set_option linter.translateRelevantArg false`"
+  }
+ ],
+ "mode": "elaborate"
+}

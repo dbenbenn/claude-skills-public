@@ -5991,3 +5991,33 @@ def test_a_statement_or_renamed_piece_of_an_iff_alias_is_the_implication_written
     assert f(alias, 'theorem standard_iff_limited : ∀ x, P x ↔ Q x ', 'Limited.standard', 's', True) is None
     assert f(alias, 'theorem standard_iff_limited : P → Q ', 'Limited.standard', 's', True) is None
     assert f(alias, thm, 'Limited.other', 's', True) is None
+
+
+# ---------------------------------------------------------------- a text's own `_name` (q685 2026-12-28)
+
+def test_decl_graph_keeps_names_the_text_starts_with_an_underscore():
+    # `theorem _goodI`: internal by its name only; it has a declaration range, `C'._proof_1` has none
+    g = C.Graph.load(os.path.join(HERE, 'lean_fixtures', 'cmds_modu', 'decl_graph.jsonl'),
+                     os.path.join(HERE, 'lean_fixtures', 'cmds_modu'))
+    assert 'CM.Diag._goodI' in g.nodes and 'CM.Diag._goodI' in g.nodes["CM.Diag.C'"].deps
+    assert not any(re.search(r'\._(proof|simp|sunfold)', n) for n in g.nodes)
+
+
+def test_decl_graph_drops_auxiliaries_that_have_a_declaration_range():
+    # `to_additive` and `to_dual` give their copies of Lean's auxiliaries the range of the copied name:
+    # `nsmul_zero._f`, `na._f` (`na` is as wide as `_f`), `botWitness._proof_1`. Only what the text writes stays.
+    root = os.path.join(HERE, 'lean_fixtures', 'cmds_rec')
+    names = [json.loads(l)['n'] for l in open(os.path.join(root, 'decl_graph.jsonl'), encoding='utf-8')
+             if '"n":' in l]
+    assert {'CR.nsmul_zero', 'CR.na', 'CR.botWitness', 'CR.half', 'CR.total'} <= set(names)
+    assert sorted(n for n in names if re.search(r'(^|\.)_', n)) == [
+        'CR.Sub._total_one', 'CR._one_mul_twice', 'CR._zero_add_twice']
+
+
+@pytest.mark.lean
+@pytest.mark.parametrize('fixture', ['cmds_modu', 'cmds_rec'])
+def test_decl_graph_reproduces_the_underscore_recordings(fixture, tmp_path):
+    src = os.path.join(HERE, 'lean_fixtures', fixture)
+    C.record_fixture(src, 'CmdDev', ['CmdDev.V'], str(tmp_path / 'olean'), str(tmp_path / 'rec'))
+    new, old = (open(os.path.join(d, 'decl_graph.jsonl'), encoding='utf-8').read() for d in (tmp_path / 'rec', src))
+    assert new == old
