@@ -1702,12 +1702,496 @@
      "opener": 2
     }
    ],
+   "decl_kind": "Lean.Parser.Command.theorem",
+   "declares": [
+    [
+     "_private.CmdDev.A.0.CC.junk_eq'",
+     "",
+     []
+    ]
+   ],
+   "declares_kinds": [],
+   "end": {
+    "byte": 1166,
+    "col": 61,
+    "line": 34
+   },
+   "heads": [],
+   "idents": [
+    {
+     "end": 1129,
+     "name": "junk_eq'",
+     "role": "decl",
+     "start": 1121
+    },
+    {
+     "end": 1132,
+     "name": "a",
+     "role": "binder",
+     "start": 1131
+    },
+    {
+     "end": 1136,
+     "name": "M",
+     "role": "ref",
+     "start": 1135
+    },
+    {
+     "end": 1144,
+     "name": "dbl'",
+     "role": "ref",
+     "start": 1140
+    },
+    {
+     "end": 1146,
+     "name": "a",
+     "role": "ref",
+     "start": 1145
+    },
+    {
+     "end": 1150,
+     "name": "a",
+     "role": "ref",
+     "start": 1149
+    },
+    {
+     "end": 1157,
+     "name": "hid'",
+     "role": "ref",
+     "start": 1153
+    },
+    {
+     "end": 1159,
+     "name": "a",
+     "role": "ref",
+     "start": 1158
+    },
+    {
+     "end": 1166,
+     "name": "rfl",
+     "role": "ref",
+     "start": 1163
+    }
+   ],
+   "ids": [
+    {
+     "end": {
+      "byte": 1129,
+      "col": 24,
+      "line": 34
+     },
+     "start": {
+      "byte": 1121,
+      "col": 16,
+      "line": 34
+     }
+    }
+   ],
+   "inst_keys": [
+    "HMul"
+   ],
+   "insts": [],
+   "kind": "Lean.Parser.Command.declaration",
+   "kinds_used": [],
+   "names": [
+    "CC.junk_eq'"
+   ],
+   "namespace": "CC",
+   "opens": [],
+   "private": {
+    "end": 1112,
+    "start": 1105
+   },
+   "resolved": [
+    [
+     1121,
+     1129,
+     "_private.CmdDev.A.0.CC.junk_eq'",
+     "b"
+    ],
+    [
+     1121,
+     1129,
+     "",
+     "b"
+    ],
+    [
+     1131,
+     1132,
+     "",
+     "b"
+    ],
+    [
+     1135,
+     1136,
+     ""
+    ],
+    [
+     1140,
+     1144,
+     "CC.dbl'"
+    ],
+    [
+     1145,
+     1146,
+     ""
+    ],
+    [
+     1149,
+     1150,
+     ""
+    ],
+    [
+     1153,
+     1157,
+     "_private.CmdDev.A.0.CC.hid'"
+    ],
+    [
+     1158,
+     1159,
+     ""
+    ],
+    [
+     1163,
+     1166,
+     "rfl"
+    ]
+   ],
+   "sig_insts": [],
+   "sig_used_keys": [],
+   "start": {
+    "byte": 1105,
+    "col": 0,
+    "line": 34
+   },
+   "used_keys": [],
+   "value_start": {
+    "byte": 1160,
+    "col": 55,
+    "line": 34
+   }
+  },
+  {
+   "attrs": [
+    "to_additive (relevant_arg := _) junk_eq"
+   ],
+   "context": [
+    {
+     "cmds": [],
+     "opener": null
+    },
+    {
+     "cmds": [],
+     "opener": 1
+    },
+    {
+     "cmds": [
+      3
+     ],
+     "opener": 2
+    }
+   ],
+   "declares": [
+    [
+     "_private.CmdDev.A.0.CC.junk_eq",
+     "",
+     []
+    ]
+   ],
+   "declares_kinds": [],
+   "end": {
+    "byte": 1258,
+    "col": 60,
+    "line": 36
+   },
+   "heads": [
+    {
+     "end": 1198,
+     "kind": "Lean.Parser.Command.set_option",
+     "start": 1167
+    }
+   ],
+   "idents": [
+    {
+     "end": 1189,
+     "name": "maxRecDepth",
+     "role": "option",
+     "start": 1178
+    },
+    {
+     "end": 1248,
+     "name": "junk_eq",
+     "role": "attr",
+     "start": 1241
+    },
+    {
+     "end": 1258,
+     "name": "junk_eq'",
+     "role": "ref",
+     "start": 1250
+    }
+   ],
+   "ids": [],
+   "inner_kind": "Lean.Parser.Command.attribute",
+   "inst_keys": [],
+   "insts": [],
+   "kind": "Lean.Parser.Command.in",
+   "kinds_used": [],
+   "names": [],
+   "namespace": "CC",
+   "opens": [],
+   "resolved": [
+    [
+     1241,
+     1248,
+     "_private.CmdDev.A.0.CC.junk_eq",
+     "b"
+    ],
+    [
+     1250,
+     1258,
+     "_private.CmdDev.A.0.CC.junk_eq'"
+    ]
+   ],
+   "sig_insts": [],
+   "sig_used_keys": [],
+   "start": {
+    "byte": 1167,
+    "col": 0,
+    "line": 35
+   },
+   "used_keys": []
+  },
+  {
+   "attrs": [
+    "to_additive pair_eq"
+   ],
+   "context": [
+    {
+     "cmds": [],
+     "opener": null
+    },
+    {
+     "cmds": [],
+     "opener": 1
+    },
+    {
+     "cmds": [
+      3
+     ],
+     "opener": 2
+    }
+   ],
+   "decl_kind": "Lean.Parser.Command.theorem",
+   "declares": [
+    [
+     "_private.CmdDev.A.0.CC.pair_eq",
+     "",
+     []
+    ],
+    [
+     "_private.CmdDev.A.0.CC.pair_eq'",
+     "",
+     []
+    ]
+   ],
+   "declares_kinds": [],
+   "end": {
+    "byte": 1344,
+    "col": 61,
+    "line": 39
+   },
+   "heads": [],
+   "idents": [
+    {
+     "end": 1281,
+     "name": "pair_eq",
+     "role": "attr",
+     "start": 1274
+    },
+    {
+     "end": 1307,
+     "name": "pair_eq'",
+     "role": "decl",
+     "start": 1299
+    },
+    {
+     "end": 1310,
+     "name": "a",
+     "role": "binder",
+     "start": 1309
+    },
+    {
+     "end": 1314,
+     "name": "M",
+     "role": "ref",
+     "start": 1313
+    },
+    {
+     "end": 1322,
+     "name": "hid'",
+     "role": "ref",
+     "start": 1318
+    },
+    {
+     "end": 1324,
+     "name": "a",
+     "role": "ref",
+     "start": 1323
+    },
+    {
+     "end": 1331,
+     "name": "dbl'",
+     "role": "ref",
+     "start": 1327
+    },
+    {
+     "end": 1333,
+     "name": "a",
+     "role": "ref",
+     "start": 1332
+    },
+    {
+     "end": 1337,
+     "name": "a",
+     "role": "ref",
+     "start": 1336
+    },
+    {
+     "end": 1344,
+     "name": "rfl",
+     "role": "ref",
+     "start": 1341
+    }
+   ],
+   "ids": [
+    {
+     "end": {
+      "byte": 1307,
+      "col": 24,
+      "line": 39
+     },
+     "start": {
+      "byte": 1299,
+      "col": 16,
+      "line": 39
+     }
+    }
+   ],
+   "inst_keys": [
+    "HMul"
+   ],
+   "insts": [],
+   "kind": "Lean.Parser.Command.declaration",
+   "kinds_used": [],
+   "names": [
+    "CC.pair_eq'"
+   ],
+   "namespace": "CC",
+   "opens": [],
+   "private": {
+    "end": 1290,
+    "start": 1283
+   },
+   "resolved": [
+    [
+     1274,
+     1281,
+     "_private.CmdDev.A.0.CC.pair_eq",
+     "b"
+    ],
+    [
+     1299,
+     1307,
+     "",
+     "b"
+    ],
+    [
+     1299,
+     1307,
+     "_private.CmdDev.A.0.CC.pair_eq'",
+     "b"
+    ],
+    [
+     1309,
+     1310,
+     "",
+     "b"
+    ],
+    [
+     1313,
+     1314,
+     ""
+    ],
+    [
+     1318,
+     1322,
+     "_private.CmdDev.A.0.CC.hid'"
+    ],
+    [
+     1323,
+     1324,
+     ""
+    ],
+    [
+     1327,
+     1331,
+     "CC.dbl'"
+    ],
+    [
+     1332,
+     1333,
+     ""
+    ],
+    [
+     1336,
+     1337,
+     ""
+    ],
+    [
+     1341,
+     1344,
+     "rfl"
+    ]
+   ],
+   "sig_insts": [],
+   "sig_used_keys": [],
+   "start": {
+    "byte": 1260,
+    "col": 0,
+    "line": 38
+   },
+   "used_keys": [],
+   "value_start": {
+    "byte": 1338,
+    "col": 55,
+    "line": 39
+   }
+  },
+  {
+   "attrs": [],
+   "context": [
+    {
+     "cmds": [],
+     "opener": null
+    },
+    {
+     "cmds": [],
+     "opener": 1
+    },
+    {
+     "cmds": [
+      3
+     ],
+     "opener": 2
+    }
+   ],
    "declares": [],
    "declares_kinds": [],
    "end": {
-    "byte": 1107,
+    "byte": 1348,
     "col": 3,
-    "line": 33
+    "line": 40
    },
    "heads": [],
    "idents": [],
@@ -1723,9 +2207,9 @@
    "sig_insts": [],
    "sig_used_keys": [],
    "start": {
-    "byte": 1104,
+    "byte": 1345,
     "col": 0,
-    "line": 33
+    "line": 40
    },
    "used_keys": []
   },
@@ -1751,72 +2235,72 @@
    ],
    "declares_kinds": [],
    "end": {
-    "byte": 1147,
+    "byte": 1388,
     "col": 38,
-    "line": 35
+    "line": 42
    },
    "heads": [],
    "idents": [
     {
-     "end": 1116,
+     "end": 1357,
      "name": "six",
      "role": "decl",
-     "start": 1113
+     "start": 1354
     },
     {
-     "end": 1119,
+     "end": 1360,
      "name": "a",
      "role": "binder",
-     "start": 1118
+     "start": 1359
     },
     {
-     "end": 1125,
+     "end": 1366,
      "name": "Nat",
      "role": "ref",
-     "start": 1122
+     "start": 1363
     },
     {
-     "end": 1132,
+     "end": 1373,
      "name": "Nat",
      "role": "ref",
-     "start": 1129
+     "start": 1370
     },
     {
-     "end": 1139,
+     "end": 1380,
      "name": "hid",
      "role": "ref",
-     "start": 1136
+     "start": 1377
     },
     {
-     "end": 1141,
+     "end": 1382,
      "name": "[anonymous]",
      "role": "ref",
-     "start": 1141
+     "start": 1382
     },
     {
-     "end": 1144,
+     "end": 1385,
      "name": "dbl",
      "role": "ref",
-     "start": 1141
+     "start": 1382
     },
     {
-     "end": 1146,
+     "end": 1387,
      "name": "a",
      "role": "ref",
-     "start": 1145
+     "start": 1386
     }
    ],
    "ids": [
     {
      "end": {
-      "byte": 1116,
+      "byte": 1357,
       "col": 7,
-      "line": 35
+      "line": 42
      },
      "start": {
-      "byte": 1113,
+      "byte": 1354,
       "col": 4,
-      "line": 35
+      "line": 42
      }
     }
    ],
@@ -1833,61 +2317,61 @@
    "opens": [],
    "resolved": [
     [
-     1113,
-     1116,
+     1354,
+     1357,
      "CC.six",
      "b"
     ],
     [
-     1113,
-     1116,
+     1354,
+     1357,
      "",
      "b"
     ],
     [
-     1118,
-     1119,
+     1359,
+     1360,
      "",
      "b"
     ],
     [
-     1122,
-     1125,
+     1363,
+     1366,
      "Nat"
     ],
     [
-     1129,
-     1132,
+     1370,
+     1373,
      "Nat"
     ],
     [
-     1136,
-     1139,
+     1377,
+     1380,
      "_private.CmdDev.A.0.CC.hid"
     ],
     [
-     1141,
-     1144,
+     1382,
+     1385,
      "CC.dbl"
     ],
     [
-     1145,
-     1146,
+     1386,
+     1387,
      ""
     ]
    ],
    "sig_insts": [],
    "sig_used_keys": [],
    "start": {
-    "byte": 1109,
+    "byte": 1350,
     "col": 0,
-    "line": 35
+    "line": 42
    },
    "used_keys": [],
    "value_start": {
-    "byte": 1133,
+    "byte": 1374,
     "col": 24,
-    "line": 35
+    "line": 42
    }
   },
   {
@@ -1922,54 +2406,54 @@
    ],
    "declares_kinds": [],
    "end": {
-    "byte": 1186,
+    "byte": 1427,
     "col": 9,
-    "line": 39
+    "line": 46
    },
    "heads": [],
    "idents": [
     {
-     "end": 1160,
+     "end": 1401,
      "name": "P",
      "role": "decl",
-     "start": 1159
+     "start": 1400
     },
     {
-     "end": 1170,
+     "end": 1411,
      "name": "x",
      "role": "ref",
-     "start": 1169
+     "start": 1410
     },
     {
-     "end": 1176,
+     "end": 1417,
      "name": "Nat",
      "role": "ref",
-     "start": 1173
+     "start": 1414
     },
     {
-     "end": 1180,
+     "end": 1421,
      "name": "y",
      "role": "ref",
-     "start": 1179
+     "start": 1420
     },
     {
-     "end": 1186,
+     "end": 1427,
      "name": "Nat",
      "role": "ref",
-     "start": 1183
+     "start": 1424
     }
    ],
    "ids": [
     {
      "end": {
-      "byte": 1160,
+      "byte": 1401,
       "col": 11,
-      "line": 37
+      "line": 44
      },
      "start": {
-      "byte": 1159,
+      "byte": 1400,
       "col": 10,
-      "line": 37
+      "line": 44
      }
     }
    ],
@@ -1984,46 +2468,46 @@
    "opens": [],
    "resolved": [
     [
-     1159,
-     1160,
+     1400,
+     1401,
      "CC.P",
      "b"
     ],
     [
-     1159,
-     1160,
+     1400,
+     1401,
      "",
      "b"
     ],
     [
-     1169,
-     1170,
+     1410,
+     1411,
      "CC.P.x",
      "b"
     ],
     [
-     1173,
-     1176,
+     1414,
+     1417,
      "Nat"
     ],
     [
-     1179,
-     1180,
+     1420,
+     1421,
      "CC.P.y",
      "b"
     ],
     [
-     1183,
-     1186,
+     1424,
+     1427,
      "Nat"
     ]
    ],
    "sig_insts": [],
    "sig_used_keys": [],
    "start": {
-    "byte": 1149,
+    "byte": 1390,
     "col": 0,
-    "line": 37
+    "line": 44
    },
    "used_keys": []
   },
@@ -2044,17 +2528,17 @@
    "declares": [],
    "declares_kinds": [],
    "end": {
-    "byte": 1204,
+    "byte": 1445,
     "col": 17,
-    "line": 40
+    "line": 47
    },
    "heads": [],
    "idents": [
     {
-     "end": 1204,
+     "end": 1445,
      "name": "P",
      "role": "ref",
-     "start": 1203
+     "start": 1444
     }
    ],
    "ids": [],
@@ -2067,17 +2551,17 @@
    "opens": [],
    "resolved": [
     [
-     1203,
-     1204,
+     1444,
+     1445,
      "CC.P"
     ]
    ],
    "sig_insts": [],
    "sig_used_keys": [],
    "start": {
-    "byte": 1187,
+    "byte": 1428,
     "col": 0,
-    "line": 40
+    "line": 47
    },
    "used_keys": []
   },
@@ -2108,42 +2592,42 @@
    ],
    "declares_kinds": [],
    "end": {
-    "byte": 1233,
+    "byte": 1474,
     "col": 9,
-    "line": 43
+    "line": 50
    },
    "heads": [],
    "idents": [
     {
-     "end": 1217,
+     "end": 1458,
      "name": "Q",
      "role": "decl",
-     "start": 1216
+     "start": 1457
     },
     {
-     "end": 1227,
+     "end": 1468,
      "name": "x",
      "role": "ref",
-     "start": 1226
+     "start": 1467
     },
     {
-     "end": 1233,
+     "end": 1474,
      "name": "Nat",
      "role": "ref",
-     "start": 1230
+     "start": 1471
     }
    ],
    "ids": [
     {
      "end": {
-      "byte": 1217,
+      "byte": 1458,
       "col": 11,
-      "line": 42
+      "line": 49
      },
      "start": {
-      "byte": 1216,
+      "byte": 1457,
       "col": 10,
-      "line": 42
+      "line": 49
      }
     }
    ],
@@ -2158,35 +2642,35 @@
    "opens": [],
    "resolved": [
     [
-     1216,
-     1217,
+     1457,
+     1458,
      "CC.Q",
      "b"
     ],
     [
-     1216,
-     1217,
+     1457,
+     1458,
      "",
      "b"
     ],
     [
-     1226,
-     1227,
+     1467,
+     1468,
      "CC.Q.x",
      "b"
     ],
     [
-     1230,
-     1233,
+     1471,
+     1474,
      "Nat"
     ]
    ],
    "sig_insts": [],
    "sig_used_keys": [],
    "start": {
-    "byte": 1206,
+    "byte": 1447,
     "col": 0,
-    "line": 42
+    "line": 49
    },
    "used_keys": []
   },
@@ -2207,29 +2691,29 @@
    "declares": [],
    "declares_kinds": [],
    "end": {
-    "byte": 1282,
+    "byte": 1523,
     "col": 17,
-    "line": 45
+    "line": 52
    },
    "heads": [
     {
-     "end": 1265,
+     "end": 1506,
      "kind": "Lean.Parser.Command.set_option",
-     "start": 1234
+     "start": 1475
     }
    ],
    "idents": [
     {
-     "end": 1256,
+     "end": 1497,
      "name": "maxRecDepth",
      "role": "option",
-     "start": 1245
+     "start": 1486
     },
     {
-     "end": 1282,
+     "end": 1523,
      "name": "Q",
      "role": "ref",
-     "start": 1281
+     "start": 1522
     }
    ],
    "ids": [],
@@ -2243,19 +2727,848 @@
    "opens": [],
    "resolved": [
     [
-     1281,
-     1282,
+     1522,
+     1523,
      "CC.Q"
     ]
    ],
    "sig_insts": [],
    "sig_used_keys": [],
    "start": {
-    "byte": 1234,
+    "byte": 1475,
     "col": 0,
-    "line": 44
+    "line": 51
    },
    "used_keys": []
+  },
+  {
+   "attrs": [],
+   "context": [
+    {
+     "cmds": [],
+     "opener": null
+    },
+    {
+     "cmds": [],
+     "opener": 1
+    }
+   ],
+   "decl_kind": "Lean.Parser.Command.theorem",
+   "declares": [
+    [
+     "_private.CmdDev.A.0.CC.low'",
+     "",
+     []
+    ]
+   ],
+   "declares_kinds": [],
+   "doc": {
+    "end": 1598,
+    "start": 1525
+   },
+   "end": {
+    "byte": 1681,
+    "col": 78,
+    "line": 55
+   },
+   "heads": [],
+   "idents": [
+    {
+     "end": 1619,
+     "name": "low'",
+     "role": "decl",
+     "start": 1615
+    },
+    {
+     "end": 1622,
+     "name": "n",
+     "role": "binder",
+     "start": 1621
+    },
+    {
+     "end": 1628,
+     "name": "Nat",
+     "role": "ref",
+     "start": 1625
+    },
+    {
+     "end": 1633,
+     "name": "[anonymous]",
+     "role": "ref",
+     "start": 1633
+    },
+    {
+     "end": 1637,
+     "name": "n",
+     "role": "ref",
+     "start": 1636
+    },
+    {
+     "end": 1656,
+     "name": "Fin",
+     "role": "ref",
+     "start": 1653
+    },
+    {
+     "end": 1658,
+     "name": "[anonymous]",
+     "role": "ref",
+     "start": 1658
+    },
+    {
+     "end": 1659,
+     "name": "n",
+     "role": "ref",
+     "start": 1658
+    },
+    {
+     "end": 1670,
+     "name": "val",
+     "role": "ref",
+     "start": 1667
+    },
+    {
+     "end": 1674,
+     "name": "n",
+     "role": "ref",
+     "start": 1673
+    },
+    {
+     "end": 1681,
+     "name": "rfl",
+     "role": "ref",
+     "start": 1678
+    }
+   ],
+   "ids": [
+    {
+     "end": {
+      "byte": 1619,
+      "col": 20,
+      "line": 55
+     },
+     "start": {
+      "byte": 1615,
+      "col": 16,
+      "line": 55
+     }
+    }
+   ],
+   "inst_keys": [
+    "Add Nat",
+    "Decidable LT.lt",
+    "HAdd",
+    "HAdd Nat Nat Nat",
+    "LT Nat",
+    "OfNat Nat"
+   ],
+   "insts": [],
+   "kind": "Lean.Parser.Command.declaration",
+   "kinds_used": [],
+   "names": [
+    "CC.low'"
+   ],
+   "namespace": "CC",
+   "opens": [],
+   "private": {
+    "end": 1606,
+    "start": 1599
+   },
+   "resolved": [
+    [
+     1615,
+     1619,
+     "_private.CmdDev.A.0.CC.low'",
+     "b"
+    ],
+    [
+     1615,
+     1619,
+     "",
+     "b"
+    ],
+    [
+     1621,
+     1622,
+     "",
+     "b"
+    ],
+    [
+     1625,
+     1628,
+     "Nat"
+    ],
+    [
+     1636,
+     1637,
+     ""
+    ],
+    [
+     1653,
+     1656,
+     "Fin"
+    ],
+    [
+     1658,
+     1659,
+     ""
+    ],
+    [
+     1667,
+     1670,
+     "Fin.val"
+    ],
+    [
+     1673,
+     1674,
+     ""
+    ],
+    [
+     1678,
+     1681,
+     "rfl"
+    ]
+   ],
+   "sig_insts": [],
+   "sig_used_keys": [],
+   "start": {
+    "byte": 1525,
+    "col": 0,
+    "line": 54
+   },
+   "used_keys": [],
+   "value_start": {
+    "byte": 1675,
+    "col": 72,
+    "line": 55
+   }
+  },
+  {
+   "attrs": [
+    "simp"
+   ],
+   "context": [
+    {
+     "cmds": [],
+     "opener": null
+    },
+    {
+     "cmds": [],
+     "opener": 1
+    }
+   ],
+   "declares": [],
+   "declares_kinds": [],
+   "end": {
+    "byte": 1712,
+    "col": 30,
+    "line": 56
+   },
+   "heads": [],
+   "idents": [
+    {
+     "end": 1712,
+     "name": "low'._proof_1",
+     "role": "ref",
+     "start": 1699
+    }
+   ],
+   "ids": [],
+   "inst_keys": [],
+   "insts": [],
+   "kind": "Lean.Parser.Command.attribute",
+   "kinds_used": [],
+   "names": [],
+   "namespace": "CC",
+   "opens": [],
+   "resolved": [
+    [
+     1699,
+     1712,
+     "_private.CmdDev.A.0.CC.low'._proof_1"
+    ]
+   ],
+   "sig_insts": [],
+   "sig_used_keys": [],
+   "start": {
+    "byte": 1682,
+    "col": 0,
+    "line": 56
+   },
+   "used_keys": []
+  },
+  {
+   "attrs": [],
+   "context": [
+    {
+     "cmds": [],
+     "opener": null
+    },
+    {
+     "cmds": [],
+     "opener": 1
+    }
+   ],
+   "decl_kind": "Lean.Parser.Command.definition",
+   "declares": [
+    [
+     "CC.lowUser",
+     "",
+     []
+    ]
+   ],
+   "declares_kinds": [],
+   "end": {
+    "byte": 1770,
+    "col": 53,
+    "line": 57
+   },
+   "heads": [],
+   "idents": [
+    {
+     "end": 1724,
+     "name": "lowUser",
+     "role": "decl",
+     "start": 1717
+    },
+    {
+     "end": 1727,
+     "name": "n",
+     "role": "binder",
+     "start": 1726
+    },
+    {
+     "end": 1733,
+     "name": "Nat",
+     "role": "ref",
+     "start": 1730
+    },
+    {
+     "end": 1740,
+     "name": "Fin",
+     "role": "ref",
+     "start": 1737
+    },
+    {
+     "end": 1742,
+     "name": "[anonymous]",
+     "role": "ref",
+     "start": 1742
+    },
+    {
+     "end": 1743,
+     "name": "n",
+     "role": "ref",
+     "start": 1742
+    },
+    {
+     "end": 1757,
+     "name": "n",
+     "role": "ref",
+     "start": 1756
+    }
+   ],
+   "ids": [
+    {
+     "end": {
+      "byte": 1724,
+      "col": 11,
+      "line": 57
+     },
+     "start": {
+      "byte": 1717,
+      "col": 4,
+      "line": 57
+     }
+    }
+   ],
+   "inst_keys": [
+    "Add Nat",
+    "Decidable LT.lt",
+    "HAdd",
+    "HAdd Nat Nat Nat",
+    "LT Nat",
+    "OfNat Nat"
+   ],
+   "insts": [],
+   "kind": "Lean.Parser.Command.declaration",
+   "kinds_used": [],
+   "names": [
+    "CC.lowUser"
+   ],
+   "namespace": "CC",
+   "opens": [],
+   "resolved": [
+    [
+     1717,
+     1724,
+     "CC.lowUser",
+     "b"
+    ],
+    [
+     1717,
+     1724,
+     "",
+     "b"
+    ],
+    [
+     1726,
+     1727,
+     "",
+     "b"
+    ],
+    [
+     1730,
+     1733,
+     "Nat"
+    ],
+    [
+     1737,
+     1740,
+     "Fin"
+    ],
+    [
+     1742,
+     1743,
+     ""
+    ],
+    [
+     1756,
+     1757,
+     ""
+    ]
+   ],
+   "sig_insts": [],
+   "sig_used_keys": [],
+   "start": {
+    "byte": 1713,
+    "col": 0,
+    "line": 57
+   },
+   "used_keys": [],
+   "value_start": {
+    "byte": 1750,
+    "col": 37,
+    "line": 57
+   }
+  },
+  {
+   "attrs": [],
+   "context": [
+    {
+     "cmds": [],
+     "opener": null
+    },
+    {
+     "cmds": [],
+     "opener": 1
+    }
+   ],
+   "decl_kind": "Lean.Parser.Command.theorem",
+   "declares": [
+    [
+     "_private.CmdDev.A.0.CC.P.x_le",
+     "",
+     []
+    ]
+   ],
+   "declares_kinds": [],
+   "end": {
+    "byte": 1846,
+    "col": 72,
+    "line": 59
+   },
+   "heads": [],
+   "idents": [
+    {
+     "end": 1794,
+     "name": "P.x_le",
+     "role": "decl",
+     "start": 1788
+    },
+    {
+     "end": 1797,
+     "name": "p",
+     "role": "binder",
+     "start": 1796
+    },
+    {
+     "end": 1801,
+     "name": "P",
+     "role": "ref",
+     "start": 1800
+    },
+    {
+     "end": 1808,
+     "name": "p.x",
+     "role": "ref",
+     "start": 1805
+    },
+    {
+     "end": 1816,
+     "name": "p.x",
+     "role": "ref",
+     "start": 1813
+    },
+    {
+     "end": 1822,
+     "name": "p.y",
+     "role": "ref",
+     "start": 1819
+    },
+    {
+     "end": 1842,
+     "name": "Nat.le_add_right",
+     "role": "ref",
+     "start": 1826
+    }
+   ],
+   "ids": [
+    {
+     "end": {
+      "byte": 1794,
+      "col": 22,
+      "line": 59
+     },
+     "start": {
+      "byte": 1788,
+      "col": 16,
+      "line": 59
+     }
+    }
+   ],
+   "inst_keys": [
+    "Add Nat",
+    "HAdd",
+    "HAdd Nat Nat Nat",
+    "LE Nat"
+   ],
+   "insts": [],
+   "kind": "Lean.Parser.Command.declaration",
+   "kinds_used": [],
+   "names": [
+    "CC.P.x_le"
+   ],
+   "namespace": "CC",
+   "opens": [],
+   "private": {
+    "end": 1779,
+    "start": 1772
+   },
+   "resolved": [
+    [
+     1788,
+     1794,
+     "_private.CmdDev.A.0.CC.P.x_le",
+     "b"
+    ],
+    [
+     1788,
+     1794,
+     "",
+     "b"
+    ],
+    [
+     1796,
+     1797,
+     "",
+     "b"
+    ],
+    [
+     1800,
+     1801,
+     "CC.P"
+    ],
+    [
+     1805,
+     1806,
+     ""
+    ],
+    [
+     1805,
+     1808,
+     "CC.P.x"
+    ],
+    [
+     1807,
+     1808,
+     "CC.P.x"
+    ],
+    [
+     1813,
+     1814,
+     ""
+    ],
+    [
+     1813,
+     1816,
+     "CC.P.x"
+    ],
+    [
+     1815,
+     1816,
+     "CC.P.x"
+    ],
+    [
+     1819,
+     1820,
+     ""
+    ],
+    [
+     1819,
+     1822,
+     "CC.P.y"
+    ],
+    [
+     1821,
+     1822,
+     "CC.P.y"
+    ],
+    [
+     1826,
+     1842,
+     "Nat.le_add_right"
+    ]
+   ],
+   "sig_insts": [],
+   "sig_used_keys": [],
+   "start": {
+    "byte": 1772,
+    "col": 0,
+    "line": 59
+   },
+   "used_keys": [],
+   "value_start": {
+    "byte": 1823,
+    "col": 49,
+    "line": 59
+   }
+  },
+  {
+   "attrs": [],
+   "context": [
+    {
+     "cmds": [],
+     "opener": null
+    },
+    {
+     "cmds": [],
+     "opener": 1
+    }
+   ],
+   "decl_kind": "Lean.Parser.Command.definition",
+   "declares": [
+    [
+     "CC.P.fin",
+     "",
+     []
+    ]
+   ],
+   "declares_kinds": [],
+   "end": {
+    "byte": 1925,
+    "col": 74,
+    "line": 60
+   },
+   "heads": [],
+   "idents": [
+    {
+     "end": 1856,
+     "name": "P.fin",
+     "role": "decl",
+     "start": 1851
+    },
+    {
+     "end": 1859,
+     "name": "p",
+     "role": "binder",
+     "start": 1858
+    },
+    {
+     "end": 1863,
+     "name": "P",
+     "role": "ref",
+     "start": 1862
+    },
+    {
+     "end": 1870,
+     "name": "Fin",
+     "role": "ref",
+     "start": 1867
+    },
+    {
+     "end": 1872,
+     "name": "[anonymous]",
+     "role": "ref",
+     "start": 1872
+    },
+    {
+     "end": 1875,
+     "name": "p.x",
+     "role": "ref",
+     "start": 1872
+    },
+    {
+     "end": 1881,
+     "name": "p.y",
+     "role": "ref",
+     "start": 1878
+    },
+    {
+     "end": 1896,
+     "name": "p.x",
+     "role": "ref",
+     "start": 1893
+    },
+    {
+     "end": 1915,
+     "name": "Nat.lt_succ_of_le",
+     "role": "ref",
+     "start": 1898
+    },
+    {
+     "end": 1922,
+     "name": "p.x_le",
+     "role": "ref",
+     "start": 1916
+    }
+   ],
+   "ids": [
+    {
+     "end": {
+      "byte": 1856,
+      "col": 9,
+      "line": 60
+     },
+     "start": {
+      "byte": 1851,
+      "col": 4,
+      "line": 60
+     }
+    }
+   ],
+   "inst_keys": [
+    "Add Nat",
+    "HAdd",
+    "HAdd Nat Nat Nat",
+    "OfNat Nat"
+   ],
+   "insts": [],
+   "kind": "Lean.Parser.Command.declaration",
+   "kinds_used": [],
+   "names": [
+    "CC.P.fin"
+   ],
+   "namespace": "CC",
+   "opens": [],
+   "resolved": [
+    [
+     1851,
+     1856,
+     "CC.P.fin",
+     "b"
+    ],
+    [
+     1851,
+     1856,
+     "",
+     "b"
+    ],
+    [
+     1858,
+     1859,
+     "",
+     "b"
+    ],
+    [
+     1862,
+     1863,
+     "CC.P"
+    ],
+    [
+     1867,
+     1870,
+     "Fin"
+    ],
+    [
+     1872,
+     1873,
+     ""
+    ],
+    [
+     1872,
+     1875,
+     "CC.P.x"
+    ],
+    [
+     1874,
+     1875,
+     "CC.P.x"
+    ],
+    [
+     1878,
+     1879,
+     ""
+    ],
+    [
+     1878,
+     1881,
+     "CC.P.y"
+    ],
+    [
+     1880,
+     1881,
+     "CC.P.y"
+    ],
+    [
+     1893,
+     1894,
+     ""
+    ],
+    [
+     1893,
+     1896,
+     "CC.P.x"
+    ],
+    [
+     1895,
+     1896,
+     "CC.P.x"
+    ],
+    [
+     1898,
+     1915,
+     "Nat.lt_succ_of_le"
+    ],
+    [
+     1916,
+     1917,
+     ""
+    ],
+    [
+     1916,
+     1922,
+     "_private.CmdDev.A.0.CC.P.x_le"
+    ],
+    [
+     1918,
+     1922,
+     "_private.CmdDev.A.0.CC.P.x_le"
+    ]
+   ],
+   "sig_insts": [],
+   "sig_used_keys": [],
+   "start": {
+    "byte": 1847,
+    "col": 0,
+    "line": 60
+   },
+   "used_keys": [],
+   "value_start": {
+    "byte": 1887,
+    "col": 40,
+    "line": 60
+   }
   },
   {
    "attrs": [],
@@ -2279,58 +3592,58 @@
    ],
    "declares_kinds": [],
    "doc": {
-    "end": 1362,
-    "start": 1284
+    "end": 2005,
+    "start": 1927
    },
    "end": {
-    "byte": 1397,
+    "byte": 2040,
     "col": 34,
-    "line": 48
+    "line": 63
    },
    "heads": [],
    "idents": [
     {
-     "end": 1372,
+     "end": 2015,
      "name": "plain",
      "role": "decl",
-     "start": 1367
+     "start": 2010
     },
     {
-     "end": 1375,
+     "end": 2018,
      "name": "a",
      "role": "binder",
-     "start": 1374
+     "start": 2017
     },
     {
-     "end": 1381,
+     "end": 2024,
      "name": "Nat",
      "role": "ref",
-     "start": 1378
+     "start": 2021
     },
     {
-     "end": 1388,
+     "end": 2031,
      "name": "Nat",
      "role": "ref",
-     "start": 1385
+     "start": 2028
     },
     {
-     "end": 1393,
+     "end": 2036,
      "name": "a",
      "role": "ref",
-     "start": 1392
+     "start": 2035
     }
    ],
    "ids": [
     {
      "end": {
-      "byte": 1372,
+      "byte": 2015,
       "col": 9,
-      "line": 48
+      "line": 63
      },
      "start": {
-      "byte": 1367,
+      "byte": 2010,
       "col": 4,
-      "line": 48
+      "line": 63
      }
     }
    ],
@@ -2350,51 +3663,51 @@
    "opens": [],
    "resolved": [
     [
-     1367,
-     1372,
+     2010,
+     2015,
      "CC.plain",
      "b"
     ],
     [
-     1367,
-     1372,
+     2010,
+     2015,
      "",
      "b"
     ],
     [
-     1374,
-     1375,
+     2017,
+     2018,
      "",
      "b"
     ],
     [
-     1378,
-     1381,
+     2021,
+     2024,
      "Nat"
     ],
     [
-     1385,
-     1388,
+     2028,
+     2031,
      "Nat"
     ],
     [
-     1392,
-     1393,
+     2035,
+     2036,
      ""
     ]
    ],
    "sig_insts": [],
    "sig_used_keys": [],
    "start": {
-    "byte": 1284,
+    "byte": 1927,
     "col": 0,
-    "line": 47
+    "line": 62
    },
    "used_keys": [],
    "value_start": {
-    "byte": 1389,
+    "byte": 2032,
     "col": 26,
-    "line": 48
+    "line": 63
    }
   },
   {
@@ -2412,17 +3725,17 @@
    "declares": [],
    "declares_kinds": [],
    "end": {
-    "byte": 1405,
+    "byte": 2048,
     "col": 6,
-    "line": 50
+    "line": 65
    },
    "heads": [],
    "idents": [
     {
-     "end": 1405,
+     "end": 2048,
      "name": "CC",
      "role": "scope",
-     "start": 1403
+     "start": 2046
     }
    ],
    "ids": [],
@@ -2437,9 +3750,9 @@
    "sig_insts": [],
    "sig_used_keys": [],
    "start": {
-    "byte": 1399,
+    "byte": 2042,
     "col": 0,
-    "line": 50
+    "line": 65
    },
    "used_keys": []
   },
@@ -2454,9 +3767,9 @@
    "declares": [],
    "declares_kinds": [],
    "end": {
-    "byte": 1406,
+    "byte": 2049,
     "col": 0,
-    "line": 51
+    "line": 66
    },
    "heads": [],
    "idents": [],
@@ -2472,9 +3785,9 @@
    "sig_insts": [],
    "sig_used_keys": [],
    "start": {
-    "byte": 1406,
+    "byte": 2049,
     "col": 0,
-    "line": 51
+    "line": 66
    },
    "used_keys": []
   }
@@ -2523,6 +3836,34 @@
     "line": 27
    },
    "text": "`idx'._proof_1` refers to an auto-generated auxiliary declaration. These are not stable across refactors; consider using a different approach.\n\nNote: This linter can be disabled with `set_option linter.auxLemma false`"
+  },
+  {
+   "end": {
+    "byte": 1248,
+    "col": 50,
+    "line": 36
+   },
+   "severity": "warning",
+   "start": {
+    "byte": 1241,
+    "col": 43,
+    "line": 36
+   },
+   "text": "`to_additive` determined that `(relevant_arg := 1)` is the right option for `junk_eq'`, rather than `(relevant_arg := _)`.\nYou may remove the option.\n\nNote: This linter can be disabled with `set_option linter.translateRelevantArg false`"
+  },
+  {
+   "end": {
+    "byte": 1712,
+    "col": 30,
+    "line": 56
+   },
+   "severity": "warning",
+   "start": {
+    "byte": 1699,
+    "col": 17,
+    "line": 56
+   },
+   "text": "`low'._proof_1` refers to an auto-generated auxiliary declaration. These are not stable across refactors; consider using a different approach.\n\nNote: This linter can be disabled with `set_option linter.auxLemma false`"
   }
  ],
  "mode": "elaborate"

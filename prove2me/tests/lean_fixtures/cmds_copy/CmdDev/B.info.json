@@ -11,17 +11,17 @@
    "declares": [],
    "declares_kinds": [],
    "end": {
-    "byte": 29,
+    "byte": 65,
     "col": 12,
-    "line": 3
+    "line": 4
    },
    "heads": [],
    "idents": [
     {
-     "end": 29,
+     "end": 65,
      "name": "CC",
      "role": "scope",
-     "start": 27
+     "start": 63
     }
    ],
    "ids": [],
@@ -36,9 +36,9 @@
    "sig_insts": [],
    "sig_used_keys": [],
    "start": {
-    "byte": 17,
+    "byte": 53,
     "col": 0,
-    "line": 3
+    "line": 4
    },
    "used_keys": []
   },
@@ -64,72 +64,72 @@
    ],
    "declares_kinds": [],
    "end": {
-    "byte": 72,
+    "byte": 108,
     "col": 41,
-    "line": 5
+    "line": 6
    },
    "heads": [],
    "idents": [
     {
-     "end": 40,
+     "end": 76,
      "name": "eight",
      "role": "decl",
-     "start": 35
+     "start": 71
     },
     {
-     "end": 43,
+     "end": 79,
      "name": "a",
      "role": "binder",
-     "start": 42
+     "start": 78
     },
     {
-     "end": 49,
+     "end": 85,
      "name": "Nat",
      "role": "ref",
-     "start": 46
+     "start": 82
     },
     {
-     "end": 56,
+     "end": 92,
      "name": "Nat",
      "role": "ref",
-     "start": 53
+     "start": 89
     },
     {
-     "end": 64,
+     "end": 100,
      "name": "quad",
      "role": "ref",
-     "start": 60
+     "start": 96
     },
     {
-     "end": 66,
+     "end": 102,
      "name": "[anonymous]",
      "role": "ref",
-     "start": 66
+     "start": 102
     },
     {
-     "end": 69,
+     "end": 105,
      "name": "dbl",
      "role": "ref",
-     "start": 66
+     "start": 102
     },
     {
-     "end": 71,
+     "end": 107,
      "name": "a",
      "role": "ref",
-     "start": 70
+     "start": 106
     }
    ],
    "ids": [
     {
      "end": {
-      "byte": 40,
+      "byte": 76,
       "col": 9,
-      "line": 5
+      "line": 6
      },
      "start": {
-      "byte": 35,
+      "byte": 71,
       "col": 4,
-      "line": 5
+      "line": 6
      }
     }
    ],
@@ -146,61 +146,61 @@
    "opens": [],
    "resolved": [
     [
-     35,
-     40,
+     71,
+     76,
      "CC.eight",
      "b"
     ],
     [
-     35,
-     40,
+     71,
+     76,
      "",
      "b"
     ],
     [
-     42,
-     43,
+     78,
+     79,
      "",
      "b"
     ],
     [
-     46,
-     49,
+     82,
+     85,
      "Nat"
     ],
     [
-     53,
-     56,
+     89,
+     92,
      "Nat"
     ],
     [
-     60,
-     64,
+     96,
+     100,
      "CC.quad"
     ],
     [
-     66,
-     69,
+     102,
+     105,
      "CC.dbl"
     ],
     [
-     70,
-     71,
+     106,
+     107,
      ""
     ]
    ],
    "sig_insts": [],
    "sig_used_keys": [],
    "start": {
-    "byte": 31,
+    "byte": 67,
     "col": 0,
-    "line": 5
+    "line": 6
    },
    "used_keys": [],
    "value_start": {
-    "byte": 57,
+    "byte": 93,
     "col": 26,
-    "line": 5
+    "line": 6
    }
   },
   {
@@ -225,114 +225,114 @@
    ],
    "declares_kinds": [],
    "end": {
-    "byte": 150,
+    "byte": 186,
     "col": 77,
-    "line": 6
+    "line": 7
    },
    "heads": [],
    "idents": [
     {
-     "end": 89,
+     "end": 125,
      "name": "eight_eq",
      "role": "decl",
-     "start": 81
+     "start": 117
     },
     {
-     "end": 92,
+     "end": 128,
      "name": "a",
      "role": "binder",
-     "start": 91
-    },
-    {
-     "end": 98,
-     "name": "Nat",
-     "role": "ref",
-     "start": 95
-    },
-    {
-     "end": 107,
-     "name": "eight",
-     "role": "ref",
-     "start": 102
-    },
-    {
-     "end": 109,
-     "name": "a",
-     "role": "ref",
-     "start": 108
-    },
-    {
-     "end": 115,
-     "name": "dbl",
-     "role": "ref",
-     "start": 112
-    },
-    {
-     "end": 117,
-     "name": "a",
-     "role": "ref",
-     "start": 116
-    },
-    {
-     "end": 123,
-     "name": "dbl",
-     "role": "ref",
-     "start": 120
-    },
-    {
-     "end": 125,
-     "name": "a",
-     "role": "ref",
-     "start": 124
-    },
-    {
-     "end": 129,
-     "name": "[anonymous]",
-     "role": "ref",
-     "start": 129
-    },
-    {
-     "end": 132,
-     "name": "dbl",
-     "role": "ref",
-     "start": 129
+     "start": 127
     },
     {
      "end": 134,
-     "name": "a",
+     "name": "Nat",
      "role": "ref",
-     "start": 133
+     "start": 131
     },
     {
-     "end": 140,
+     "end": 143,
+     "name": "eight",
+     "role": "ref",
+     "start": 138
+    },
+    {
+     "end": 145,
+     "name": "a",
+     "role": "ref",
+     "start": 144
+    },
+    {
+     "end": 151,
      "name": "dbl",
      "role": "ref",
-     "start": 137
+     "start": 148
     },
     {
-     "end": 142,
+     "end": 153,
      "name": "a",
      "role": "ref",
-     "start": 141
+     "start": 152
     },
     {
-     "end": 150,
+     "end": 159,
+     "name": "dbl",
+     "role": "ref",
+     "start": 156
+    },
+    {
+     "end": 161,
+     "name": "a",
+     "role": "ref",
+     "start": 160
+    },
+    {
+     "end": 165,
+     "name": "[anonymous]",
+     "role": "ref",
+     "start": 165
+    },
+    {
+     "end": 168,
+     "name": "dbl",
+     "role": "ref",
+     "start": 165
+    },
+    {
+     "end": 170,
+     "name": "a",
+     "role": "ref",
+     "start": 169
+    },
+    {
+     "end": 176,
+     "name": "dbl",
+     "role": "ref",
+     "start": 173
+    },
+    {
+     "end": 178,
+     "name": "a",
+     "role": "ref",
+     "start": 177
+    },
+    {
+     "end": 186,
      "name": "rfl",
      "role": "ref",
-     "start": 147
+     "start": 183
     }
    ],
    "ids": [
     {
      "end": {
-      "byte": 89,
+      "byte": 125,
       "col": 16,
-      "line": 6
+      "line": 7
      },
      "start": {
-      "byte": 81,
+      "byte": 117,
       "col": 8,
-      "line": 6
+      "line": 7
      }
     }
    ],
@@ -351,96 +351,96 @@
    "opens": [],
    "resolved": [
     [
-     81,
-     89,
+     117,
+     125,
      "CC.eight_eq",
      "b"
     ],
     [
-     81,
-     89,
+     117,
+     125,
      "",
      "b"
     ],
     [
-     91,
-     92,
+     127,
+     128,
      "",
      "b"
     ],
     [
-     95,
-     98,
+     131,
+     134,
      "Nat"
     ],
     [
-     102,
-     107,
+     138,
+     143,
      "CC.eight"
     ],
     [
-     108,
-     109,
+     144,
+     145,
      ""
     ],
     [
-     112,
-     115,
+     148,
+     151,
      "CC.dbl"
     ],
     [
-     116,
-     117,
+     152,
+     153,
      ""
     ],
     [
-     120,
-     123,
+     156,
+     159,
      "CC.dbl"
     ],
     [
-     124,
-     125,
+     160,
+     161,
      ""
     ],
     [
-     129,
-     132,
+     165,
+     168,
      "CC.dbl"
     ],
     [
-     133,
-     134,
+     169,
+     170,
      ""
     ],
     [
-     137,
-     140,
+     173,
+     176,
      "CC.dbl"
     ],
     [
-     141,
-     142,
+     177,
+     178,
      ""
     ],
     [
-     147,
-     150,
+     183,
+     186,
      "rfl"
     ]
    ],
    "sig_insts": [],
    "sig_used_keys": [],
    "start": {
-    "byte": 73,
+    "byte": 109,
     "col": 0,
-    "line": 6
+    "line": 7
    },
    "used_keys": [],
    "value_start": {
-    "byte": 144,
+    "byte": 180,
     "col": 71,
-    "line": 6
+    "line": 7
    }
   },
   {
@@ -465,36 +465,36 @@
    ],
    "declares_kinds": [],
    "end": {
-    "byte": 189,
+    "byte": 225,
     "col": 38,
-    "line": 7
+    "line": 8
    },
    "heads": [],
    "idents": [
     {
-     "end": 166,
+     "end": 202,
      "name": "dbl_two",
      "role": "decl",
-     "start": 159
+     "start": 195
     },
     {
-     "end": 172,
+     "end": 208,
      "name": "dbl",
      "role": "ref",
-     "start": 169
+     "start": 205
     }
    ],
    "ids": [
     {
      "end": {
-      "byte": 166,
+      "byte": 202,
       "col": 15,
-      "line": 7
+      "line": 8
      },
      "start": {
-      "byte": 159,
+      "byte": 195,
       "col": 8,
-      "line": 7
+      "line": 8
      }
     }
    ],
@@ -512,35 +512,35 @@
    "opens": [],
    "resolved": [
     [
-     159,
-     166,
+     195,
+     202,
      "",
      "b"
     ],
     [
-     159,
-     166,
+     195,
+     202,
      "CC.dbl_two",
      "b"
     ],
     [
-     169,
-     172,
+     205,
+     208,
      "CC.dbl"
     ]
    ],
    "sig_insts": [],
    "sig_used_keys": [],
    "start": {
-    "byte": 151,
+    "byte": 187,
     "col": 0,
-    "line": 7
+    "line": 8
    },
    "used_keys": [],
    "value_start": {
-    "byte": 179,
+    "byte": 215,
     "col": 28,
-    "line": 7
+    "line": 8
    }
   },
   {
@@ -565,84 +565,84 @@
    ],
    "declares_kinds": [],
    "end": {
-    "byte": 259,
+    "byte": 295,
     "col": 69,
-    "line": 8
+    "line": 9
    },
    "heads": [],
    "idents": [
     {
-     "end": 205,
+     "end": 241,
      "name": "idx_snd",
      "role": "decl",
-     "start": 198
+     "start": 234
     },
     {
-     "end": 208,
+     "end": 244,
      "name": "a",
      "role": "binder",
-     "start": 207
+     "start": 243
     },
     {
-     "end": 214,
+     "end": 250,
      "name": "Nat",
-     "role": "ref",
-     "start": 211
-    },
-    {
-     "end": 219,
-     "name": "[anonymous]",
-     "role": "ref",
-     "start": 219
-    },
-    {
-     "end": 222,
-     "name": "idx",
-     "role": "ref",
-     "start": 219
-    },
-    {
-     "end": 239,
-     "name": "Nat.one_lt_two",
-     "role": "ref",
-     "start": 225
-    },
-    {
-     "end": 241,
-     "name": "a",
-     "role": "ref",
-     "start": 240
-    },
-    {
-     "end": 248,
-     "name": "a",
      "role": "ref",
      "start": 247
     },
     {
-     "end": 252,
-     "name": "a",
+     "end": 255,
+     "name": "[anonymous]",
      "role": "ref",
-     "start": 251
+     "start": 255
     },
     {
-     "end": 259,
+     "end": 258,
+     "name": "idx",
+     "role": "ref",
+     "start": 255
+    },
+    {
+     "end": 275,
+     "name": "Nat.one_lt_two",
+     "role": "ref",
+     "start": 261
+    },
+    {
+     "end": 277,
+     "name": "a",
+     "role": "ref",
+     "start": 276
+    },
+    {
+     "end": 284,
+     "name": "a",
+     "role": "ref",
+     "start": 283
+    },
+    {
+     "end": 288,
+     "name": "a",
+     "role": "ref",
+     "start": 287
+    },
+    {
+     "end": 295,
      "name": "rfl",
      "role": "ref",
-     "start": 256
+     "start": 292
     }
    ],
    "ids": [
     {
      "end": {
-      "byte": 205,
+      "byte": 241,
       "col": 15,
-      "line": 8
+      "line": 9
      },
      "start": {
-      "byte": 198,
+      "byte": 234,
       "col": 8,
-      "line": 8
+      "line": 9
      }
     }
    ],
@@ -662,71 +662,71 @@
    "opens": [],
    "resolved": [
     [
-     198,
-     205,
+     234,
+     241,
      "CC.idx_snd",
      "b"
     ],
     [
-     198,
-     205,
-     "",
-     "b"
-    ],
-    [
-     207,
-     208,
-     "",
-     "b"
-    ],
-    [
-     211,
-     214,
-     "Nat"
-    ],
-    [
-     219,
-     222,
-     "CC.idx"
-    ],
-    [
-     225,
-     239,
-     "Nat.one_lt_two"
-    ],
-    [
-     240,
+     234,
      241,
-     ""
+     "",
+     "b"
+    ],
+    [
+     243,
+     244,
+     "",
+     "b"
     ],
     [
      247,
-     248,
+     250,
+     "Nat"
+    ],
+    [
+     255,
+     258,
+     "CC.idx"
+    ],
+    [
+     261,
+     275,
+     "Nat.one_lt_two"
+    ],
+    [
+     276,
+     277,
      ""
     ],
     [
-     251,
-     252,
+     283,
+     284,
      ""
     ],
     [
-     256,
-     259,
+     287,
+     288,
+     ""
+    ],
+    [
+     292,
+     295,
      "rfl"
     ]
    ],
    "sig_insts": [],
    "sig_used_keys": [],
    "start": {
-    "byte": 190,
+    "byte": 226,
     "col": 0,
-    "line": 8
+    "line": 9
    },
    "used_keys": [],
    "value_start": {
-    "byte": 253,
+    "byte": 289,
     "col": 63,
-    "line": 8
+    "line": 9
    }
   },
   {
@@ -751,96 +751,96 @@
    ],
    "declares_kinds": [],
    "end": {
-    "byte": 321,
+    "byte": 357,
     "col": 61,
-    "line": 9
+    "line": 10
    },
    "heads": [],
    "idents": [
     {
-     "end": 274,
+     "end": 310,
      "name": "six_eq",
      "role": "decl",
-     "start": 268
-    },
-    {
-     "end": 277,
-     "name": "a",
-     "role": "binder",
-     "start": 276
-    },
-    {
-     "end": 283,
-     "name": "Nat",
-     "role": "ref",
-     "start": 280
-    },
-    {
-     "end": 290,
-     "name": "six",
-     "role": "ref",
-     "start": 287
-    },
-    {
-     "end": 292,
-     "name": "a",
-     "role": "ref",
-     "start": 291
-    },
-    {
-     "end": 298,
-     "name": "dbl",
-     "role": "ref",
-     "start": 295
-    },
-    {
-     "end": 300,
-     "name": "[anonymous]",
-     "role": "ref",
-     "start": 300
-    },
-    {
-     "end": 303,
-     "name": "dbl",
-     "role": "ref",
-     "start": 300
-    },
-    {
-     "end": 305,
-     "name": "a",
-     "role": "ref",
      "start": 304
     },
     {
-     "end": 312,
-     "name": "dbl",
-     "role": "ref",
-     "start": 309
+     "end": 313,
+     "name": "a",
+     "role": "binder",
+     "start": 312
     },
     {
-     "end": 314,
+     "end": 319,
+     "name": "Nat",
+     "role": "ref",
+     "start": 316
+    },
+    {
+     "end": 326,
+     "name": "six",
+     "role": "ref",
+     "start": 323
+    },
+    {
+     "end": 328,
      "name": "a",
      "role": "ref",
-     "start": 313
+     "start": 327
     },
     {
-     "end": 321,
+     "end": 334,
+     "name": "dbl",
+     "role": "ref",
+     "start": 331
+    },
+    {
+     "end": 336,
+     "name": "[anonymous]",
+     "role": "ref",
+     "start": 336
+    },
+    {
+     "end": 339,
+     "name": "dbl",
+     "role": "ref",
+     "start": 336
+    },
+    {
+     "end": 341,
+     "name": "a",
+     "role": "ref",
+     "start": 340
+    },
+    {
+     "end": 348,
+     "name": "dbl",
+     "role": "ref",
+     "start": 345
+    },
+    {
+     "end": 350,
+     "name": "a",
+     "role": "ref",
+     "start": 349
+    },
+    {
+     "end": 357,
      "name": "rfl",
      "role": "ref",
-     "start": 318
+     "start": 354
     }
    ],
    "ids": [
     {
      "end": {
-      "byte": 274,
+      "byte": 310,
       "col": 14,
-      "line": 9
+      "line": 10
      },
      "start": {
-      "byte": 268,
+      "byte": 304,
       "col": 8,
-      "line": 9
+      "line": 10
      }
     }
    ],
@@ -859,81 +859,81 @@
    "opens": [],
    "resolved": [
     [
-     268,
-     274,
+     304,
+     310,
      "CC.six_eq",
      "b"
     ],
     [
-     268,
-     274,
+     304,
+     310,
      "",
      "b"
     ],
     [
-     276,
-     277,
+     312,
+     313,
      "",
      "b"
     ],
     [
-     280,
-     283,
+     316,
+     319,
      "Nat"
     ],
     [
-     287,
-     290,
+     323,
+     326,
      "CC.six"
     ],
     [
-     291,
-     292,
+     327,
+     328,
      ""
     ],
     [
-     295,
-     298,
+     331,
+     334,
      "CC.dbl"
     ],
     [
-     300,
-     303,
+     336,
+     339,
      "CC.dbl"
     ],
     [
-     304,
-     305,
+     340,
+     341,
      ""
     ],
     [
-     309,
-     312,
+     345,
+     348,
      "CC.dbl"
     ],
     [
-     313,
-     314,
+     349,
+     350,
      ""
     ],
     [
-     318,
-     321,
+     354,
+     357,
      "rfl"
     ]
    ],
    "sig_insts": [],
    "sig_used_keys": [],
    "start": {
-    "byte": 260,
+    "byte": 296,
     "col": 0,
-    "line": 9
+    "line": 10
    },
    "used_keys": [],
    "value_start": {
-    "byte": 315,
+    "byte": 351,
     "col": 55,
-    "line": 9
+    "line": 10
    }
   },
   {
@@ -958,114 +958,114 @@
    ],
    "declares_kinds": [],
    "end": {
-    "byte": 397,
+    "byte": 433,
     "col": 75,
-    "line": 10
+    "line": 11
    },
    "heads": [],
    "idents": [
     {
-     "end": 334,
+     "end": 370,
      "name": "p_eq",
      "role": "decl",
-     "start": 330
-    },
-    {
-     "end": 337,
-     "name": "p",
-     "role": "binder",
-     "start": 336
-    },
-    {
-     "end": 339,
-     "name": "q",
-     "role": "binder",
-     "start": 338
-    },
-    {
-     "end": 343,
-     "name": "P",
-     "role": "ref",
-     "start": 342
-    },
-    {
-     "end": 347,
-     "name": "h",
-     "role": "binder",
-     "start": 346
-    },
-    {
-     "end": 353,
-     "name": "p.x",
-     "role": "ref",
-     "start": 350
-    },
-    {
-     "end": 359,
-     "name": "q.x",
-     "role": "ref",
-     "start": 356
-    },
-    {
-     "end": 363,
-     "name": "k",
-     "role": "binder",
-     "start": 362
-    },
-    {
-     "end": 369,
-     "name": "p.y",
-     "role": "ref",
      "start": 366
     },
     {
-     "end": 375,
-     "name": "q.y",
-     "role": "ref",
+     "end": 373,
+     "name": "p",
+     "role": "binder",
      "start": 372
     },
     {
-     "end": 380,
-     "name": "p",
-     "role": "ref",
-     "start": 379
-    },
-    {
-     "end": 384,
+     "end": 375,
      "name": "q",
-     "role": "ref",
-     "start": 383
+     "role": "binder",
+     "start": 374
     },
     {
-     "end": 393,
-     "name": "P.ext",
+     "end": 379,
+     "name": "P",
      "role": "ref",
-     "start": 388
+     "start": 378
+    },
+    {
+     "end": 383,
+     "name": "h",
+     "role": "binder",
+     "start": 382
+    },
+    {
+     "end": 389,
+     "name": "p.x",
+     "role": "ref",
+     "start": 386
     },
     {
      "end": 395,
-     "name": "h",
+     "name": "q.x",
      "role": "ref",
-     "start": 394
+     "start": 392
     },
     {
-     "end": 397,
+     "end": 399,
+     "name": "k",
+     "role": "binder",
+     "start": 398
+    },
+    {
+     "end": 405,
+     "name": "p.y",
+     "role": "ref",
+     "start": 402
+    },
+    {
+     "end": 411,
+     "name": "q.y",
+     "role": "ref",
+     "start": 408
+    },
+    {
+     "end": 416,
+     "name": "p",
+     "role": "ref",
+     "start": 415
+    },
+    {
+     "end": 420,
+     "name": "q",
+     "role": "ref",
+     "start": 419
+    },
+    {
+     "end": 429,
+     "name": "P.ext",
+     "role": "ref",
+     "start": 424
+    },
+    {
+     "end": 431,
+     "name": "h",
+     "role": "ref",
+     "start": 430
+    },
+    {
+     "end": 433,
      "name": "k",
      "role": "ref",
-     "start": 396
+     "start": 432
     }
    ],
    "ids": [
     {
      "end": {
-      "byte": 334,
+      "byte": 370,
       "col": 12,
-      "line": 10
+      "line": 11
      },
      "start": {
-      "byte": 330,
+      "byte": 366,
       "col": 8,
-      "line": 10
+      "line": 11
      }
     }
    ],
@@ -1080,144 +1080,144 @@
    "opens": [],
    "resolved": [
     [
-     330,
-     334,
+     366,
+     370,
      "CC.p_eq",
      "b"
     ],
     [
-     330,
-     334,
-     "",
-     "b"
-    ],
-    [
-     336,
-     337,
-     "",
-     "b"
-    ],
-    [
-     338,
-     339,
-     "",
-     "b"
-    ],
-    [
-     342,
-     343,
-     "CC.P"
-    ],
-    [
-     346,
-     347,
-     "",
-     "b"
-    ],
-    [
-     350,
-     351,
-     ""
-    ],
-    [
-     350,
-     353,
-     "CC.P.x"
-    ],
-    [
-     352,
-     353,
-     "CC.P.x"
-    ],
-    [
-     356,
-     357,
-     ""
-    ],
-    [
-     356,
-     359,
-     "CC.P.x"
-    ],
-    [
-     358,
-     359,
-     "CC.P.x"
-    ],
-    [
-     362,
-     363,
-     "",
-     "b"
-    ],
-    [
      366,
-     367,
-     ""
-    ],
-    [
-     366,
-     369,
-     "CC.P.y"
-    ],
-    [
-     368,
-     369,
-     "CC.P.y"
+     370,
+     "",
+     "b"
     ],
     [
      372,
      373,
-     ""
-    ],
-    [
-     372,
-     375,
-     "CC.P.y"
+     "",
+     "b"
     ],
     [
      374,
      375,
-     "CC.P.y"
+     "",
+     "b"
     ],
     [
+     378,
      379,
-     380,
+     "CC.P"
+    ],
+    [
+     382,
+     383,
+     "",
+     "b"
+    ],
+    [
+     386,
+     387,
      ""
     ],
     [
-     383,
-     384,
-     ""
+     386,
+     389,
+     "CC.P.x"
     ],
     [
      388,
+     389,
+     "CC.P.x"
+    ],
+    [
+     392,
      393,
-     "CC.P.ext"
+     ""
+    ],
+    [
+     392,
+     395,
+     "CC.P.x"
     ],
     [
      394,
      395,
+     "CC.P.x"
+    ],
+    [
+     398,
+     399,
+     "",
+     "b"
+    ],
+    [
+     402,
+     403,
      ""
     ],
     [
-     396,
-     397,
+     402,
+     405,
+     "CC.P.y"
+    ],
+    [
+     404,
+     405,
+     "CC.P.y"
+    ],
+    [
+     408,
+     409,
+     ""
+    ],
+    [
+     408,
+     411,
+     "CC.P.y"
+    ],
+    [
+     410,
+     411,
+     "CC.P.y"
+    ],
+    [
+     415,
+     416,
+     ""
+    ],
+    [
+     419,
+     420,
+     ""
+    ],
+    [
+     424,
+     429,
+     "CC.P.ext"
+    ],
+    [
+     430,
+     431,
+     ""
+    ],
+    [
+     432,
+     433,
      ""
     ]
    ],
    "sig_insts": [],
    "sig_used_keys": [],
    "start": {
-    "byte": 322,
+    "byte": 358,
     "col": 0,
-    "line": 10
+    "line": 11
    },
    "used_keys": [],
    "value_start": {
-    "byte": 385,
+    "byte": 421,
     "col": 63,
-    "line": 10
+    "line": 11
    }
   },
   {
@@ -1242,78 +1242,78 @@
    ],
    "declares_kinds": [],
    "end": {
-    "byte": 456,
+    "byte": 492,
     "col": 56,
-    "line": 11
+    "line": 12
    },
    "heads": [],
    "idents": [
     {
-     "end": 411,
+     "end": 447,
      "name": "q_iff",
      "role": "decl",
-     "start": 406
+     "start": 442
     },
     {
-     "end": 414,
+     "end": 450,
      "name": "p",
      "role": "binder",
-     "start": 413
+     "start": 449
     },
     {
-     "end": 416,
+     "end": 452,
      "name": "q",
      "role": "binder",
-     "start": 415
-    },
-    {
-     "end": 420,
-     "name": "Q",
-     "role": "ref",
-     "start": 419
-    },
-    {
-     "end": 425,
-     "name": "p",
-     "role": "ref",
-     "start": 424
-    },
-    {
-     "end": 429,
-     "name": "q",
-     "role": "ref",
-     "start": 428
-    },
-    {
-     "end": 437,
-     "name": "p.x",
-     "role": "ref",
-     "start": 434
-    },
-    {
-     "end": 443,
-     "name": "q.x",
-     "role": "ref",
-     "start": 440
+     "start": 451
     },
     {
      "end": 456,
+     "name": "Q",
+     "role": "ref",
+     "start": 455
+    },
+    {
+     "end": 461,
+     "name": "p",
+     "role": "ref",
+     "start": 460
+    },
+    {
+     "end": 465,
+     "name": "q",
+     "role": "ref",
+     "start": 464
+    },
+    {
+     "end": 473,
+     "name": "p.x",
+     "role": "ref",
+     "start": 470
+    },
+    {
+     "end": 479,
+     "name": "q.x",
+     "role": "ref",
+     "start": 476
+    },
+    {
+     "end": 492,
      "name": "Q.ext_iff",
      "role": "ref",
-     "start": 447
+     "start": 483
     }
    ],
    "ids": [
     {
      "end": {
-      "byte": 411,
+      "byte": 447,
       "col": 13,
-      "line": 11
+      "line": 12
      },
      "start": {
-      "byte": 406,
+      "byte": 442,
       "col": 8,
-      "line": 11
+      "line": 12
      }
     }
    ],
@@ -1328,92 +1328,92 @@
    "opens": [],
    "resolved": [
     [
-     406,
-     411,
+     442,
+     447,
      "CC.q_iff",
      "b"
     ],
     [
-     406,
-     411,
+     442,
+     447,
      "",
      "b"
     ],
     [
-     413,
-     414,
+     449,
+     450,
      "",
      "b"
     ],
     [
-     415,
-     416,
+     451,
+     452,
      "",
      "b"
     ],
     [
-     419,
-     420,
+     455,
+     456,
      "CC.Q"
     ],
     [
-     424,
-     425,
+     460,
+     461,
      ""
     ],
     [
-     428,
-     429,
+     464,
+     465,
      ""
     ],
     [
-     434,
-     435,
+     470,
+     471,
      ""
     ],
     [
-     434,
-     437,
+     470,
+     473,
      "CC.Q.x"
     ],
     [
-     436,
-     437,
+     472,
+     473,
      "CC.Q.x"
     ],
     [
-     440,
-     441,
+     476,
+     477,
      ""
     ],
     [
-     440,
-     443,
+     476,
+     479,
      "CC.Q.x"
     ],
     [
-     442,
-     443,
+     478,
+     479,
      "CC.Q.x"
     ],
     [
-     447,
-     456,
+     483,
+     492,
      "CC.Q.ext_iff"
     ]
    ],
    "sig_insts": [],
    "sig_used_keys": [],
    "start": {
-    "byte": 398,
+    "byte": 434,
     "col": 0,
-    "line": 11
+    "line": 12
    },
    "used_keys": [],
    "value_start": {
-    "byte": 444,
+    "byte": 480,
     "col": 44,
-    "line": 11
+    "line": 12
    }
   },
   {
@@ -1438,66 +1438,66 @@
    ],
    "declares_kinds": [],
    "end": {
-    "byte": 508,
+    "byte": 544,
     "col": 51,
-    "line": 12
+    "line": 13
    },
    "heads": [],
    "idents": [
     {
-     "end": 473,
+     "end": 509,
      "name": "plain_eq",
      "role": "decl",
-     "start": 465
+     "start": 501
     },
     {
-     "end": 476,
+     "end": 512,
      "name": "a",
      "role": "binder",
-     "start": 475
+     "start": 511
     },
     {
-     "end": 482,
+     "end": 518,
      "name": "Nat",
      "role": "ref",
-     "start": 479
+     "start": 515
     },
     {
-     "end": 491,
+     "end": 527,
      "name": "plain",
      "role": "ref",
-     "start": 486
+     "start": 522
     },
     {
-     "end": 493,
+     "end": 529,
      "name": "a",
      "role": "ref",
-     "start": 492
+     "start": 528
     },
     {
-     "end": 497,
+     "end": 533,
      "name": "a",
      "role": "ref",
-     "start": 496
+     "start": 532
     },
     {
-     "end": 508,
+     "end": 544,
      "name": "rfl",
      "role": "ref",
-     "start": 505
+     "start": 541
     }
    ],
    "ids": [
     {
      "end": {
-      "byte": 473,
+      "byte": 509,
       "col": 16,
-      "line": 12
+      "line": 13
      },
      "start": {
-      "byte": 465,
+      "byte": 501,
       "col": 8,
-      "line": 12
+      "line": 13
      }
     }
    ],
@@ -1517,61 +1517,61 @@
    "opens": [],
    "resolved": [
     [
-     465,
-     473,
+     501,
+     509,
      "CC.plain_eq",
      "b"
     ],
     [
-     465,
-     473,
+     501,
+     509,
      "",
      "b"
     ],
     [
-     475,
-     476,
+     511,
+     512,
      "",
      "b"
     ],
     [
-     479,
-     482,
+     515,
+     518,
      "Nat"
     ],
     [
-     486,
-     491,
+     522,
+     527,
      "CC.plain"
     ],
     [
-     492,
-     493,
+     528,
+     529,
      ""
     ],
     [
-     496,
-     497,
+     532,
+     533,
      ""
     ],
     [
-     505,
-     508,
+     541,
+     544,
      "rfl"
     ]
    ],
    "sig_insts": [],
    "sig_used_keys": [],
    "start": {
-    "byte": 457,
+    "byte": 493,
     "col": 0,
-    "line": 12
+    "line": 13
    },
    "used_keys": [],
    "value_start": {
-    "byte": 502,
+    "byte": 538,
     "col": 45,
-    "line": 12
+    "line": 13
    }
   },
   {
@@ -1589,17 +1589,974 @@
    "declares": [],
    "declares_kinds": [],
    "end": {
-    "byte": 516,
-    "col": 6,
-    "line": 14
+    "byte": 580,
+    "col": 34,
+    "line": 15
    },
    "heads": [],
    "idents": [
     {
-     "end": 516,
+     "end": 566,
+     "name": "junk_eq",
+     "role": "ref",
+     "start": 559
+    },
+    {
+     "end": 580,
+     "name": "CmdDev.A",
+     "role": "ref",
+     "start": 572
+    }
+   ],
+   "ids": [],
+   "inst_keys": [],
+   "insts": [],
+   "kind": "Lean.Elab.Command.openPrivate",
+   "kinds_used": [],
+   "names": [],
+   "namespace": "CC",
+   "opens": [],
+   "resolved": [
+    [
+     559,
+     566,
+     "_private.CmdDev.A.0.CC.junk_eq"
+    ]
+   ],
+   "sig_insts": [],
+   "sig_used_keys": [],
+   "start": {
+    "byte": 546,
+    "col": 0,
+    "line": 15
+   },
+   "used_keys": []
+  },
+  {
+   "attrs": [],
+   "context": [
+    {
+     "cmds": [],
+     "opener": null
+    },
+    {
+     "cmds": [],
+     "opener": 0
+    }
+   ],
+   "decl_kind": "Lean.Parser.Command.theorem",
+   "declares": [
+    [
+     "CC.junk_use",
+     "",
+     []
+    ]
+   ],
+   "declares_kinds": [],
+   "end": {
+    "byte": 669,
+    "col": 88,
+    "line": 16
+   },
+   "heads": [],
+   "idents": [
+    {
+     "end": 597,
+     "name": "junk_use",
+     "role": "decl",
+     "start": 589
+    },
+    {
+     "end": 600,
+     "name": "a",
+     "role": "binder",
+     "start": 599
+    },
+    {
+     "end": 606,
+     "name": "Nat",
+     "role": "ref",
+     "start": 603
+    },
+    {
+     "end": 613,
+     "name": "dbl",
+     "role": "ref",
+     "start": 610
+    },
+    {
+     "end": 615,
+     "name": "a",
+     "role": "ref",
+     "start": 614
+    },
+    {
+     "end": 619,
+     "name": "a",
+     "role": "ref",
+     "start": 618
+    },
+    {
+     "end": 625,
+     "name": "dbl",
+     "role": "ref",
+     "start": 622
+    },
+    {
+     "end": 627,
+     "name": "a",
+     "role": "ref",
+     "start": 626
+    },
+    {
+     "end": 631,
+     "name": "a",
+     "role": "ref",
+     "start": 630
+    },
+    {
+     "end": 636,
+     "name": "[anonymous]",
+     "role": "ref",
+     "start": 636
+    },
+    {
+     "end": 643,
+     "name": "junk_eq",
+     "role": "ref",
+     "start": 636
+    },
+    {
+     "end": 645,
+     "name": "a",
+     "role": "ref",
+     "start": 644
+    },
+    {
+     "end": 652,
+     "name": "trans",
+     "role": "ref",
+     "start": 647
+    },
+    {
+     "end": 654,
+     "name": "[anonymous]",
+     "role": "ref",
+     "start": 654
+    },
+    {
+     "end": 661,
+     "name": "junk_eq",
+     "role": "ref",
+     "start": 654
+    },
+    {
+     "end": 663,
+     "name": "a",
+     "role": "ref",
+     "start": 662
+    },
+    {
+     "end": 669,
+     "name": "symm",
+     "role": "ref",
+     "start": 665
+    }
+   ],
+   "ids": [
+    {
+     "end": {
+      "byte": 597,
+      "col": 16,
+      "line": 16
+     },
+     "start": {
+      "byte": 589,
+      "col": 8,
+      "line": 16
+     }
+    }
+   ],
+   "inst_keys": [
+    "Add Nat",
+    "HAdd",
+    "HAdd Nat Nat Nat"
+   ],
+   "insts": [],
+   "kind": "Lean.Parser.Command.declaration",
+   "kinds_used": [],
+   "names": [
+    "CC.junk_use"
+   ],
+   "namespace": "CC",
+   "opens": [
+    {
+     "decl": "_private.CmdDev.A.0.CC.junk_eq",
+     "id": "junk_eq"
+    }
+   ],
+   "resolved": [
+    [
+     589,
+     597,
+     "CC.junk_use",
+     "b"
+    ],
+    [
+     589,
+     597,
+     "",
+     "b"
+    ],
+    [
+     599,
+     600,
+     "",
+     "b"
+    ],
+    [
+     603,
+     606,
+     "Nat"
+    ],
+    [
+     610,
+     613,
+     "CC.dbl"
+    ],
+    [
+     614,
+     615,
+     ""
+    ],
+    [
+     618,
+     619,
+     ""
+    ],
+    [
+     622,
+     625,
+     "CC.dbl"
+    ],
+    [
+     626,
+     627,
+     ""
+    ],
+    [
+     630,
+     631,
+     ""
+    ],
+    [
+     636,
+     643,
+     "_private.CmdDev.A.0.CC.junk_eq"
+    ],
+    [
+     644,
+     645,
+     ""
+    ],
+    [
+     647,
+     652,
+     "Eq.trans"
+    ],
+    [
+     654,
+     661,
+     "_private.CmdDev.A.0.CC.junk_eq"
+    ],
+    [
+     662,
+     663,
+     ""
+    ],
+    [
+     665,
+     669,
+     "Eq.symm"
+    ]
+   ],
+   "sig_insts": [],
+   "sig_used_keys": [],
+   "start": {
+    "byte": 581,
+    "col": 0,
+    "line": 16
+   },
+   "used_keys": [],
+   "value_start": {
+    "byte": 632,
+    "col": 51,
+    "line": 16
+   }
+  },
+  {
+   "attrs": [],
+   "context": [
+    {
+     "cmds": [],
+     "opener": null
+    },
+    {
+     "cmds": [],
+     "opener": 0
+    }
+   ],
+   "decl_kind": "Lean.Parser.Command.theorem",
+   "declares": [
+    [
+     "CC.pair_use",
+     "",
+     []
+    ]
+   ],
+   "declares_kinds": [],
+   "end": {
+    "byte": 796,
+    "col": 88,
+    "line": 18
+   },
+   "heads": [
+    {
+     "end": 708,
+     "kind": "Lean.Elab.Command.openPrivate",
+     "start": 670
+    }
+   ],
+   "idents": [
+    {
+     "end": 690,
+     "name": "pair_eq",
+     "role": "ref",
+     "start": 683
+    },
+    {
+     "end": 704,
+     "name": "CmdDev.A",
+     "role": "ref",
+     "start": 696
+    },
+    {
+     "end": 724,
+     "name": "pair_use",
+     "role": "decl",
+     "start": 716
+    },
+    {
+     "end": 727,
+     "name": "a",
+     "role": "binder",
+     "start": 726
+    },
+    {
+     "end": 733,
+     "name": "Nat",
+     "role": "ref",
+     "start": 730
+    },
+    {
+     "end": 740,
+     "name": "dbl",
+     "role": "ref",
+     "start": 737
+    },
+    {
+     "end": 742,
+     "name": "a",
+     "role": "ref",
+     "start": 741
+    },
+    {
+     "end": 746,
+     "name": "a",
+     "role": "ref",
+     "start": 745
+    },
+    {
+     "end": 752,
+     "name": "dbl",
+     "role": "ref",
+     "start": 749
+    },
+    {
+     "end": 754,
+     "name": "a",
+     "role": "ref",
+     "start": 753
+    },
+    {
+     "end": 758,
+     "name": "a",
+     "role": "ref",
+     "start": 757
+    },
+    {
+     "end": 763,
+     "name": "[anonymous]",
+     "role": "ref",
+     "start": 763
+    },
+    {
+     "end": 770,
+     "name": "pair_eq",
+     "role": "ref",
+     "start": 763
+    },
+    {
+     "end": 772,
+     "name": "a",
+     "role": "ref",
+     "start": 771
+    },
+    {
+     "end": 784,
+     "name": "symm.trans",
+     "role": "ref",
+     "start": 774
+    },
+    {
+     "end": 786,
+     "name": "[anonymous]",
+     "role": "ref",
+     "start": 786
+    },
+    {
+     "end": 793,
+     "name": "pair_eq",
+     "role": "ref",
+     "start": 786
+    },
+    {
+     "end": 795,
+     "name": "a",
+     "role": "ref",
+     "start": 794
+    }
+   ],
+   "ids": [
+    {
+     "end": {
+      "byte": 724,
+      "col": 16,
+      "line": 18
+     },
+     "start": {
+      "byte": 716,
+      "col": 8,
+      "line": 18
+     }
+    }
+   ],
+   "inner_kind": "Lean.Parser.Command.declaration",
+   "inst_keys": [
+    "Add Nat",
+    "HAdd",
+    "HAdd Nat Nat Nat"
+   ],
+   "insts": [],
+   "kind": "Lean.Parser.Command.in",
+   "kinds_used": [],
+   "names": [
+    "CC.pair_use"
+   ],
+   "namespace": "CC",
+   "opens": [
+    {
+     "decl": "_private.CmdDev.A.0.CC.junk_eq",
+     "id": "junk_eq"
+    }
+   ],
+   "resolved": [
+    [
+     683,
+     690,
+     "_private.CmdDev.A.0.CC.pair_eq"
+    ],
+    [
+     716,
+     724,
+     "",
+     "b"
+    ],
+    [
+     716,
+     724,
+     "CC.pair_use",
+     "b"
+    ],
+    [
+     726,
+     727,
+     "",
+     "b"
+    ],
+    [
+     730,
+     733,
+     "Nat"
+    ],
+    [
+     737,
+     740,
+     "CC.dbl"
+    ],
+    [
+     741,
+     742,
+     ""
+    ],
+    [
+     745,
+     746,
+     ""
+    ],
+    [
+     749,
+     752,
+     "CC.dbl"
+    ],
+    [
+     753,
+     754,
+     ""
+    ],
+    [
+     757,
+     758,
+     ""
+    ],
+    [
+     763,
+     770,
+     "_private.CmdDev.A.0.CC.pair_eq"
+    ],
+    [
+     771,
+     772,
+     ""
+    ],
+    [
+     774,
+     778,
+     "Eq.symm"
+    ],
+    [
+     779,
+     784,
+     "Eq.trans"
+    ],
+    [
+     786,
+     793,
+     "_private.CmdDev.A.0.CC.pair_eq"
+    ],
+    [
+     794,
+     795,
+     ""
+    ]
+   ],
+   "sig_insts": [],
+   "sig_used_keys": [],
+   "start": {
+    "byte": 670,
+    "col": 0,
+    "line": 17
+   },
+   "used_keys": [],
+   "value_start": {
+    "byte": 759,
+    "col": 51,
+    "line": 18
+   }
+  },
+  {
+   "attrs": [],
+   "context": [
+    {
+     "cmds": [],
+     "opener": null
+    },
+    {
+     "cmds": [],
+     "opener": 0
+    }
+   ],
+   "decl_kind": "Lean.Parser.Command.theorem",
+   "declares": [
+    [
+     "CC.low_eq",
+     "",
+     []
+    ]
+   ],
+   "declares_kinds": [],
+   "end": {
+    "byte": 850,
+    "col": 53,
+    "line": 19
+   },
+   "heads": [],
+   "idents": [
+    {
+     "end": 811,
+     "name": "low_eq",
+     "role": "decl",
+     "start": 805
+    },
+    {
+     "end": 814,
+     "name": "n",
+     "role": "binder",
+     "start": 813
+    },
+    {
+     "end": 820,
+     "name": "Nat",
+     "role": "ref",
+     "start": 817
+    },
+    {
+     "end": 825,
+     "name": "[anonymous]",
+     "role": "ref",
+     "start": 825
+    },
+    {
+     "end": 832,
+     "name": "lowUser",
+     "role": "ref",
+     "start": 825
+    },
+    {
+     "end": 834,
+     "name": "n",
+     "role": "ref",
+     "start": 833
+    },
+    {
+     "end": 839,
+     "name": "val",
+     "role": "ref",
+     "start": 836
+    },
+    {
+     "end": 843,
+     "name": "n",
+     "role": "ref",
+     "start": 842
+    },
+    {
+     "end": 850,
+     "name": "rfl",
+     "role": "ref",
+     "start": 847
+    }
+   ],
+   "ids": [
+    {
+     "end": {
+      "byte": 811,
+      "col": 14,
+      "line": 19
+     },
+     "start": {
+      "byte": 805,
+      "col": 8,
+      "line": 19
+     }
+    }
+   ],
+   "inst_keys": [
+    "Add Nat",
+    "HAdd",
+    "HAdd Nat Nat Nat",
+    "OfNat Nat"
+   ],
+   "insts": [],
+   "kind": "Lean.Parser.Command.declaration",
+   "kinds_used": [],
+   "names": [
+    "CC.low_eq"
+   ],
+   "namespace": "CC",
+   "opens": [
+    {
+     "decl": "_private.CmdDev.A.0.CC.junk_eq",
+     "id": "junk_eq"
+    }
+   ],
+   "resolved": [
+    [
+     805,
+     811,
+     "CC.low_eq",
+     "b"
+    ],
+    [
+     805,
+     811,
+     "",
+     "b"
+    ],
+    [
+     813,
+     814,
+     "",
+     "b"
+    ],
+    [
+     817,
+     820,
+     "Nat"
+    ],
+    [
+     825,
+     832,
+     "CC.lowUser"
+    ],
+    [
+     833,
+     834,
+     ""
+    ],
+    [
+     836,
+     839,
+     "Fin.val"
+    ],
+    [
+     842,
+     843,
+     ""
+    ],
+    [
+     847,
+     850,
+     "rfl"
+    ]
+   ],
+   "sig_insts": [],
+   "sig_used_keys": [],
+   "start": {
+    "byte": 797,
+    "col": 0,
+    "line": 19
+   },
+   "used_keys": [],
+   "value_start": {
+    "byte": 844,
+    "col": 47,
+    "line": 19
+   }
+  },
+  {
+   "attrs": [],
+   "context": [
+    {
+     "cmds": [],
+     "opener": null
+    },
+    {
+     "cmds": [],
+     "opener": 0
+    }
+   ],
+   "decl_kind": "Lean.Parser.Command.theorem",
+   "declares": [
+    [
+     "CC.fin_eq",
+     "",
+     []
+    ]
+   ],
+   "declares_kinds": [],
+   "end": {
+    "byte": 898,
+    "col": 47,
+    "line": 20
+   },
+   "heads": [],
+   "idents": [
+    {
+     "end": 865,
+     "name": "fin_eq",
+     "role": "decl",
+     "start": 859
+    },
+    {
+     "end": 868,
+     "name": "p",
+     "role": "binder",
+     "start": 867
+    },
+    {
+     "end": 872,
+     "name": "P",
+     "role": "ref",
+     "start": 871
+    },
+    {
+     "end": 885,
+     "name": "p.fin.val",
+     "role": "ref",
+     "start": 876
+    },
+    {
+     "end": 891,
+     "name": "p.x",
+     "role": "ref",
+     "start": 888
+    },
+    {
+     "end": 898,
+     "name": "rfl",
+     "role": "ref",
+     "start": 895
+    }
+   ],
+   "ids": [
+    {
+     "end": {
+      "byte": 865,
+      "col": 14,
+      "line": 20
+     },
+     "start": {
+      "byte": 859,
+      "col": 8,
+      "line": 20
+     }
+    }
+   ],
+   "inst_keys": [
+    "Add Nat",
+    "HAdd",
+    "HAdd Nat Nat Nat",
+    "OfNat Nat"
+   ],
+   "insts": [],
+   "kind": "Lean.Parser.Command.declaration",
+   "kinds_used": [],
+   "names": [
+    "CC.fin_eq"
+   ],
+   "namespace": "CC",
+   "opens": [
+    {
+     "decl": "_private.CmdDev.A.0.CC.junk_eq",
+     "id": "junk_eq"
+    }
+   ],
+   "resolved": [
+    [
+     859,
+     865,
+     "CC.fin_eq",
+     "b"
+    ],
+    [
+     859,
+     865,
+     "",
+     "b"
+    ],
+    [
+     867,
+     868,
+     "",
+     "b"
+    ],
+    [
+     871,
+     872,
+     "CC.P"
+    ],
+    [
+     876,
+     877,
+     ""
+    ],
+    [
+     876,
+     885,
+     "Fin.val"
+    ],
+    [
+     878,
+     881,
+     "CC.P.fin"
+    ],
+    [
+     882,
+     885,
+     "Fin.val"
+    ],
+    [
+     888,
+     889,
+     ""
+    ],
+    [
+     888,
+     891,
+     "CC.P.x"
+    ],
+    [
+     890,
+     891,
+     "CC.P.x"
+    ],
+    [
+     895,
+     898,
+     "rfl"
+    ]
+   ],
+   "sig_insts": [],
+   "sig_used_keys": [],
+   "start": {
+    "byte": 851,
+    "col": 0,
+    "line": 20
+   },
+   "used_keys": [],
+   "value_start": {
+    "byte": 892,
+    "col": 41,
+    "line": 20
+   }
+  },
+  {
+   "attrs": [],
+   "context": [
+    {
+     "cmds": [],
+     "opener": null
+    },
+    {
+     "cmds": [],
+     "opener": 0
+    }
+   ],
+   "declares": [],
+   "declares_kinds": [],
+   "end": {
+    "byte": 906,
+    "col": 6,
+    "line": 22
+   },
+   "heads": [],
+   "idents": [
+    {
+     "end": 906,
      "name": "CC",
      "role": "scope",
-     "start": 514
+     "start": 904
     }
    ],
    "ids": [],
@@ -1609,14 +2566,19 @@
    "kinds_used": [],
    "names": [],
    "namespace": "CC",
-   "opens": [],
+   "opens": [
+    {
+     "decl": "_private.CmdDev.A.0.CC.junk_eq",
+     "id": "junk_eq"
+    }
+   ],
    "resolved": [],
    "sig_insts": [],
    "sig_used_keys": [],
    "start": {
-    "byte": 510,
+    "byte": 900,
     "col": 0,
-    "line": 14
+    "line": 22
    },
    "used_keys": []
   },
@@ -1631,9 +2593,9 @@
    "declares": [],
    "declares_kinds": [],
    "end": {
-    "byte": 517,
+    "byte": 907,
     "col": 0,
-    "line": 15
+    "line": 23
    },
    "heads": [],
    "idents": [],
@@ -1649,9 +2611,9 @@
    "sig_insts": [],
    "sig_used_keys": [],
    "start": {
-    "byte": 517,
+    "byte": 907,
     "col": 0,
-    "line": 15
+    "line": 23
    },
    "used_keys": []
   }

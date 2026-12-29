@@ -30,6 +30,13 @@ attribute [to_additive idx] idx'
 private def hid' (a : M) : M := dbl' a * a
 set_option maxRecDepth 2000 in
 attribute [to_additive hid] hid'
+
+private theorem junk_eq' (a : M) : dbl' a * a = hid' a := rfl
+set_option maxRecDepth 2000 in
+attribute [to_additive (relevant_arg := _) junk_eq] junk_eq'
+
+@[to_additive pair_eq]
+private theorem pair_eq' (a : M) : hid' a = dbl' a * a := rfl
 end
 
 def six (a : Nat) : Nat := hid (dbl a)
@@ -43,6 +50,14 @@ structure Q where
   x : Nat
 set_option maxRecDepth 2000 in
 attribute [ext] Q
+
+/-- `low'._proof_1`, lifted from its statement, is reused by `lowUser` -/
+private theorem low' (n : Nat) : (⟨n, by omega⟩ : Fin (n + 23)).val = n := rfl
+attribute [simp] low'._proof_1
+def lowUser (n : Nat) : Fin (n + 23) := ⟨n, by omega⟩
+
+private theorem P.x_le (p : P) : p.x ≤ p.x + p.y := Nat.le_add_right _ _
+def P.fin (p : P) : Fin (p.x + p.y + 1) := ⟨p.x, Nat.lt_succ_of_le p.x_le⟩
 
 /-- uses no copy at all: a file with it alone holds none of the lines above -/
 def plain (a : Nat) : Nat := a + 1

@@ -114,6 +114,8 @@ CONFIG.json (paths may use ~):
    "kernel_lemmas_in_bundles": true,          # theorems proved by `decide` become bundle material:
                                               #   checked once, imported by the pieces (q148); do not
                                               #   use: closures grow past the verifier (q152)
+   "keep_together": [["OAI.X.a", "OAI.X.b"], ["OAI.X.c"]],  # each group a bundle of its own (with what lies between):
+                                              #   definitions whose lifted proofs `x._proof_N` other text names by number
    "bundle_theorems": ["OAI.X.lemma"],        # these theorems become bundle material, with what their
                                               #   proofs use: each proved once in a bundle and imported
    "promote_private": ["_private.M.0.OAI.X.lemma"],  # private theorems (graph node names) the
@@ -961,6 +963,8 @@ def _make_plan_once(cfg, g, cost, frozen, folded, forced, demoted):
         for m, ns in C.torn_modules(g, P, cfg['isolate_modules']).items():
             print('WARNING: `isolate_modules` %s lies in %d bundles (%s): a published part cannot be joined' % (
                 m, len(ns), ' '.join(ns)))
+    if cfg.get('keep_together'):
+        P = C.keep_together(g, P, cfg['keep_together'], cost)
     return P
 
 
@@ -995,11 +999,12 @@ def main(argv):
         # a module of `isolate_modules` stays in one file (its definitions share lifted proofs): never cut it
         whole = [b['name'] for b in P['bundles'] if b['name'] in slow
                  and {g.nodes[k].module for k in b['nodes']} <= set(cfg.get('isolate_modules') or ())]
+        whole += sorted((C.kept_together(P, cfg.get('keep_together')) & set(slow)) - set(whole))
         if whole and only:
-            sys.exit('split --only: %s: kept whole by config `isolate_modules`: cut the source module instead' % (
+            sys.exit('split --only: %s: kept whole by config `isolate_modules` or `keep_together`: cut the source instead' % (
                 ', '.join(whole)))
         for n in whole:
-            print('%s is over %g s but stays whole (`isolate_modules`): cut its source module instead' % (n, limit))
+            print('%s is over %g s but stays whole (`isolate_modules` or `keep_together`): cut its source instead' % (n, limit))
         slow = [n for n in slow if n not in whole]
         scale = cfg.get('time_scale', 1.5)
         overhead = cfg.get('import_overhead', 5.0)

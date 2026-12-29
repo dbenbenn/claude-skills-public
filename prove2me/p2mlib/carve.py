@@ -675,6 +675,19 @@ def last_component(text_bytes, a, b):
     return a + i + 1, b
 
 
+def _lifted_from(text_bytes, a, b, n):
+    """(a, b, n) of a use of a lifted proof `x._proof_1` cut back to x: its place in the text and its name.
+    Unchanged when n is no such auxiliary, or the text does not end in the same components."""
+    a0, b0, n0 = a, b, n
+    while True:
+        head, _, last = n.rpartition('.')
+        if not head or not AUX_COMPONENT.fullmatch(last):
+            return (a, b, n) if b > a else (a0, b0, n0)
+        if not text_bytes[a:b].endswith(b'.' + last.encode()):
+            return a0, b0, n0
+        n, b = head, b - len(last.encode()) - 1
+
+
 READINGS_KEPT = 400000       # entries of Graph._readings
 GRAPH_MODULES = 1000         # from this many modules on, a built graph is kept on disk
 GRAPH_FOLDER = os.environ.get('P2M_GRAPHS') or os.path.expanduser('~/.cache/p2m/graphs')     # q904: a huge carve keeps its own
@@ -3761,35 +3774,85 @@ def _join_torn(g, plan, iso, frozen, cost):
     for m, own in torn_modules(g, plan, iso).items():
         if frozen & set(own):
             continue
-        own = set(own)
-        # a bundle that one part imports and that imports another part: cut it into what does not import the
-        # module and what does (no single module is both)
-        imps = {b['name']: set(b['imports']) for b in plan['bundles']}
-
-        def reach(ns, edges):
-            out, todo = set(), list(ns)
-            while todo:
-                for x in edges.get(todo.pop(), ()):
-                    if x not in out:
-                        out.add(x)
-                        todo.append(x)
-            return out
-        users = {}
-        for n, xs in imps.items():
-            for x in xs:
-                users.setdefault(x, set()).add(n)
-        between = (reach(own, imps) & reach(own, users)) - own
-        if between & frozen:
-            raise CarveError('isolate_modules: %s cannot be one bundle: published %s lies between its parts' % (
-                m, ', '.join(sorted(between & frozen))))
-        if between:
-            above = {x for b in plan['bundles'] if b['name'] in between for k in b['nodes']
-                     for x in [g.nodes[k].module] if m in _module_closure(g, x)}
-            plan = split_bundles(g, plan, between, cost, None, parts_of={
-                b['name']: [[k for k in b['nodes'] if (g.nodes[k].module in above) == up] for up in (False, True)]
-                for b in plan['bundles'] if b['name'] in between})
-        plan = _join_bundles(plan, own, m)
+        # a bundle between the parts is cut into what does not import the module and what does (no single module is both)
+        plan = _join_parts(g, plan, set(own), 'isolate_modules: ' + m, frozen, cost,
+                           lambda ks: {k for k in ks if m in _module_closure(g, g.nodes[k].module)})
     return plan
+
+
+def _reach(ns, edges):
+    out, todo = set(), list(ns)
+    while todo:
+        for x in edges.get(todo.pop(), ()):
+            if x not in out:
+                out.add(x)
+                todo.append(x)
+    return out
+
+
+def _join_parts(g, plan, own, label, frozen, cost, above):
+    """The plan with the bundles `own` joined into one. A bundle that one of them imports and that imports another is cut in
+    two first: what does not rest on them, and what does (`above`: declarations -> those that do)."""
+    imps = {b['name']: set(b['imports']) for b in plan['bundles']}
+    users = {}
+    for n, xs in imps.items():
+        for x in xs:
+            users.setdefault(x, set()).add(n)
+    between = (_reach(own, imps) & _reach(own, users)) - own
+    if between & frozen:
+        raise CarveError('%s cannot be one bundle: published %s lies between its parts' % (
+            label, ', '.join(sorted(between & frozen))))
+    if between:
+        up = above([k for b in plan['bundles'] if b['name'] in between for k in b['nodes']])
+        plan = split_bundles(g, plan, between, cost, None, parts_of={
+            b['name']: [[k for k in b['nodes'] if (k in up) == u] for u in (False, True)]
+            for b in plan['bundles'] if b['name'] in between})
+    return _join_bundles(plan, own, label)
+
+
+def keep_together(g, plan, groups, cost):
+    """The plan with each group of declarations (config `keep_together`: [[names]]) in a bundle of its own, with the
+    declarations between them (those that one of the group needs and that need another of it).
+    For definitions whose lifted proofs other text names by number (`attribute [to_additive self] x._proof_3`): x lifts the
+    same proofs under the same numbers as in its module only if its file holds, before x, the definitions whose lifted
+    proofs x reuses, and nothing else that lifts one of x's (the cache is per file, isolate_modules). A module too heavy
+    for one bundle keeps its numbers this way; a group of one is a definition alone (q685 2026-12-29: `markedAt` reuses
+    16 proofs of `markedAtSource`; in different bundles its `_proof_1` is another proof)."""
+    frozen = set(plan.get('frozen') or ())
+    for group in groups or ():
+        where = {k: b['name'] for b in plan['bundles'] for k in b['nodes']}
+        bad = [k for k in group if k not in where]
+        if bad:
+            raise CarveError('keep_together: %s is not bundle material of the plan' % ', '.join(bad))
+        extra = implicit_deps(g, set(where), set(where))
+        down, users = {}, {}
+        for k in where:
+            down[k] = {d for d in g.nodes[k].deps | extra.get(k, set()) if d in where and d != k}
+            for d in down[k]:
+                users.setdefault(d, set()).add(k)
+        over = _reach(group, users)
+        mine = set(group) | (over & _reach(group, down))
+        at = {where[k] for k in mine}
+        if len(at) == 1 and mine == {k for k in where if where[k] in at}:
+            continue
+        if at & frozen:
+            raise CarveError('keep_together: %s cannot be one bundle: published %s holds part of it' % (
+                ', '.join(group), ', '.join(sorted(at & frozen))))
+        plan = split_bundles(g, plan, at, cost, None, parts_of={
+            b['name']: [[k for k in b['nodes'] if k not in mine and k not in over],
+                        [k for k in b['nodes'] if k in mine],
+                        [k for k in b['nodes'] if k in over and k not in mine]]
+            for b in plan['bundles'] if b['name'] in at})
+        own = {b['name'] for b in plan['bundles'] if set(b['nodes']) & mine}
+        if len(own) > 1:
+            plan = _join_parts(g, plan, own, 'keep_together: ' + ', '.join(group), frozen, cost, lambda ks: set(ks) & over)
+    return plan
+
+
+def kept_together(plan, groups):
+    """The names of the bundles that hold a group of config `keep_together` with more than one declaration."""
+    many = [set(x) for x in groups or () if len(x) > 1]
+    return {b['name'] for b in plan['bundles'] if any(x <= set(b['nodes']) for x in many)}
 
 
 def _module_closure(g, m):
@@ -3823,7 +3886,7 @@ def _join_bundles(plan, own, module):
         if state.get(n) == 2:
             return
         if state.get(n) == 1:
-            raise CarveError('isolate_modules: %s cannot be one bundle, it would import itself: %s' % (
+            raise CarveError('%s cannot be one bundle, it would import itself: %s' % (
                 module, ' -> '.join(path + [n])))
         state[n] = 1
         for i in merged[n]['imports']:
@@ -5356,7 +5419,10 @@ class Carver:
                     full = pubname(n)
                     if n.startswith(pre) and full.endswith('.' + a) and full in have and not (
                             getattr(self, 'keep_private', None) and self.g.owner.get(n) in self.keep_private):
-                        out.append('open _root_.%s (%s)' % (full[:-len(a) - 1], a))
+                        new = (getattr(self, 'rename', None) or {}).get(n)       # `open private helper'`: now `_helper'`
+                        if new and '.' in a:
+                            new = a.rsplit('.', 1)[0] + '.' + new
+                        out.append('open _root_.%s (%s)' % (full[:-len(a) - 1], new or a))
         return '\n'.join(dict.fromkeys(out))
 
     def _module(self, m, kept, drop, have, alive, deprivatize, sorry, rename):
@@ -6160,6 +6226,8 @@ class Carver:
             if i['role'] == 'ref' and i['name'] in own and ents and not any(n for _, _, n in ents):
                 ents = [(i['start'], i['end'], own[i['name']])]
             for a, b, n in ents:
+                if n not in rename:
+                    a, b, n = _lifted_from(info.text_bytes, a, b, n)      # `x._proof_1` of a renamed x
                 if n in rename:
                     if info.text_bytes[a:a + 1] == b'?' or info.text_bytes[a - 1:a] == b'?':
                         continue        # a named hole `?left`: the entry is the term that fills it (q902)
@@ -6171,6 +6239,14 @@ class Carver:
                     if span not in done:
                         done.add(span)
                         edits.append((span[0], span[1], rename[n]))
+        # the name an attribute entry gives what it makes (`to_additive C`): role `attr`, read as a declaration
+        attr = {(i['start'], i['end']) for i in c.idents or [] if i['role'] == 'attr'}
+        for x in c.resolved or [] if attr else ():
+            if len(x) > 3 and x[3] == 'b' and x[2] in rename and (x[0], x[1]) in attr:
+                span = last_component(info.text_bytes, x[0], x[1])
+                if span not in done:
+                    done.add(span)
+                    edits.append((span[0], span[1], rename[x[2]]))
         return edits + self._rename_text(info, c, m, opens, rename, rest)
 
     def _binder_entries(self, info, c, i, r):
@@ -6199,6 +6275,10 @@ class Carver:
         by_short = collections.defaultdict(list)
         for n in rename:
             by_short[pubname(n).rsplit('.', 1)[-1]].append(n)
+        # a name hidden from Lean's export (hidden_renames) is never guessed: there are thousands of them, and in a
+        # notation, which has no record at all, `(geo).fits` became `(geo)._fits` after some private `….fits` (q685);
+        # hidden_renames leaves out a theorem that such a token of a user might mean
+        hidden = getattr(g, 'hidden_names', None) or ()
         # what the command's own declarations use: a reading by short name (dot notation on a
         # local, or a field) counts only when it is one of them (Kaplansky 2026-10-18: Mathlib's
         # `HNNExtension.of_injective` became `HNNExtension.of_injective_oai`, read as a field of
@@ -6248,6 +6328,8 @@ class Carver:
                         hits = cand
             else:
                 continue
+            if i['role'] != 'decl':
+                hits = [n for n in hits if n not in hidden]
             if hits:
                 g.note_fallback(info, c, i)
                 parts = i['name'].split('.')
@@ -6722,7 +6804,9 @@ def private_theorems_kept(g, plan, b):
     own module (they named it as a private name already; another module did so through `open private`),
     with no attribute on its declaration, tagged by no `attribute` command of another module, and not an
     instance. An `attribute [...] x._proof_N` command of x's own module goes with x's part (it names x), so the
-    tag of a lifted proof in x's own module does not deprivatize x. Anything else is deprivatized, as without the option."""
+    tag of a lifted proof in x's own module does not deprivatize x. Lean makes the copy of a private theorem private, so
+    x whose copy (`attribute [to_additive C] x`) another file or another module's declaration names is deprivatized with
+    it. Anything else is deprivatized, as without the option."""
     keep = set(b['nodes'])
     refs = _plan_file_refs(g, plan)
     me = ('bundle', b['name'])
@@ -6732,10 +6816,16 @@ def private_theorems_kept(g, plan, b):
         for d in nd.deps | nd.sig:
             if d in keep and d != j:
                 users[d].add(nd.module)
+    copies = collections.defaultdict(set)        # theorem -> its copies by an attribute line, in this bundle
+    for c in set((getattr(g, 'copies', None) or {}).values()) & keep:
+        for x in copy_sources(g, c):
+            copies[x].add(c)
     out = set()
     for k in sorted(keep):
         nd = g.nodes[k]
         if not (nd.private and nd.theorem) or nd.instance or g.infos[nd.module].commands[nd.cmd].attrs:
+            continue
+        if any(refs.get(c, set()) - {me} or users[c] - {nd.module} for c in copies.get(k, ())):
             continue
         # named outside its bundle (another bundle, a piece, a statement); named in it by another module's
         # declaration (through `open private`); or tagged by another module's `attribute` command, wherever that
@@ -6744,6 +6834,91 @@ def private_theorems_kept(g, plan, b):
                 getattr(g, 'attribute_modules', {}).get(k, set()) - {nd.module}:
             continue
         out.add(k)
+    return out
+
+
+def hide_private(g, plan, frozen_text=None, on=True):
+    """Make every file generated from graph g use the names of `hidden_renames` (`on`), or the plain ones."""
+    g.hidden_names = hidden_renames(g, plan, frozen_text) if on else {}
+    g._collision_renames = dict(collision_renames(g), **g.hidden_names)
+
+
+def _unread_uses(g, keys):
+    """Those of the declarations `keys` that a module naming them may name by a token Lean recorded nothing for (a notation's
+    body, the text a macro takes): a token with the same last name part, in a notation of a module with a declaration that
+    depends on them, or in that declaration's own command."""
+    short = collections.defaultdict(set)
+    for k in keys:
+        for n in g.nodes[k].names:
+            if not AUX_COMPONENT.fullmatch(n.rsplit('.', 1)[-1]):
+                short[pubname(n).rsplit('.', 1)[-1]].add(k)
+    users = collections.defaultdict(set)              # module -> (command, declaration of keys it depends on)
+    for n in g.nodes.values():
+        for d in (n.deps | n.sig) & keys:
+            users[n.module].add((n.cmd, d))
+    out = set()
+    for m, us in users.items():
+        info = g.infos[m]
+        here = {d for _, d in us}
+        own = collections.defaultdict(set)
+        for i, d in us:
+            own[i].add(d)
+        for c in info.commands:
+            may = here if c.short_kind in NOTATION else own.get(c.index)
+            if not may:
+                continue
+            for i in c.idents or []:
+                if i['role'] in ('ref', 'dot'):
+                    hit = short.get(i['name'].rsplit('.', 1)[-1], set()) & may
+                    if hit and not hit <= out and g.reading(info, c, i) is None:
+                        out |= hit
+    return out
+
+
+def hidden_renames(g, plan, frozen_text=None):
+    """{env name: new short name} for config `keep_private_theorems`: every private theorem of a bundle that must lose
+    `private` there (private_theorems_kept leaves it out), and every private copy an attribute makes of a theorem
+    (`to_additive C`), gets a last name part that starts with `_`. Lean's export passes over such a name as it
+    does over a private one (`Name.isInternalDetail`), and never walks the statement (q685 2026-12-29: the junction
+    `goalAtIssuer'`, public because its copy has a bundle of its own, was stopped after 1844 s). Not renamed: a published
+    statement (its name is the published one), an instance, a name that starts with `_` already. A published
+    (frozen) bundle's text decides for its own theorems. Nor a theorem that a text may name where Lean records nothing
+    (_unread_uses): the text could not be changed with certainty. The new names are the same in every file of the plan, and
+    `g.collision_renames()` holds them once `generate` runs."""
+    base = collision_renames(g)
+    stated = set(plan.get('stubs') or {}) | set(plan.get('nodes') or ())
+    copied = {k for k in g.copies.values() if any(g.nodes[t].theorem for t in copy_sources(g, k) if t in g.nodes)} \
+        if getattr(g, 'copies', None) else set()
+    frozen = set(plan.get('frozen') or ()) & set(frozen_text or ())
+    guessed = _unread_uses(g, {k for b in plan['bundles'] if b['name'] not in frozen for k in b['nodes']
+                               if g.nodes[k].private and (g.nodes[k].theorem or k in copied)})
+    out, taken = {}, set()
+    for b in plan['bundles']:
+        kept = None if b['name'] in frozen else private_theorems_kept(g, plan, b)
+        text = strip(frozen_text[b['name']]) if b['name'] in frozen else ''
+        for k in sorted(b['nodes']):
+            nd = g.nodes[k]
+            if not nd.private or nd.instance or k in stated or not (nd.theorem or k in copied) or \
+                    (kept is not None and (k in kept or k in guessed or k in copied and copy_sources(g, k) <= kept)):
+                continue              # the copy of a theorem that stays private is private
+            # k and what an attribute on its declaration makes of it (`@[to_additive C] private theorem k`)
+            made = {x[2] for x in g.infos[nd.module].commands[nd.cmd].resolved or () if len(x) > 3 and x[3] == 'b'}
+            for n in [k] + sorted(x for x in nd.names if x != k and x in made and x.startswith('_private.')):
+                head, dot, last = pubname(n).rpartition('.')
+                last = base.get(n, last)
+                if last.startswith(('_', '«')):
+                    continue
+                new = '_' + last
+                if kept is None:
+                    if re.search(r"(?<![\w'])%s(?![\w'])" % re.escape(new), text):
+                        out[n] = new
+                    continue
+                i = 0
+                while head + dot + new in g.pub or head + dot + new in taken:
+                    i += 1
+                    new = '_%s_h%d' % (last, i)
+                taken.add(head + dot + new)
+                out[n] = new
     return out
 
 
@@ -7139,6 +7314,8 @@ def generate(g, plan, out, what=('bundles', 'stubs', 'pieces'), names=None, exte
     # and emits the others again (`absent_instances`); a bundle not written now is read as it stands
     # (published, or the earlier run's file). A caller that knows the losses of files it leaves out says them in the plan
     plan = dict(plan, absent_instances=dict(plan.get('absent_instances') or {}))
+    # the names every file of this plan uses: a private theorem a bundle must make public is hidden from Lean's export
+    hide_private(g, plan, frozen_text, keep_private_theorems)
     real_imports = {}
     for b in plan['bundles']:
         name = b['name']

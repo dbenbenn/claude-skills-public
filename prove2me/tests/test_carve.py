@@ -289,6 +289,29 @@ def test_config_kernel_lemmas_in_bundles_names_the_kernel_decided_theorems(g):
     assert cli.bundle_theorems({'kernel_lemmas_in_bundles': True}, g) == {'CD.Co.rdef_pos'}   # not the instance
 
 
+def test_keep_together_makes_a_group_one_bundle_with_what_lies_between():
+    # q685: `markedAt` reuses proofs lifted by `markedAtSource`, and text names both by number
+    g, p = _copy_plan(True)
+    where = lambda q: {k: b['name'] for b in q['bundles'] for k in b['nodes']}
+    group = ["CC.dbl'", "CC.quad'"]
+    q = C.keep_together(g, p, [group, ['CC.six']], {})
+    w = where(q)
+    assert C.check_plan(g, q) == [] and C.bundle_cycles(g, q) == [] and set(w) == set(where(p))
+    assert {k for k in w if w[k] == w[group[0]]} == set(group) and [k for k in w if w[k] == w['CC.six']] == ['CC.six']
+    # dbl lies between dbl' and quad; from one big bundle the group is cut out, the rest before and after it
+    for q0 in (p, _copy_plan(False)[1]):
+        q = C.keep_together(g, q0, [["CC.dbl'", 'CC.quad']], {})
+        w = where(q)
+        assert {k for k in w if w[k] == w['CC.quad']} == {"CC.dbl'", 'CC.dbl', "CC.quad'", 'CC.quad'}
+        assert C.check_plan(g, q) == [] and C.bundle_cycles(g, q) == [] and set(w) == set(where(q0))
+        assert C.kept_together(q, [["CC.dbl'", 'CC.quad'], ['CC.six']]) == {w['CC.quad']}
+        assert C.keep_together(g, q, [["CC.dbl'", 'CC.quad']], {}) == q
+    with pytest.raises(C.CarveError, match='not bundle material'):
+        C.keep_together(g, p, [['CC.nosuch']], {})
+    with pytest.raises(C.CarveError, match='published'):
+        C.keep_together(g, dict(p, frozen=[where(p)["CC.quad'"]]), [group], {})
+
+
 def test_config_bundle_theorems_names_theorems_one_by_one(g):
     # q685: the key was in a config and read by nothing, so the theorem would have stayed a piece's business
     cli = _carve_script()
@@ -6213,10 +6236,10 @@ def test_a_derive_fintype_helper_belongs_to_the_instance_that_made_it():
 COPY = os.path.join(HERE, 'lean_fixtures', 'cmds_copy')
 
 
-def _copy_plan(apart):
+def _copy_plan(apart, more=()):
     """The CmdDev copies in one bundle, or (`apart`) each declaration and each copy in a bundle of its own."""
     g = C.Graph.load(os.path.join(COPY, 'decl_graph.jsonl'), COPY)
-    p = C.make_plan(g, ['CC.' + x for x in ('eight_eq', 'dbl_two', 'idx_snd', 'six_eq', 'p_eq', 'q_iff', 'plain_eq')],
+    p = C.make_plan(g, ['CC.' + x for x in ('eight_eq', 'dbl_two', 'idx_snd', 'six_eq', 'p_eq', 'q_iff', 'plain_eq') + tuple(more)],
                     budget=0.05, piece_size=10**6, bundle_budget=1e9, bundle_size=10**9,
                     cost=C.size_costs(g, bytes_per_second=10000), bundle_prefix='CC')
     for b in list(p['bundles']) if apart else ():
@@ -6229,7 +6252,8 @@ def test_a_copy_made_by_an_attribute_line_is_a_declaration_of_its_own():
     # q685 (2026-12-29): `attribute [to_additive C] X'` gives C the line's position; no node owned it, so its users had
     # no edge to C or X' (26 of 27 copies), and a line under `set_option … in` went into every file of its module
     g, _ = _copy_plan(False)
-    assert set(g.copies.values()) == {'CC.dbl', 'CC.quad', 'CC.dbl_eq', 'CC.idx', '_private.CmdDev.A.0.CC.hid'}
+    assert set(g.copies.values()) == {'CC.dbl', 'CC.quad', 'CC.dbl_eq', 'CC.idx', '_private.CmdDev.A.0.CC.hid',
+                                      '_private.CmdDev.A.0.CC.junk_eq'}
     for c, x in (('CC.dbl', "CC.dbl'"), ('CC.quad', "CC.quad'"), ('CC.dbl_eq', "CC.dbl_eq'"), ('CC.idx', "CC.idx'")):
         assert x in g.nodes[c].deps and c not in g.nodes[x].deps
         assert not g.nodes[c].theorem                       # never a statement: the copy of a stub's `sorry`
@@ -6270,6 +6294,76 @@ def test_a_theorem_an_attribute_line_copies_is_no_published_statement():
     assert [x for x in C.check_plan(g, p) if 'would copy the `sorry` of its stub' in x]
 
 
+HIDE = ('junk_use', 'pair_use', 'low_eq', 'fin_eq')
+CP = '_private.CmdDev.A.0.CC.'
+
+
+def test_a_private_theorem_a_bundle_makes_public_is_named_with_an_underscore(tmp_path):
+    # q685 (2026-12-29): `goalAtIssuer'`, public because its copy has a bundle of its own, kept Lean's export of the olean
+    # busy for over 1844 s; the export passes over names whose last part starts with `_`
+    g, p = _copy_plan(True, HIDE)
+    assert C.check_plan(g, p) == []
+    ren = C.hidden_renames(g, p)
+    assert ren == {CP + "junk_eq'": "_junk_eq'", CP + 'junk_eq': '_junk_eq', CP + "pair_eq'": "_pair_eq'", CP + 'pair_eq': '_pair_eq',
+                   CP + "low'": "_low'", CP + 'P.x_le': '_x_le'}           # not the private defs hid', hid
+    at = {k: b['name'] for b in p['bundles'] for k in b['nodes']}
+    out = str(tmp_path / 'on')
+    C.generate(g, p, out, keep_private_theorems=True)
+    text = {k: C.strip(open(os.path.join(out, 'lib', 'Def_%s.lean' % n), encoding='utf-8').read()) for k, n in at.items()}
+    assert "theorem _junk_eq' " in text[CP + "junk_eq'"]
+    assert "attribute [to_additive (relevant_arg := _) _junk_eq] _junk_eq'" in text[CP + 'junk_eq']
+    assert re.search(r"@\[to_additive _pair_eq\]\s*theorem _pair_eq' ", text[CP + "pair_eq'"])
+    assert "theorem _low' " in text[CP + "low'"] and "attribute [simp] _low'._proof_1" in text[CP + "low'"]
+    assert 'theorem P._x_le ' in text[CP + 'P.x_le'] and 'p._x_le' in text['CC.P.fin']
+    use = {n: open(os.path.join(out, 'solutions', 'Sol_%s.lean' % C.slug('CC.' + n)), encoding='utf-8').read() for n in HIDE}
+    assert '(_junk_eq a).trans (_junk_eq a).symm' in use['junk_use'] and '(_pair_eq a).symm.trans (_pair_eq a)' in use['pair_use']
+    assert not re.search(r"(?<![\w'])(?:junk_eq|pair_eq|low|x_le)'?(?![\w'])", ''.join(list(text.values()) + list(use.values())))
+    # without the option nothing is renamed, also with the graph used before; a private theorem kept private keeps its name
+    C.generate(g, p, str(tmp_path / 'off'))
+    assert "theorem junk_eq' " in open(str(tmp_path / 'off' / 'lib' / ('Def_%s.lean' % at[CP + "junk_eq'"]))).read()
+    g2, q = _copy_plan(False, HIDE)
+    kept = set().union(*(C.private_theorems_kept(g2, q, b) for b in q['bundles']))
+    assert CP + 'P.x_le' in kept and not kept & set(C.hidden_renames(g2, q))
+    # junk_eq' and its copy are in one bundle, but a piece names the copy, which is as private as what it copies
+    assert CP + "junk_eq'" not in kept and C.hidden_renames(g2, q)[CP + 'junk_eq'] == '_junk_eq'
+    g3, r = _copy_plan(False, HIDE)
+    b = next(x for x in r['bundles'] if CP + 'junk_eq' in x['nodes'])
+    g3.nodes['CC.junk_use'].deps.discard(CP + 'junk_eq')
+    assert CP + "junk_eq'" in C.private_theorems_kept(g3, r, b) and CP + 'junk_eq' not in C.hidden_renames(g3, r)
+
+
+def test_a_hidden_name_is_never_guessed(monkeypatch):
+    # q685 (2026-12-29): `local notation3 "wired₁" => … (geo₁).fits` became `(geo₁)._fits`, after a private theorem `….fits`
+    # of another module; Lean records nothing for a notation's body
+    g, p = _copy_plan(True, HIDE)
+    k = CP + 'P.x_le'
+    n = g.nodes['CC.P.fin']
+    info = g.infos[n.module]
+    c = info.commands[n.cmd]
+    real = g.reading
+    monkeypatch.setattr(g, 'reading', lambda f, d, i: None if i['name'].endswith('x_le') and d is c else real(f, d, i))
+    assert k in C._unread_uses(g, {k}) and k not in C.hidden_renames(g, p)       # the user's token is unread: not renamed
+    g.hidden_names = {k: '_x_le'}
+    car = C.Carver(g)
+    toks = [dict(i, name='q.x_le') for i in c.idents if i['name'].endswith('x_le')]      # `q`: nothing the text names
+    assert toks and car._rename_text(info, c, n.module, [], {k: '_x_le'}, toks) == []
+    g.hidden_names = {}                                                          # another rename still is
+    assert [e[2] for e in car._rename_text(info, c, n.module, [], {k: 'x_le_s2'}, toks)] == ['q.x_le_s2']
+
+
+def test_hidden_names_avoid_what_exists_and_follow_a_published_bundle():
+    g, p = _copy_plan(True, HIDE)
+    g.pub = dict(g.pub, **{"CC._low'": ["CC._low'"]})
+    g.owner["CC._low'"] = 'CC.plain'
+    assert C.hidden_renames(g, p)[CP + "low'"] == "_low'_h1"
+    at = {k: b['name'] for b in p['bundles'] for k in b['nodes']}
+    b = at[CP + "junk_eq'"]
+    q = dict(p, frozen=[b])
+    old, new = "theorem junk_eq' (a : M) := rfl", "theorem _junk_eq' (a : M) := rfl"
+    assert CP + "junk_eq'" not in C.hidden_renames(g, q, {b: old})      # published before this rule
+    assert C.hidden_renames(g, q, {b: new})[CP + "junk_eq'"] == "_junk_eq'"
+
+
 def test_check_plan_reports_a_constant_no_node_owns():
     g, p = _copy_plan(False)
     g.owner.pop('CC.quad')
@@ -6285,6 +6379,13 @@ def test_check_plan_reports_a_constant_no_node_owns():
 def test_copies_compile_with_their_source_and_apart_from_it(apart, tmp_path):
     g, p = _copy_plan(apart)
     _compile_in_publish_order(g, p, tmp_path)
+
+
+@pytest.mark.lean
+@pytest.mark.parametrize('apart', [False, True])
+def test_hidden_private_theorems_compile(apart, tmp_path):
+    g, p = _copy_plan(apart, HIDE)
+    _compile_in_publish_order(g, p, tmp_path, keep_private_theorems=True)
 
 
 @pytest.mark.lean
