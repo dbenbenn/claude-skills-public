@@ -6413,3 +6413,26 @@ def test_an_unread_name_in_an_unhygienic_notation_is_not_guessed_by_its_last_par
     c.idents = [dict(i, name='Fintype.pair') if i['name'] == 'HygNote.pair' else i for i in c.idents]
     g._readings.clear()
     assert HN + 'pair' in g._source_refs(info, c, m, None)
+
+
+def test_last_component_of_an_explicit_name():
+    """`type_of% @f`: Lean records f at the whole of `@f`; the rename must keep the `@` (q685, `@fundedReadoutAt`)."""
+    for t, want in (('@f', 'f'), ('@ f', 'f'), ('f', 'f'), ('@A.f', 'f'), ('A.f', 'f'), ('@«a.b»', '«a.b»'), ('A.«a.b»', '«a.b»')):
+        b = ('xx ' + t).encode()
+        i, j = C.last_component(b, 3, len(b))
+        assert b[i:j].decode() == want, t
+
+
+def test_a_rename_keeps_the_at_sign_of_an_explicit_name():
+    # any rename, not only the private ones: Lean records `foo` at the whole of `@foo` when it is a term of its own
+    from types import SimpleNamespace as NS
+    text = b'abbrev S : Prop := type_of% @foo\ntheorem t : S := @foo\n'
+    a = text.index(b'foo')
+    b = text.index(b'foo', a + 1)
+    idents = [{'role': 'ref', 'name': 'foo', 'start': k, 'end': k + 3} for k in (a, b)]
+    readings = {k: C.Reading((), (k, k + 3), set(), [(k - 1, k + 3, 'R.foo')]) for k in (a, b)}
+    cv = C.Carver.__new__(C.Carver)
+    cv.g = NS(reading=lambda info, c, i: readings[i['start']])
+    cv._rename_text = lambda *args: []
+    edits = cv._rename_edits(NS(text_bytes=text), NS(idents=idents, resolved=[]), 'M', [], {'R.foo': 'foo_oai'})
+    assert sorted(edits) == [(a, a + 3, 'foo_oai'), (b, b + 3, 'foo_oai')]

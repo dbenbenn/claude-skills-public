@@ -668,10 +668,13 @@ def _included_variable(info, idn):
 
 def last_component(text_bytes, a, b):
     """Byte range of the last component of the name written at [a, b) (`Space.size_eq` ->
-    `size_eq`; a `«…»` component may contain dots)."""
+    `size_eq`; a `«…»` component may contain dots). Of `@name` the name alone: in `type_of% @f` Lean records f
+    at the whole of `@f`, and a rename ate the `@` (q685)."""
     t = text_bytes[a:b]
     stop = t.rfind(b'\xc2\xab') if t.endswith(b'\xc2\xbb') else len(t)
     i = t.rfind(b'.', 0, stop if stop >= 0 else len(t))
+    if i < 0 and t.startswith(b'@'):
+        i = len(t) - len(t[1:].lstrip()) - 1
     return a + i + 1, b
 
 
