@@ -137,6 +137,8 @@ CONFIG.json (paths may use ~):
                                               # value, but Lean still ran the search, which only this instance
                                               # answers (q895, "failed to synthesize" in a bundle; the port
                                               # module's `trace.Meta.synthInstance` names it)
+   "lent_deps": {"NS.f": ["NS.g"]},                # f's terms use only a proof lifted from g (g._proof_N): f does not
+                                                   # need g; refused if f's source names g
    "hide_library_instances": {"CategoryTheory.Limits.Concrete.instUniqueToTypeTerminal":
                               "Mathlib.CategoryTheory.Limits.Shapes.ConcreteCategory"},  # {library instance: its
                                               # module} hidden in the sections of modules that did not import it
@@ -314,12 +316,33 @@ def add_extra_deps(g, extra):
             c.sig_insts = list(c.sig_insts) + [x for x in needs if g.owner[x] in stated and x not in c.sig_insts]
 
 
+def remove_lent_deps(g, lent):
+    """Config `lent_deps` {declaration: [declarations it needs only by a lifted proof]}. Lean's cache of lifted proofs
+    is per file: a later declaration's term names an earlier one's `x._proof_N` for a proof of its own, and the graph
+    cuts that to x. In a file without x the declaration lifts its own proof, so x is not needed (q685: three
+    definitions, 300 CPU s, planned for nothing else). The recording has only the cut name: the caller must have read
+    in the .olean that the terms name nothing of x but `_proof_N`. Refused if the source, a notation or an instance names x."""
+    for n, xs in lent.items():
+        owners = [g.owner.get(x) for x in [n] + list(xs)]
+        if None in owners:
+            raise C.CarveError('lent_deps: unknown declaration %s' % ([n] + list(xs))[owners.index(None)])
+        nd = g.nodes[owners[0]]
+        for x in owners[1:]:
+            if x not in nd.deps or x == owners[0]:
+                raise C.CarveError('lent_deps: %s does not need %s' % (owners[0], x))
+            if x in nd.sdeps | nd.ndeps | nd.ideps:
+                raise C.CarveError('lent_deps: %s names %s itself' % (owners[0], x))
+        gone = set(owners[1:])
+        nd.term, nd.tdeps, nd.sig, nd.deps = nd.term - gone, nd.tdeps - gone, nd.sig - gone, nd.deps - gone
+
+
 def load_graph(cfg):
     if not os.path.exists(graph_path(cfg)):
         sys.exit('no %s: run `carve.py graph` first' % graph_path(cfg))
     g = C.Graph.load(graph_path(cfg), cfg['src'])
     C.mark_repaired(g, cfg.get('repaired') or [])
     C.mark_stated(g, cfg.get('stated') or [])
+    remove_lent_deps(g, cfg.get('lent_deps') or {})
     add_extra_deps(g, cfg.get('extra_deps') or {})
     names = cfg.get('instance_names') or {}
     if isinstance(names, str):

@@ -4567,6 +4567,28 @@ def test_cli_extra_deps_adds_the_instance_no_record_shows(tmp_path):
         CLI.load_graph(dict(cfg, extra_deps={need: ['CD.IC.one_b']}))
 
 
+def test_cli_lent_deps_leaves_out_a_declaration_used_only_by_its_lifted_proof(tmp_path):
+    # q685: eoArgsD's term named one `eoPz1._proof_N` and nothing else of eoPz1, 125 CPU s planned for it
+    CLI = _cli()
+    cfg = {'work': FIX, 'src': FIX}
+    g = C.Graph.load(os.path.join(FIX, 'decl_graph.jsonl'), FIX)
+    named = lambda nd: nd.sdeps | nd.ndeps | nd.ideps
+    n, x = next((n, x) for n in sorted(g.nodes) for x in sorted(g.nodes[n].sdeps & g.nodes[n].term) if x != n)
+    other = next(k for k in sorted(g.nodes) if k not in g.nodes[n].deps and k != n)
+    with pytest.raises(C.CarveError, match='names .* itself'):
+        CLI.load_graph(dict(cfg, lent_deps={n: [x]}))
+    with pytest.raises(C.CarveError, match='does not need'):
+        CLI.load_graph(dict(cfg, lent_deps={n: [other]}))
+    with pytest.raises(C.CarveError, match='unknown declaration CD.nope'):
+        CLI.load_graph(dict(cfg, lent_deps={n: ['CD.nope']}))
+    nd = g.nodes[n]
+    before = set(nd.deps)
+    nd.sdeps, nd.ndeps, nd.ideps, nd.sig = nd.sdeps - {x}, nd.ndeps - {x}, nd.ideps - {x}, nd.sig | {x}
+    assert x in g.closure([n]) and x not in named(nd)
+    CLI.remove_lent_deps(g, {n: [x]})
+    assert nd.deps == before - {x} and x not in nd.term | nd.tdeps | nd.sig
+
+
 def _written(d):
     return {os.path.relpath(os.path.join(r, f), d): open(os.path.join(r, f), encoding='utf-8').read()
             for r, _, fs in os.walk(d) for f in fs}
@@ -6278,6 +6300,18 @@ def test_an_attribute_line_that_declares_is_in_one_file(apart):
     assert (at['CC.quad'] != at["CC.quad'"]) == apart
     for s in 'PQ':
         assert [n for n, t in text.items() if re.search(r'attribute \[ext\] %s\b' % s, t)] == [at['CC.' + s]]
+
+
+def test_a_file_with_only_an_attribute_line_has_no_variables():
+    # q685 (2026-12-29): the copy postExecutionAt alone in its file: 174 CPU s with the module's `variable` blocks, 156 without
+    g, p = _copy_plan(True)
+    at = {k: b['name'] for b in p['bundles'] for k in b['nodes']}
+    text = {k: C.strip(_gen_text(g, p, n)) for k, n in at.items()}
+    for c in ('CC.dbl', 'CC.quad', 'CC.dbl_eq', 'CC.idx', '_private.CmdDev.A.0.CC.hid'):
+        assert 'to_additive' in text[c] and not re.search(r'^\s*variable\b', text[c], re.M), c
+    assert re.search(r'^variable \{M : Type\} \[Mul M\]', text["CC.dbl'"], re.M)       # a declaration keeps them
+    g, p = _copy_plan(False)                                                        # so does a file with both
+    assert re.search(r'^variable \{M : Type\} \[Mul M\]', ''.join(C.strip(_gen_text(g, p, b['name'])) for b in p['bundles']), re.M)
 
 
 def test_a_theorem_an_attribute_line_copies_is_no_published_statement():

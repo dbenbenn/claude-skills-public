@@ -5378,7 +5378,10 @@ class Carver:
         # (nothing kept follows), it would name the variables just dropped (UniversalFInfinity
         # B005: `local notation "hf" => (Fact.out : Function.Injective f)`, "Unknown identifier
         # `f` at quotation precheck")
-        decls = [c2 for c2 in info.commands if c2.index in kept]
+        # A kept `attribute` line (a copy that `attribute [to_additive (relevant_arg := _) X] X'` makes is a node
+        # of its own) names constants only and uses no `variable`: a file with nothing else after them pays for
+        # their elaboration and for all the notations in them (q685 postExecutionAt: 156 CPU s without, 174 with)
+        decls = [c2 for c2 in info.commands if c2.index in kept and not generating_entries(c2)]
         for c in info.commands:
             if c.index in drop:
                 continue
