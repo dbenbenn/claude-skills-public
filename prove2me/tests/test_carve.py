@@ -289,6 +289,23 @@ def test_config_kernel_lemmas_in_bundles_names_the_kernel_decided_theorems(g):
     assert cli.bundle_theorems({'kernel_lemmas_in_bundles': True}, g) == {'CD.Co.rdef_pos'}   # not the instance
 
 
+def test_config_bundle_theorems_names_theorems_one_by_one(g):
+    # q685: the key was in a config and read by nothing, so the theorem would have stayed a piece's business
+    cli = _carve_script()
+    cfg = {'targets': TARGETS, 'bundle_theorems': ['CD.pick_eq']}
+    assert cli.bundle_theorems(cfg, g) == {'CD.pick_eq'}
+    both = cli.bundle_theorems(dict(cfg, kernel_lemmas_in_bundles=True), g)
+    assert both == {'CD.pick_eq', 'CD.Co.rdef_pos'}
+    P = C.make_plan(g, TARGETS, bundle_theorems=cli.bundle_theorems(cfg, g))
+    assert C.check_plan(g, P) == [] and any('CD.pick_eq' in b['nodes'] for b in P['bundles'])
+    for bad, why in ((dict(cfg, bundle_theorems=['CD.nosuch']), 'not a theorem'),
+                     (dict(cfg, bundle_theorems=[TARGETS[0]]), 'published statement'),
+                     (dict(cfg, forced=['CD.pick_eq']), 'published statement'),
+                     (dict(cfg, bundle_theorems=['CD.simpA']), 'no target uses')):
+        with pytest.raises(SystemExit, match=why):
+            cli.bundle_theorems(bad, g)
+
+
 def test_kernel_lemmas_in_bundles_takes_only_computational_leaves(monkeypatch):
     # q148: `bound2 := by … decide` also used analytic lemmas (`ts_contains`, `RBox.lower_lt`); taking
     # it put 19k non-kernel theorems (Taylor caps, integrals) into bundles with it, 5 statements left
@@ -6189,3 +6206,109 @@ def test_a_derive_fintype_helper_belongs_to_the_instance_that_made_it():
     g2 = C.Graph(g.consts, g.imports, g.ext_ns, g.infos)
     assert g2.owner[inst] not in g2.nodes[g2.owner[T]].deps
     assert g2.owner[T] in g2.nodes[g2.owner[inst]].deps
+
+
+# ---- constants an `attribute [...]` line declares (q685) ----
+
+COPY = os.path.join(HERE, 'lean_fixtures', 'cmds_copy')
+
+
+def _copy_plan(apart):
+    """The CmdDev copies in one bundle, or (`apart`) each declaration and each copy in a bundle of its own."""
+    g = C.Graph.load(os.path.join(COPY, 'decl_graph.jsonl'), COPY)
+    p = C.make_plan(g, ['CC.' + x for x in ('eight_eq', 'dbl_two', 'idx_snd', 'six_eq', 'p_eq', 'q_iff', 'plain_eq')],
+                    budget=0.05, piece_size=10**6, bundle_budget=1e9, bundle_size=10**9,
+                    cost=C.size_costs(g, bytes_per_second=10000), bundle_prefix='CC')
+    for b in list(p['bundles']) if apart else ():
+        parts = [[k] for k in sorted(b['nodes'], key=lambda k: (g.nodes[k].module, g.nodes[k].cmd))]
+        p = C.split_bundles(g, p, {b['name']}, {}, None, parts_of={b['name']: parts})
+    return g, p
+
+
+def test_a_copy_made_by_an_attribute_line_is_a_declaration_of_its_own():
+    # q685 (2026-12-29): `attribute [to_additive C] X'` gives C the line's position; no node owned it, so its users had
+    # no edge to C or X' (26 of 27 copies), and a line under `set_option … in` went into every file of its module
+    g, _ = _copy_plan(False)
+    assert set(g.copies.values()) == {'CC.dbl', 'CC.quad', 'CC.dbl_eq', 'CC.idx', '_private.CmdDev.A.0.CC.hid'}
+    for c, x in (('CC.dbl', "CC.dbl'"), ('CC.quad', "CC.quad'"), ('CC.dbl_eq', "CC.dbl_eq'"), ('CC.idx', "CC.idx'")):
+        assert x in g.nodes[c].deps and c not in g.nodes[x].deps
+        assert not g.nodes[c].theorem                       # never a statement: the copy of a stub's `sorry`
+    assert {'CC.dbl', 'CC.quad'} <= g.nodes['CC.eight'].deps
+    assert 'CC.dbl_eq' in g.nodes['CC.dbl_two'].deps        # tagged simp by its own name, used by rfl
+    w = C.kernel_weights(g)
+    assert w['CC.quad'] == g.nodes["CC.quad'"].size         # as dear as what it copies
+    # `ext` and the like stay with their target
+    assert g.owner['CC.P.ext'] == g.owner['CC.P.ext_iff'] == 'CC.P' and g.owner['CC.Q.ext_iff'] == 'CC.Q'
+    assert 'CC.Q' in g.nodes['CC.q_iff'].deps
+
+
+@pytest.mark.parametrize('apart', [False, True])
+def test_an_attribute_line_that_declares_is_in_one_file(apart):
+    g, p = _copy_plan(apart)
+    assert C.check_plan(g, p) == []
+    text = {b['name']: C.strip(_gen_text(g, p, b['name'])) for b in p['bundles']}
+    at = {k: b['name'] for b in p['bundles'] for k in b['nodes']}
+    for line, k in (('dbl]', 'CC.dbl'), ('quad]', 'CC.quad'), ('dbl_eq]', 'CC.dbl_eq'), ('idx]', 'CC.idx'),
+                    ('hid]', '_private.CmdDev.A.0.CC.hid')):
+        assert [n for n, t in text.items() if re.search(r'to_additive[^\]]* ' + re.escape(line), t)] == [at[k]], line
+    assert (at['CC.quad'] != at["CC.quad'"]) == apart
+    for s in 'PQ':
+        assert [n for n, t in text.items() if re.search(r'attribute \[ext\] %s\b' % s, t)] == [at['CC.' + s]]
+
+
+def test_a_theorem_an_attribute_line_copies_is_no_published_statement():
+    # its copy's proof is the translation of the theorem's own proof term: `sorry`, if only the stub is there
+    g, p = _copy_plan(True)
+    at = {k: b['name'] for b in p['bundles'] for k in b['nodes']}
+    assert at["CC.dbl_eq'"] != at['CC.dbl_eq'] and C.copy_sources(g, 'CC.dbl_eq') == {"CC.dbl_eq'"}
+    kw = dict(budget=0.05, piece_size=10**6, bundle_budget=1e9, bundle_size=10**9, cost=C.size_costs(g), bundle_prefix='CC')
+    with pytest.raises(C.CarveError, match='would copy `sorry`'):
+        C.make_plan(g, ['CC.dbl_two'], ["CC.dbl_eq'"], **kw)
+    q = C.make_plan(g, ["CC.dbl_eq'"], **kw)            # nothing here uses the copy
+    assert C.check_plan(g, q) == []
+    p['nodes'].append("CC.dbl_eq'")
+    assert [x for x in C.check_plan(g, p) if 'would copy the `sorry` of its stub' in x]
+
+
+def test_check_plan_reports_a_constant_no_node_owns():
+    g, p = _copy_plan(False)
+    g.owner.pop('CC.quad')
+    probs = C.check_plan(g, p)
+    assert [x for x in probs if 'CC.eight uses CC.quad, which no declaration of the graph owns' in x], probs
+    # one without a position (`x.eq_1`) is made again by Lean
+    g.consts['CC.quad'] = dict(g.consts['CC.quad'], r=None)
+    assert C.check_plan(g, p) == []
+
+
+@pytest.mark.lean
+@pytest.mark.parametrize('apart', [False, True])
+def test_copies_compile_with_their_source_and_apart_from_it(apart, tmp_path):
+    g, p = _copy_plan(apart)
+    _compile_in_publish_order(g, p, tmp_path)
+
+
+@pytest.mark.lean
+def test_decl_graph_reproduces_the_copy_recording(tmp_path):
+    C.record_fixture(COPY, 'CmdDev', ['CmdDev.B'], str(tmp_path / 'olean'), str(tmp_path / 'rec'))
+    new, old = (open(os.path.join(d, 'decl_graph.jsonl'), encoding='utf-8').read() for d in (tmp_path / 'rec', COPY))
+    assert new == old
+
+
+def test_an_unread_name_in_an_unhygienic_notation_is_not_guessed_by_its_last_part(monkeypatch):
+    # q685 (2026-12-29), DiagonalCalendarReturnedReading: `local notation "axes" => Fintype.card (Cube D)` before the
+    # `variable` line of D: Lean records nothing for the body, and `Fintype.card` was taken for the project's only `….card`
+    g = C.Graph.load(os.path.join(FIX, 'decl_graph.jsonl'), FIX)
+    m = 'CarveDev.HygNote'
+    info = g.infos[m]
+    (c,) = [c for c in info.commands if c.short_kind in C.NOTATION and '"nPAIR"' in C.leanedit.text(info, c.index)]
+    assert HN + 'pair' in g._source_refs(info, c, m, None)
+    c.resolved = []
+    c.idents = [dict(i, name='Fintype.pair') if i['name'] == 'pair' else i for i in c.idents]
+    g._readings.clear()
+    assert g._source_refs(info, c, m, None) == set()
+    c.idents = [dict(i, name='HygNote.pair') if i['name'] == 'Fintype.pair' else i for i in c.idents]
+    assert HN + 'pair' in g._source_refs(info, c, m, None)      # a name that resolves is still read from the text
+    monkeypatch.setattr(C, '_unhygienic', lambda *a: False)     # the guess stays for other notations
+    c.idents = [dict(i, name='Fintype.pair') if i['name'] == 'HygNote.pair' else i for i in c.idents]
+    g._readings.clear()
+    assert HN + 'pair' in g._source_refs(info, c, m, None)

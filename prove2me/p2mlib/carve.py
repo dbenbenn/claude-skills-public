@@ -104,6 +104,19 @@ def generating_attribute(txt):
                if e.split())
 
 
+def generating_entries(c):
+    """The entries of attribute command c, bare or under `set_option … in`, that declare new constants (`attrs`; none for
+    a declaration's own `@[…]` list)."""
+    if c.decl_kind or c.names or c.short_kind not in ('attribute', 'in'):
+        return []
+    return [a for a in c.attrs or () if a.split() and a.split()[0] in GENERATING_ATTRIBUTES]
+
+
+def attribute_targets(c):
+    """The constants Lean resolved the names of attribute command c to, less those it declares."""
+    return {x[2] for x in c.resolved or () if x[2] and not (len(x) > 3 and x[3] == 'b')}
+
+
 def restricted_attribute(txt):
     """Does an `attribute [...]` command set, globally, an attribute only the declaring file may?"""
     return any(e.split()[0] in RESTRICTED_ATTRIBUTES for e in attribute_entries(txt) or ()
@@ -996,6 +1009,7 @@ class Graph:
         for m, info in self.infos.items():
             starts[m] = [(c.start.line, c.start.col) for c in info.commands]
         ranged = collections.defaultdict(list)          # (module, cmd) -> constants
+        made = collections.defaultdict(list)            # the same, for an `attribute` command that declares constants
         for n, x in self.consts.items():
             m = x['m']
             if m not in self.infos or not x.get('r'):
@@ -1005,6 +1019,9 @@ class Graph:
             if i < 0:
                 continue
             c = self.infos[m].commands[i]
+            if (c.end.line, c.end.col) >= pos and generating_entries(c):
+                made[(m, i)].append(n)
+                continue
             if (c.end.line, c.end.col) < pos or not _is_decl_command(c):
                 continue                                 # a notation's parser constants, …
             ranged[(m, i)].append(n)
@@ -1023,6 +1040,7 @@ class Graph:
             self.cmd_node[(m, i)] = prim
             for n in ns:
                 self.owner[n] = prim
+        self._own_made_constants(made)
         # generated constants without a range (`foo.proof_1`, `Foo.mk.injEq`): their name's owner
         for n, x in self.consts.items():
             if n in self.owner or x['m'] not in self.infos:
@@ -1082,6 +1100,36 @@ class Graph:
             self.by_module[nd.module].append(k)
         for m in self.by_module:
             self.by_module[m].sort(key=lambda k: self.nodes[k].cmd)
+
+    def _own_made_constants(self, made):
+        """The constants an `attribute [...]` line declares (`made`: {(module, command): [name]}). Lean gives them that line's
+        range, so no declaration command owned them and their users got no edge (q685 2026-12-29: 26 of 27 copies).
+        * `attribute [to_additive C] X`: the line is a node of its own, C, resting on X: the copy is elaborated anew, so
+          that a plan may keep the two apart. Never a published statement (its proof would copy the stub's `sorry`), so
+          not a `theorem` node. So is a line whose targets are another module's or the library's.
+        * `reassoc`, `simps`, `ext`, …: they join their target's node; the target's file applies the line."""
+        self.copies = {}                                 # (module, cmd) -> node
+        for (m, i), ns in sorted(made.items()):
+            info = self.infos[m]
+            c = info.commands[i]
+            here = {self.owner[t] for t in attribute_targets(c) if t in self.owner and self.consts[t]['m'] == m}
+            if here and not any(e.split()[0] in ('to_additive', 'to_dual') for e in generating_entries(c)):
+                for n in ns:
+                    x = self.consts[n]
+                    uses = {self.owner.get(d) for d in x['t'] + x['v']} & here
+                    k = min(uses or here, key=lambda k: (not pubname(n).startswith(pubname(k)), k))
+                    self.owner[n] = k
+                    self.nodes[k].names.append(n)
+                continue
+            prim = min(ns, key=lambda n: (len(pubname(n)), n))
+            x = self.consts[prim]
+            a, b = info.command_span(i)
+            self.nodes[prim] = Node(prim, m, i, sorted(ns), x['k'], False, x['i'], any(self.consts[n]['s'] for n in ns),
+                                    x['u'], b - a, prim.startswith('_private.'))
+            self.cmd_node[(m, i)] = prim
+            self.copies[(m, i)] = prim
+            for n in ns:
+                self.owner[n] = prim
 
     # ---------------------------------------------------------- names and namespaces
     def _build_names(self):
@@ -1340,7 +1388,9 @@ class Graph:
         what module m could see: imported modules, or earlier commands of m."""
         opens = self.scope_opens(info, c, m)
         out, sig = set(), set()
-        used = None
+        # a notation under hygiene false: `Fintype.card` in a body Lean could not read yet is no field of a local, so not the
+        # project's only `….card` (q685); what its fields mean is in the terms that use it
+        used = set() if c.short_kind in NOTATION and _unhygienic(info, c) else None
         if me in self.nodes:
             used = set()
             for n in self.nodes[me].names:
@@ -1603,6 +1653,9 @@ class Graph:
     def _rfl_theorem(self, k):
         """Is node k a theorem whose proof is `rfl` (simp then uses it as a dsimp lemma)?"""
         nd = self.nodes.get(k)
+        if nd is not None and (nd.module, nd.cmd) in self.copies:       # the copy of one
+            return any(self._rfl_theorem(self.owner.get(t))
+                       for t in attribute_targets(self.infos[nd.module].commands[nd.cmd]))
         if nd is None or not nd.theorem:
             return False
         info = self.infos[nd.module]
@@ -1953,6 +2006,8 @@ def kernel_weights(g):
         if info is None:
             continue
         c = info.commands[nd.cmd]
+        if (nd.module, nd.cmd) in g.copies:              # elaborated anew: as dear as what it copies, whatever its text
+            out[k] = max((g.nodes[g.owner[t]].size for t in attribute_targets(c) if t in g.owner), default=0)
         if c.value_start is None:
             continue
         if kernel_decided(strip(info.text_bytes[c.value_start.byte:c.end.byte].decode('utf-8', 'replace'))):
@@ -2932,6 +2987,11 @@ def _plan_round(g, targets, forced=(), budget=60.0, piece_size=700_000, bundle_b
         if t not in g.nodes:
             raise CarveError('unknown target %s' % t)
     reach = g.closure(targets + forced)
+    copied = {x for k in reach for x in copy_sources(g, k)}
+    for t in targets + forced:
+        if t in copied:
+            raise CarveError('%s cannot be a published statement: an `attribute [to_additive …]` line copies it, and from its '
+                             'stub would copy `sorry`; leave it out of `forced`, and a bundle proves it' % t)
     # what a forced statement mentions is bundle material, a private one's local definitions and hoisted proofs too (q904)
     given = {d for t in targets + forced if g.nodes[t].theorem for d in g.nodes[t].sig}
     quiet = (g.quiet_private() - _shared_defs - given) if local_defs else set()
@@ -3067,7 +3127,7 @@ def _plan_round(g, targets, forced=(), budget=60.0, piece_size=700_000, bundle_b
         # pieces, as `fold` would put it
         return nd.theorem and not nd.private and ascii_ok(k) and nd.sig <= b_or_ext and \
             k not in renames and k not in excluded and not max_only_universes(g, k) and \
-            not instance_command(g, k)
+            not instance_command(g, k) and k not in copied
 
     for t in sorted(nodes):
         if instance_command(g, t):
@@ -3082,7 +3142,7 @@ def _plan_round(g, targets, forced=(), budget=60.0, piece_size=700_000, bundle_b
     def private_ok(k):
         nd = g.nodes[k]
         return nd.private and nd.theorem and ascii_ok(k) and nd.sig <= b_or_ext and k not in renames \
-            and k not in excluded and not max_only_universes(g, k) and not instance_command(g, k)
+            and k not in excluded and not max_only_universes(g, k) and not instance_command(g, k) and k not in copied
 
     if promote_private:
         # the automatic split of a slow piece (carve_pipeline calibrate_pieces) may promote these
@@ -4183,6 +4243,30 @@ def _frozen_bundles(plan):
     return set(plan.get('frozen') or ())
 
 
+def copy_sources(g, k):
+    """The theorem nodes that node k copies, if an `attribute [to_additive C] X` line makes it (Graph.copies). The copy's
+    proof is the translation of X's proof term, so a file making it needs X itself, not X's stub: from a published
+    statement it would copy `sorry`."""
+    nd = g.nodes[k]
+    if (nd.module, nd.cmd) not in g.copies:
+        return set()
+    own = {g.owner.get(t) for t in attribute_targets(g.infos[nd.module].commands[nd.cmd])} - {None, k}
+    return {x for x in own if g.nodes[x].theorem}
+
+
+def unowned_uses(g, k):
+    """The constants of the project's modules that node k's compiled constants name and no node owns, though Lean records
+    where the text declares them: k has no edge to what makes them, so a file with k lacks them (q685 2026-12-29: the copies
+    of `attribute [to_additive C] X`). Those without a position (`x.eq_1`, `x.congr_simp`) Lean makes again in each file."""
+    out = set()
+    for n in g.nodes[k].names:
+        x = g.consts.get(n) or {}
+        for d in list(x.get('t') or ()) + list(x.get('v') or ()):
+            if d not in g.owner and d in g.consts and g.consts[d].get('r') and g.consts[d]['m'] in g.infos:
+                out.add(d)
+    return sorted(out)
+
+
 def check_plan(g, plan):
     """What would not compile: every dependency of a bundle member in its bundle or one it
     imports; of a piece, in the piece, an imported statement or its bundles; of a statement, in
@@ -4205,6 +4289,16 @@ def check_plan(g, plan):
         for k in p['keep']:
             if g.nodes[k].sorry:
                 probs.append('piece %s: %s uses sorry' % (n, k))
+    files = [('bundle ' + b['name'], b['nodes']) for b in plan['bundles'] if b['name'] not in frozen] + \
+        [('piece ' + n, p['keep']) for n, p in plan['pieces'].items()]
+    for f, keys in files:
+        for k in keys:
+            for x in sorted(copy_sources(g, k) & set(plan['nodes'])):
+                probs.append('%s: %s is a copy of the published statement %s, and would copy the `sorry` of its stub: '
+                             'keep %s in a bundle (not a target, not in `forced`)' % (f, k, x, x))
+            for d in unowned_uses(g, k):
+                probs.append('%s: %s uses %s, which no declaration of the graph owns (%s line %d): nothing brings it into the file'
+                             % (f, k, d, g.consts[d]['m'], g.consts[d]['r'][0]))
     for n, b in piece_cycles(plan):
         probs.append('publish cycle: piece %s imports bundle %s, which waits for statement %s to be '
                      'Proved (resolve_piece_cycles makes the piece self-contained)' % (n, b, n))
@@ -5122,9 +5216,9 @@ class Carver:
 
     def _drops(self, m, kept, have):
         g, info = self.g, self.g.infos[m]
-        drop = set()
+        drop, copies = set(), getattr(g, 'copies', {})
         for c in info.commands:
-            if _is_decl_command(c) and c.index not in kept:
+            if (_is_decl_command(c) or (m, c.index) in copies) and c.index not in kept:
                 drop.add(c.index)
             elif c.short_kind in DIAGNOSTIC or c.decl_kind == 'example':
                 drop.add(c.index)
@@ -5133,7 +5227,15 @@ class Carver:
         # notations and attributes that name gone declarations
         keep_global = set()
         for c in info.commands:
-            if c.index in drop:
+            if c.index in drop or (m, c.index) in copies:
+                continue
+            if c.short_kind == 'in' and generating_entries(c):
+                # `set_option … in attribute [reassoc] x`: applied once, by the file declaring x, as the bare line is; and
+                # `… in attribute [to_additive self] x._proof_1` goes with x
+                refs = [i for i in c.idents or [] if i['role'] == 'ref']
+                own = {g.owner[t] for t in attribute_targets(c) if t in g.owner and g.consts[t]['m'] == m}
+                if refs and len(self.gone_refs(m, c, have)) == len(refs) or own and not own & set(self.keep):
+                    drop.add(c.index)
                 continue
             if c.short_kind in NOTATION or c.short_kind == 'attribute':
                 refs = [i for i in c.idents or [] if i['role'] == 'ref']
@@ -5321,6 +5423,15 @@ class Carver:
                         drop.add(c.index)
                     else:
                         reps[c.index] = _cmd_text(info, c, edits)
+                continue
+            if (m, c.index) in g.copies:                 # a node of its own (Graph.copies): the line as it stands
+                ren_edits = self._rename_edits(info, c, m, opens, rename)
+                new = rename.get(g.copies[(m, c.index)])
+                if new:
+                    ren_edits += [(i['start'], i['end'], '.'.join(i['name'].split('.')[:-1] + [new]))
+                                  for i in c.idents or [] if i['role'] == 'attr']
+                if ren_edits:
+                    reps[c.index] = _cmd_text(info, c, ren_edits)
                 continue
             if k == 'attribute':
                 txt = leanedit.text(info, c.index)

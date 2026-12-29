@@ -1,0 +1,1663 @@
+{
+ "commands": [
+  {
+   "attrs": [],
+   "context": [
+    {
+     "cmds": [],
+     "opener": null
+    }
+   ],
+   "declares": [],
+   "declares_kinds": [],
+   "end": {
+    "byte": 29,
+    "col": 12,
+    "line": 3
+   },
+   "heads": [],
+   "idents": [
+    {
+     "end": 29,
+     "name": "CC",
+     "role": "scope",
+     "start": 27
+    }
+   ],
+   "ids": [],
+   "inst_keys": [],
+   "insts": [],
+   "kind": "Lean.Parser.Command.namespace",
+   "kinds_used": [],
+   "names": [],
+   "namespace": "",
+   "opens": [],
+   "resolved": [],
+   "sig_insts": [],
+   "sig_used_keys": [],
+   "start": {
+    "byte": 17,
+    "col": 0,
+    "line": 3
+   },
+   "used_keys": []
+  },
+  {
+   "attrs": [],
+   "context": [
+    {
+     "cmds": [],
+     "opener": null
+    },
+    {
+     "cmds": [],
+     "opener": 0
+    }
+   ],
+   "decl_kind": "Lean.Parser.Command.definition",
+   "declares": [
+    [
+     "CC.eight",
+     "",
+     []
+    ]
+   ],
+   "declares_kinds": [],
+   "end": {
+    "byte": 72,
+    "col": 41,
+    "line": 5
+   },
+   "heads": [],
+   "idents": [
+    {
+     "end": 40,
+     "name": "eight",
+     "role": "decl",
+     "start": 35
+    },
+    {
+     "end": 43,
+     "name": "a",
+     "role": "binder",
+     "start": 42
+    },
+    {
+     "end": 49,
+     "name": "Nat",
+     "role": "ref",
+     "start": 46
+    },
+    {
+     "end": 56,
+     "name": "Nat",
+     "role": "ref",
+     "start": 53
+    },
+    {
+     "end": 64,
+     "name": "quad",
+     "role": "ref",
+     "start": 60
+    },
+    {
+     "end": 66,
+     "name": "[anonymous]",
+     "role": "ref",
+     "start": 66
+    },
+    {
+     "end": 69,
+     "name": "dbl",
+     "role": "ref",
+     "start": 66
+    },
+    {
+     "end": 71,
+     "name": "a",
+     "role": "ref",
+     "start": 70
+    }
+   ],
+   "ids": [
+    {
+     "end": {
+      "byte": 40,
+      "col": 9,
+      "line": 5
+     },
+     "start": {
+      "byte": 35,
+      "col": 4,
+      "line": 5
+     }
+    }
+   ],
+   "inst_keys": [
+    "Add Nat"
+   ],
+   "insts": [],
+   "kind": "Lean.Parser.Command.declaration",
+   "kinds_used": [],
+   "names": [
+    "CC.eight"
+   ],
+   "namespace": "CC",
+   "opens": [],
+   "resolved": [
+    [
+     35,
+     40,
+     "CC.eight",
+     "b"
+    ],
+    [
+     35,
+     40,
+     "",
+     "b"
+    ],
+    [
+     42,
+     43,
+     "",
+     "b"
+    ],
+    [
+     46,
+     49,
+     "Nat"
+    ],
+    [
+     53,
+     56,
+     "Nat"
+    ],
+    [
+     60,
+     64,
+     "CC.quad"
+    ],
+    [
+     66,
+     69,
+     "CC.dbl"
+    ],
+    [
+     70,
+     71,
+     ""
+    ]
+   ],
+   "sig_insts": [],
+   "sig_used_keys": [],
+   "start": {
+    "byte": 31,
+    "col": 0,
+    "line": 5
+   },
+   "used_keys": [],
+   "value_start": {
+    "byte": 57,
+    "col": 26,
+    "line": 5
+   }
+  },
+  {
+   "attrs": [],
+   "context": [
+    {
+     "cmds": [],
+     "opener": null
+    },
+    {
+     "cmds": [],
+     "opener": 0
+    }
+   ],
+   "decl_kind": "Lean.Parser.Command.theorem",
+   "declares": [
+    [
+     "CC.eight_eq",
+     "",
+     []
+    ]
+   ],
+   "declares_kinds": [],
+   "end": {
+    "byte": 150,
+    "col": 77,
+    "line": 6
+   },
+   "heads": [],
+   "idents": [
+    {
+     "end": 89,
+     "name": "eight_eq",
+     "role": "decl",
+     "start": 81
+    },
+    {
+     "end": 92,
+     "name": "a",
+     "role": "binder",
+     "start": 91
+    },
+    {
+     "end": 98,
+     "name": "Nat",
+     "role": "ref",
+     "start": 95
+    },
+    {
+     "end": 107,
+     "name": "eight",
+     "role": "ref",
+     "start": 102
+    },
+    {
+     "end": 109,
+     "name": "a",
+     "role": "ref",
+     "start": 108
+    },
+    {
+     "end": 115,
+     "name": "dbl",
+     "role": "ref",
+     "start": 112
+    },
+    {
+     "end": 117,
+     "name": "a",
+     "role": "ref",
+     "start": 116
+    },
+    {
+     "end": 123,
+     "name": "dbl",
+     "role": "ref",
+     "start": 120
+    },
+    {
+     "end": 125,
+     "name": "a",
+     "role": "ref",
+     "start": 124
+    },
+    {
+     "end": 129,
+     "name": "[anonymous]",
+     "role": "ref",
+     "start": 129
+    },
+    {
+     "end": 132,
+     "name": "dbl",
+     "role": "ref",
+     "start": 129
+    },
+    {
+     "end": 134,
+     "name": "a",
+     "role": "ref",
+     "start": 133
+    },
+    {
+     "end": 140,
+     "name": "dbl",
+     "role": "ref",
+     "start": 137
+    },
+    {
+     "end": 142,
+     "name": "a",
+     "role": "ref",
+     "start": 141
+    },
+    {
+     "end": 150,
+     "name": "rfl",
+     "role": "ref",
+     "start": 147
+    }
+   ],
+   "ids": [
+    {
+     "end": {
+      "byte": 89,
+      "col": 16,
+      "line": 6
+     },
+     "start": {
+      "byte": 81,
+      "col": 8,
+      "line": 6
+     }
+    }
+   ],
+   "inst_keys": [
+    "Add Nat",
+    "HAdd",
+    "HAdd Nat Nat Nat"
+   ],
+   "insts": [],
+   "kind": "Lean.Parser.Command.declaration",
+   "kinds_used": [],
+   "names": [
+    "CC.eight_eq"
+   ],
+   "namespace": "CC",
+   "opens": [],
+   "resolved": [
+    [
+     81,
+     89,
+     "CC.eight_eq",
+     "b"
+    ],
+    [
+     81,
+     89,
+     "",
+     "b"
+    ],
+    [
+     91,
+     92,
+     "",
+     "b"
+    ],
+    [
+     95,
+     98,
+     "Nat"
+    ],
+    [
+     102,
+     107,
+     "CC.eight"
+    ],
+    [
+     108,
+     109,
+     ""
+    ],
+    [
+     112,
+     115,
+     "CC.dbl"
+    ],
+    [
+     116,
+     117,
+     ""
+    ],
+    [
+     120,
+     123,
+     "CC.dbl"
+    ],
+    [
+     124,
+     125,
+     ""
+    ],
+    [
+     129,
+     132,
+     "CC.dbl"
+    ],
+    [
+     133,
+     134,
+     ""
+    ],
+    [
+     137,
+     140,
+     "CC.dbl"
+    ],
+    [
+     141,
+     142,
+     ""
+    ],
+    [
+     147,
+     150,
+     "rfl"
+    ]
+   ],
+   "sig_insts": [],
+   "sig_used_keys": [],
+   "start": {
+    "byte": 73,
+    "col": 0,
+    "line": 6
+   },
+   "used_keys": [],
+   "value_start": {
+    "byte": 144,
+    "col": 71,
+    "line": 6
+   }
+  },
+  {
+   "attrs": [],
+   "context": [
+    {
+     "cmds": [],
+     "opener": null
+    },
+    {
+     "cmds": [],
+     "opener": 0
+    }
+   ],
+   "decl_kind": "Lean.Parser.Command.theorem",
+   "declares": [
+    [
+     "CC.dbl_two",
+     "",
+     []
+    ]
+   ],
+   "declares_kinds": [],
+   "end": {
+    "byte": 189,
+    "col": 38,
+    "line": 7
+   },
+   "heads": [],
+   "idents": [
+    {
+     "end": 166,
+     "name": "dbl_two",
+     "role": "decl",
+     "start": 159
+    },
+    {
+     "end": 172,
+     "name": "dbl",
+     "role": "ref",
+     "start": 169
+    }
+   ],
+   "ids": [
+    {
+     "end": {
+      "byte": 166,
+      "col": 15,
+      "line": 7
+     },
+     "start": {
+      "byte": 159,
+      "col": 8,
+      "line": 7
+     }
+    }
+   ],
+   "inst_keys": [
+    "Add Nat",
+    "OfNat Nat"
+   ],
+   "insts": [],
+   "kind": "Lean.Parser.Command.declaration",
+   "kinds_used": [],
+   "names": [
+    "CC.dbl_two"
+   ],
+   "namespace": "CC",
+   "opens": [],
+   "resolved": [
+    [
+     159,
+     166,
+     "",
+     "b"
+    ],
+    [
+     159,
+     166,
+     "CC.dbl_two",
+     "b"
+    ],
+    [
+     169,
+     172,
+     "CC.dbl"
+    ]
+   ],
+   "sig_insts": [],
+   "sig_used_keys": [],
+   "start": {
+    "byte": 151,
+    "col": 0,
+    "line": 7
+   },
+   "used_keys": [],
+   "value_start": {
+    "byte": 179,
+    "col": 28,
+    "line": 7
+   }
+  },
+  {
+   "attrs": [],
+   "context": [
+    {
+     "cmds": [],
+     "opener": null
+    },
+    {
+     "cmds": [],
+     "opener": 0
+    }
+   ],
+   "decl_kind": "Lean.Parser.Command.theorem",
+   "declares": [
+    [
+     "CC.idx_snd",
+     "",
+     []
+    ]
+   ],
+   "declares_kinds": [],
+   "end": {
+    "byte": 259,
+    "col": 69,
+    "line": 8
+   },
+   "heads": [],
+   "idents": [
+    {
+     "end": 205,
+     "name": "idx_snd",
+     "role": "decl",
+     "start": 198
+    },
+    {
+     "end": 208,
+     "name": "a",
+     "role": "binder",
+     "start": 207
+    },
+    {
+     "end": 214,
+     "name": "Nat",
+     "role": "ref",
+     "start": 211
+    },
+    {
+     "end": 219,
+     "name": "[anonymous]",
+     "role": "ref",
+     "start": 219
+    },
+    {
+     "end": 222,
+     "name": "idx",
+     "role": "ref",
+     "start": 219
+    },
+    {
+     "end": 239,
+     "name": "Nat.one_lt_two",
+     "role": "ref",
+     "start": 225
+    },
+    {
+     "end": 241,
+     "name": "a",
+     "role": "ref",
+     "start": 240
+    },
+    {
+     "end": 248,
+     "name": "a",
+     "role": "ref",
+     "start": 247
+    },
+    {
+     "end": 252,
+     "name": "a",
+     "role": "ref",
+     "start": 251
+    },
+    {
+     "end": 259,
+     "name": "rfl",
+     "role": "ref",
+     "start": 256
+    }
+   ],
+   "ids": [
+    {
+     "end": {
+      "byte": 205,
+      "col": 15,
+      "line": 8
+     },
+     "start": {
+      "byte": 198,
+      "col": 8,
+      "line": 8
+     }
+    }
+   ],
+   "inst_keys": [
+    "Add Nat",
+    "HAdd",
+    "HAdd Nat Nat Nat",
+    "OfNat Nat"
+   ],
+   "insts": [],
+   "kind": "Lean.Parser.Command.declaration",
+   "kinds_used": [],
+   "names": [
+    "CC.idx_snd"
+   ],
+   "namespace": "CC",
+   "opens": [],
+   "resolved": [
+    [
+     198,
+     205,
+     "CC.idx_snd",
+     "b"
+    ],
+    [
+     198,
+     205,
+     "",
+     "b"
+    ],
+    [
+     207,
+     208,
+     "",
+     "b"
+    ],
+    [
+     211,
+     214,
+     "Nat"
+    ],
+    [
+     219,
+     222,
+     "CC.idx"
+    ],
+    [
+     225,
+     239,
+     "Nat.one_lt_two"
+    ],
+    [
+     240,
+     241,
+     ""
+    ],
+    [
+     247,
+     248,
+     ""
+    ],
+    [
+     251,
+     252,
+     ""
+    ],
+    [
+     256,
+     259,
+     "rfl"
+    ]
+   ],
+   "sig_insts": [],
+   "sig_used_keys": [],
+   "start": {
+    "byte": 190,
+    "col": 0,
+    "line": 8
+   },
+   "used_keys": [],
+   "value_start": {
+    "byte": 253,
+    "col": 63,
+    "line": 8
+   }
+  },
+  {
+   "attrs": [],
+   "context": [
+    {
+     "cmds": [],
+     "opener": null
+    },
+    {
+     "cmds": [],
+     "opener": 0
+    }
+   ],
+   "decl_kind": "Lean.Parser.Command.theorem",
+   "declares": [
+    [
+     "CC.six_eq",
+     "",
+     []
+    ]
+   ],
+   "declares_kinds": [],
+   "end": {
+    "byte": 321,
+    "col": 61,
+    "line": 9
+   },
+   "heads": [],
+   "idents": [
+    {
+     "end": 274,
+     "name": "six_eq",
+     "role": "decl",
+     "start": 268
+    },
+    {
+     "end": 277,
+     "name": "a",
+     "role": "binder",
+     "start": 276
+    },
+    {
+     "end": 283,
+     "name": "Nat",
+     "role": "ref",
+     "start": 280
+    },
+    {
+     "end": 290,
+     "name": "six",
+     "role": "ref",
+     "start": 287
+    },
+    {
+     "end": 292,
+     "name": "a",
+     "role": "ref",
+     "start": 291
+    },
+    {
+     "end": 298,
+     "name": "dbl",
+     "role": "ref",
+     "start": 295
+    },
+    {
+     "end": 300,
+     "name": "[anonymous]",
+     "role": "ref",
+     "start": 300
+    },
+    {
+     "end": 303,
+     "name": "dbl",
+     "role": "ref",
+     "start": 300
+    },
+    {
+     "end": 305,
+     "name": "a",
+     "role": "ref",
+     "start": 304
+    },
+    {
+     "end": 312,
+     "name": "dbl",
+     "role": "ref",
+     "start": 309
+    },
+    {
+     "end": 314,
+     "name": "a",
+     "role": "ref",
+     "start": 313
+    },
+    {
+     "end": 321,
+     "name": "rfl",
+     "role": "ref",
+     "start": 318
+    }
+   ],
+   "ids": [
+    {
+     "end": {
+      "byte": 274,
+      "col": 14,
+      "line": 9
+     },
+     "start": {
+      "byte": 268,
+      "col": 8,
+      "line": 9
+     }
+    }
+   ],
+   "inst_keys": [
+    "Add Nat",
+    "HAdd",
+    "HAdd Nat Nat Nat"
+   ],
+   "insts": [],
+   "kind": "Lean.Parser.Command.declaration",
+   "kinds_used": [],
+   "names": [
+    "CC.six_eq"
+   ],
+   "namespace": "CC",
+   "opens": [],
+   "resolved": [
+    [
+     268,
+     274,
+     "CC.six_eq",
+     "b"
+    ],
+    [
+     268,
+     274,
+     "",
+     "b"
+    ],
+    [
+     276,
+     277,
+     "",
+     "b"
+    ],
+    [
+     280,
+     283,
+     "Nat"
+    ],
+    [
+     287,
+     290,
+     "CC.six"
+    ],
+    [
+     291,
+     292,
+     ""
+    ],
+    [
+     295,
+     298,
+     "CC.dbl"
+    ],
+    [
+     300,
+     303,
+     "CC.dbl"
+    ],
+    [
+     304,
+     305,
+     ""
+    ],
+    [
+     309,
+     312,
+     "CC.dbl"
+    ],
+    [
+     313,
+     314,
+     ""
+    ],
+    [
+     318,
+     321,
+     "rfl"
+    ]
+   ],
+   "sig_insts": [],
+   "sig_used_keys": [],
+   "start": {
+    "byte": 260,
+    "col": 0,
+    "line": 9
+   },
+   "used_keys": [],
+   "value_start": {
+    "byte": 315,
+    "col": 55,
+    "line": 9
+   }
+  },
+  {
+   "attrs": [],
+   "context": [
+    {
+     "cmds": [],
+     "opener": null
+    },
+    {
+     "cmds": [],
+     "opener": 0
+    }
+   ],
+   "decl_kind": "Lean.Parser.Command.theorem",
+   "declares": [
+    [
+     "CC.p_eq",
+     "",
+     []
+    ]
+   ],
+   "declares_kinds": [],
+   "end": {
+    "byte": 397,
+    "col": 75,
+    "line": 10
+   },
+   "heads": [],
+   "idents": [
+    {
+     "end": 334,
+     "name": "p_eq",
+     "role": "decl",
+     "start": 330
+    },
+    {
+     "end": 337,
+     "name": "p",
+     "role": "binder",
+     "start": 336
+    },
+    {
+     "end": 339,
+     "name": "q",
+     "role": "binder",
+     "start": 338
+    },
+    {
+     "end": 343,
+     "name": "P",
+     "role": "ref",
+     "start": 342
+    },
+    {
+     "end": 347,
+     "name": "h",
+     "role": "binder",
+     "start": 346
+    },
+    {
+     "end": 353,
+     "name": "p.x",
+     "role": "ref",
+     "start": 350
+    },
+    {
+     "end": 359,
+     "name": "q.x",
+     "role": "ref",
+     "start": 356
+    },
+    {
+     "end": 363,
+     "name": "k",
+     "role": "binder",
+     "start": 362
+    },
+    {
+     "end": 369,
+     "name": "p.y",
+     "role": "ref",
+     "start": 366
+    },
+    {
+     "end": 375,
+     "name": "q.y",
+     "role": "ref",
+     "start": 372
+    },
+    {
+     "end": 380,
+     "name": "p",
+     "role": "ref",
+     "start": 379
+    },
+    {
+     "end": 384,
+     "name": "q",
+     "role": "ref",
+     "start": 383
+    },
+    {
+     "end": 393,
+     "name": "P.ext",
+     "role": "ref",
+     "start": 388
+    },
+    {
+     "end": 395,
+     "name": "h",
+     "role": "ref",
+     "start": 394
+    },
+    {
+     "end": 397,
+     "name": "k",
+     "role": "ref",
+     "start": 396
+    }
+   ],
+   "ids": [
+    {
+     "end": {
+      "byte": 334,
+      "col": 12,
+      "line": 10
+     },
+     "start": {
+      "byte": 330,
+      "col": 8,
+      "line": 10
+     }
+    }
+   ],
+   "inst_keys": [],
+   "insts": [],
+   "kind": "Lean.Parser.Command.declaration",
+   "kinds_used": [],
+   "names": [
+    "CC.p_eq"
+   ],
+   "namespace": "CC",
+   "opens": [],
+   "resolved": [
+    [
+     330,
+     334,
+     "CC.p_eq",
+     "b"
+    ],
+    [
+     330,
+     334,
+     "",
+     "b"
+    ],
+    [
+     336,
+     337,
+     "",
+     "b"
+    ],
+    [
+     338,
+     339,
+     "",
+     "b"
+    ],
+    [
+     342,
+     343,
+     "CC.P"
+    ],
+    [
+     346,
+     347,
+     "",
+     "b"
+    ],
+    [
+     350,
+     351,
+     ""
+    ],
+    [
+     350,
+     353,
+     "CC.P.x"
+    ],
+    [
+     352,
+     353,
+     "CC.P.x"
+    ],
+    [
+     356,
+     357,
+     ""
+    ],
+    [
+     356,
+     359,
+     "CC.P.x"
+    ],
+    [
+     358,
+     359,
+     "CC.P.x"
+    ],
+    [
+     362,
+     363,
+     "",
+     "b"
+    ],
+    [
+     366,
+     367,
+     ""
+    ],
+    [
+     366,
+     369,
+     "CC.P.y"
+    ],
+    [
+     368,
+     369,
+     "CC.P.y"
+    ],
+    [
+     372,
+     373,
+     ""
+    ],
+    [
+     372,
+     375,
+     "CC.P.y"
+    ],
+    [
+     374,
+     375,
+     "CC.P.y"
+    ],
+    [
+     379,
+     380,
+     ""
+    ],
+    [
+     383,
+     384,
+     ""
+    ],
+    [
+     388,
+     393,
+     "CC.P.ext"
+    ],
+    [
+     394,
+     395,
+     ""
+    ],
+    [
+     396,
+     397,
+     ""
+    ]
+   ],
+   "sig_insts": [],
+   "sig_used_keys": [],
+   "start": {
+    "byte": 322,
+    "col": 0,
+    "line": 10
+   },
+   "used_keys": [],
+   "value_start": {
+    "byte": 385,
+    "col": 63,
+    "line": 10
+   }
+  },
+  {
+   "attrs": [],
+   "context": [
+    {
+     "cmds": [],
+     "opener": null
+    },
+    {
+     "cmds": [],
+     "opener": 0
+    }
+   ],
+   "decl_kind": "Lean.Parser.Command.theorem",
+   "declares": [
+    [
+     "CC.q_iff",
+     "",
+     []
+    ]
+   ],
+   "declares_kinds": [],
+   "end": {
+    "byte": 456,
+    "col": 56,
+    "line": 11
+   },
+   "heads": [],
+   "idents": [
+    {
+     "end": 411,
+     "name": "q_iff",
+     "role": "decl",
+     "start": 406
+    },
+    {
+     "end": 414,
+     "name": "p",
+     "role": "binder",
+     "start": 413
+    },
+    {
+     "end": 416,
+     "name": "q",
+     "role": "binder",
+     "start": 415
+    },
+    {
+     "end": 420,
+     "name": "Q",
+     "role": "ref",
+     "start": 419
+    },
+    {
+     "end": 425,
+     "name": "p",
+     "role": "ref",
+     "start": 424
+    },
+    {
+     "end": 429,
+     "name": "q",
+     "role": "ref",
+     "start": 428
+    },
+    {
+     "end": 437,
+     "name": "p.x",
+     "role": "ref",
+     "start": 434
+    },
+    {
+     "end": 443,
+     "name": "q.x",
+     "role": "ref",
+     "start": 440
+    },
+    {
+     "end": 456,
+     "name": "Q.ext_iff",
+     "role": "ref",
+     "start": 447
+    }
+   ],
+   "ids": [
+    {
+     "end": {
+      "byte": 411,
+      "col": 13,
+      "line": 11
+     },
+     "start": {
+      "byte": 406,
+      "col": 8,
+      "line": 11
+     }
+    }
+   ],
+   "inst_keys": [],
+   "insts": [],
+   "kind": "Lean.Parser.Command.declaration",
+   "kinds_used": [],
+   "names": [
+    "CC.q_iff"
+   ],
+   "namespace": "CC",
+   "opens": [],
+   "resolved": [
+    [
+     406,
+     411,
+     "CC.q_iff",
+     "b"
+    ],
+    [
+     406,
+     411,
+     "",
+     "b"
+    ],
+    [
+     413,
+     414,
+     "",
+     "b"
+    ],
+    [
+     415,
+     416,
+     "",
+     "b"
+    ],
+    [
+     419,
+     420,
+     "CC.Q"
+    ],
+    [
+     424,
+     425,
+     ""
+    ],
+    [
+     428,
+     429,
+     ""
+    ],
+    [
+     434,
+     435,
+     ""
+    ],
+    [
+     434,
+     437,
+     "CC.Q.x"
+    ],
+    [
+     436,
+     437,
+     "CC.Q.x"
+    ],
+    [
+     440,
+     441,
+     ""
+    ],
+    [
+     440,
+     443,
+     "CC.Q.x"
+    ],
+    [
+     442,
+     443,
+     "CC.Q.x"
+    ],
+    [
+     447,
+     456,
+     "CC.Q.ext_iff"
+    ]
+   ],
+   "sig_insts": [],
+   "sig_used_keys": [],
+   "start": {
+    "byte": 398,
+    "col": 0,
+    "line": 11
+   },
+   "used_keys": [],
+   "value_start": {
+    "byte": 444,
+    "col": 44,
+    "line": 11
+   }
+  },
+  {
+   "attrs": [],
+   "context": [
+    {
+     "cmds": [],
+     "opener": null
+    },
+    {
+     "cmds": [],
+     "opener": 0
+    }
+   ],
+   "decl_kind": "Lean.Parser.Command.theorem",
+   "declares": [
+    [
+     "CC.plain_eq",
+     "",
+     []
+    ]
+   ],
+   "declares_kinds": [],
+   "end": {
+    "byte": 508,
+    "col": 51,
+    "line": 12
+   },
+   "heads": [],
+   "idents": [
+    {
+     "end": 473,
+     "name": "plain_eq",
+     "role": "decl",
+     "start": 465
+    },
+    {
+     "end": 476,
+     "name": "a",
+     "role": "binder",
+     "start": 475
+    },
+    {
+     "end": 482,
+     "name": "Nat",
+     "role": "ref",
+     "start": 479
+    },
+    {
+     "end": 491,
+     "name": "plain",
+     "role": "ref",
+     "start": 486
+    },
+    {
+     "end": 493,
+     "name": "a",
+     "role": "ref",
+     "start": 492
+    },
+    {
+     "end": 497,
+     "name": "a",
+     "role": "ref",
+     "start": 496
+    },
+    {
+     "end": 508,
+     "name": "rfl",
+     "role": "ref",
+     "start": 505
+    }
+   ],
+   "ids": [
+    {
+     "end": {
+      "byte": 473,
+      "col": 16,
+      "line": 12
+     },
+     "start": {
+      "byte": 465,
+      "col": 8,
+      "line": 12
+     }
+    }
+   ],
+   "inst_keys": [
+    "Add Nat",
+    "HAdd",
+    "HAdd Nat Nat Nat",
+    "OfNat Nat"
+   ],
+   "insts": [],
+   "kind": "Lean.Parser.Command.declaration",
+   "kinds_used": [],
+   "names": [
+    "CC.plain_eq"
+   ],
+   "namespace": "CC",
+   "opens": [],
+   "resolved": [
+    [
+     465,
+     473,
+     "CC.plain_eq",
+     "b"
+    ],
+    [
+     465,
+     473,
+     "",
+     "b"
+    ],
+    [
+     475,
+     476,
+     "",
+     "b"
+    ],
+    [
+     479,
+     482,
+     "Nat"
+    ],
+    [
+     486,
+     491,
+     "CC.plain"
+    ],
+    [
+     492,
+     493,
+     ""
+    ],
+    [
+     496,
+     497,
+     ""
+    ],
+    [
+     505,
+     508,
+     "rfl"
+    ]
+   ],
+   "sig_insts": [],
+   "sig_used_keys": [],
+   "start": {
+    "byte": 457,
+    "col": 0,
+    "line": 12
+   },
+   "used_keys": [],
+   "value_start": {
+    "byte": 502,
+    "col": 45,
+    "line": 12
+   }
+  },
+  {
+   "attrs": [],
+   "context": [
+    {
+     "cmds": [],
+     "opener": null
+    },
+    {
+     "cmds": [],
+     "opener": 0
+    }
+   ],
+   "declares": [],
+   "declares_kinds": [],
+   "end": {
+    "byte": 516,
+    "col": 6,
+    "line": 14
+   },
+   "heads": [],
+   "idents": [
+    {
+     "end": 516,
+     "name": "CC",
+     "role": "scope",
+     "start": 514
+    }
+   ],
+   "ids": [],
+   "inst_keys": [],
+   "insts": [],
+   "kind": "Lean.Parser.Command.end",
+   "kinds_used": [],
+   "names": [],
+   "namespace": "CC",
+   "opens": [],
+   "resolved": [],
+   "sig_insts": [],
+   "sig_used_keys": [],
+   "start": {
+    "byte": 510,
+    "col": 0,
+    "line": 14
+   },
+   "used_keys": []
+  },
+  {
+   "attrs": [],
+   "context": [
+    {
+     "cmds": [],
+     "opener": null
+    }
+   ],
+   "declares": [],
+   "declares_kinds": [],
+   "end": {
+    "byte": 517,
+    "col": 0,
+    "line": 15
+   },
+   "heads": [],
+   "idents": [],
+   "ids": [],
+   "inst_keys": [],
+   "insts": [],
+   "kind": "Lean.Parser.Command.eoi",
+   "kinds_used": [],
+   "names": [],
+   "namespace": "",
+   "opens": [],
+   "resolved": [],
+   "sig_insts": [],
+   "sig_used_keys": [],
+   "start": {
+    "byte": 517,
+    "col": 0,
+    "line": 15
+   },
+   "used_keys": []
+  }
+ ],
+ "decls": [],
+ "file": "CmdDev/B.lean",
+ "messages": [],
+ "mode": "elaborate"
+}

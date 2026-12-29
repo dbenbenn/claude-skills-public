@@ -114,6 +114,8 @@ CONFIG.json (paths may use ~):
    "kernel_lemmas_in_bundles": true,          # theorems proved by `decide` become bundle material:
                                               #   checked once, imported by the pieces (q148); do not
                                               #   use: closures grow past the verifier (q152)
+   "bundle_theorems": ["OAI.X.lemma"],        # these theorems become bundle material, with what their
+                                              #   proofs use: each proved once in a bundle and imported
    "promote_private": ["_private.M.0.OAI.X.lemma"],  # private theorems (graph node names) the
                                               # plan may promote to statements like public ones
                                               # (carve_pipeline: the private lemmas of a slow piece);
@@ -363,15 +365,34 @@ def bundle_theorems(cfg, g):
     proved by `decide` (C.kernel_weights) from definitions and other such leaves only, each then checked
     once in a bundle instead of in every piece using it. A proof that also uses a theorem of another kind
     stays a statement's business (q148: taking every `decide` proof pulled the analysis into bundles)."""
+    named = named_bundle_theorems(cfg, g)
     if not cfg.get('kernel_lemmas_in_bundles'):
-        return set()
+        return named
     out = {k for k in C.kernel_weights(g) if g.nodes[k].theorem and not g.nodes[k].instance}
     while True:
         bad = {k for k in out if any(d != k and d in g.nodes and g.nodes[d].theorem and d not in out
                                      for d in g.nodes[k].deps)}
         if not bad:
-            return out
+            return out | named
         out -= bad
+
+
+def named_bundle_theorems(cfg, g):
+    """Config `bundle_theorems`: theorems named one by one. A name that is no theorem of the graph, that
+    is a target or `forced`, or that no target uses, stops: make_plan would pass over it without a word."""
+    names = cfg.get('bundle_theorems') or []
+    if not names:
+        return set()
+    stated = set(cfg.get('targets') or ()) | set(cfg.get('forced') or ())
+    reach = g.closure([k for k in stated if k in g.nodes])
+    for k in names:
+        if k not in g.nodes or not g.nodes[k].theorem:
+            sys.exit('config `bundle_theorems`: %s is not a theorem of the graph' % k)
+        if k in stated:
+            sys.exit('config `bundle_theorems`: %s is a target or in `forced`, so a published statement' % k)
+        if k not in reach:
+            sys.exit('config `bundle_theorems`: no target uses %s' % k)
+    return set(names)
 
 
 def apply_cost_factors(cost, cfg):
