@@ -122,7 +122,9 @@ source, a mission's repo, stale live text and the paper's own Lean sit with thei
   'destructive' in any sense. And sure you can always post a comment too.") **When the disproof rests on a bug in
   the statement, always add both**: a flag on the item saying that the named theorem is not refuted, with a link to
   a corrected statement, and a comment on each associated mission (its `/missions` list can be empty; read the
-  item's source line too), "so no one thinks that like Schoenberg's theorem is disproved" (dbenbenn 2026-12-30);
+  item's source line too), "so no one thinks that like Schoenberg's theorem is disproved" (dbenbenn 2026-12-30). The disproof
+  comes first; the flag and comment after it need no approval. A faulty statement that we cannot disprove gets
+  no flag until dbenbenn has agreed to it;
 - submit any proof we have, including another route to a proved theorem (2026-10-02; Expansion 10's
   meaningfully-different rule still applies), on other captains' missions as on ours, a reduction of
   their statement to ours included (dbenbenn 2026-12-16, Schanuel: "standing permission also applies
