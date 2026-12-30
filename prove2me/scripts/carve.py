@@ -704,7 +704,6 @@ def _merge_gen(rs, patches):
     """The results of several `C.generate` calls, as one's. A patch is used if any call used it."""
     out = {k: [x for r in rs for x in r[k]] for k in
            ('files', 'over_cap', 'patches_frozen', 'stale_repairs', 'frozen_drift', 'long_lines_left')}
-    out.update({k: [x for r in rs for x in r.get(k, ())] for k in ('left_out', 'unreached')})
     out['sizes'] = {f: n for r in rs for f, n in r['sizes'].items()}
     olds = [pt['literal_old'] for pt in patches]
     idle = [set(r['patches_unused']) | {o for o, _ in r['patches_frozen']} for r in rs]
@@ -810,8 +809,7 @@ def generate(g, plan, out, kinds, names, *args, workers=None, key=None, **kw):
                         q[k] = [f for f in q[k] if f not in new]
                     q['sizes'] = {f: n for f, n in q['sizes'].items() if f not in new}
                     q['stale_repairs'] = [x for x in q['stale_repairs'] if x[0] not in base]
-                    for k in ('long_lines_left', 'left_out', 'unreached'):
-                        q[k] = [x for x in q.get(k, ()) if x[0] not in base]
+                    q['long_lines_left'] = [x for x in q['long_lines_left'] if x[0] not in base]
                     q['frozen_drift'] = [x for x in q['frozen_drift'] if x not in base]
                 now = losses(names_of)
                 off = {n for n in names_of if absent.get(n) != now.get(n)}
@@ -884,21 +882,6 @@ def gen_key(cfg, P, kinds, names, *texts):
     return h.hexdigest()
 
 
-def report_names(r, out, names=None, limit=30):
-    """`generate`'s 'left_out' and 'unreached': the counts, the first of the second, and (a full gen) both whole in
-    OUT/left_out.tsv and OUT/unreached.tsv (file, module, line, name)."""
-    for k, what in (('left_out', 'names dropped from wrapped attribute lines in files that lack them'),
-                    ('unreached', 'NAMES OUT OF REACH: a kept command names what its file lacks; Lean will stop there')):
-        rows = sorted(set(map(tuple, r.get(k, ()))))
-        if names is None:
-            with open(os.path.join(out, k + '.tsv'), 'w', encoding='utf-8') as f:
-                f.writelines('%s\t%s\t%d\t%s\n' % x for x in rows)
-        if rows:
-            print('%d %s (%d files)' % (len(rows), what, len({x[0] for x in rows})))
-            for x in rows[:limit] if k == 'unreached' else ():
-                print('  %s: %s:%d %s' % x)
-
-
 def run_gen(cfg, g, P, kinds, names):
     """`gen`: write the plan's files (`names`: only those bundles and nodes); exits 1 on a file over the
     cap or a stale patch."""
@@ -930,7 +913,6 @@ def run_gen(cfg, g, P, kinds, names):
               'space inside brackets); prove2.me\'s token scanner may time out on it (q259, q841), and split_run '
               'will not send a file with a line over %d (leantext.SCANNER_LINE_LIMIT): line-break it by carve '
               'patch' % (f, n, LONG_LINE, SCANNER_LINE_LIMIT))
-    report_names(r, cfg['out'], names)
     # a patch no generated file contains is stale (a collision suffix `_r<hex>_<n>` that changed
     # with the snapshot, a statement folded away): a full gen fails on it, as filter_patches does
     # for port patches (oaiq-123); a partial gen cannot tell
