@@ -27,6 +27,9 @@ CASES = [
               'or proof into smaller lemmas or definitions and checking each piece separately before retrying.', 'transient'),
     ('FAILED', 'Compilation timed out after 300s', 'own_timeout'),
     ('FAILED', 'definition does not compile: Import parser timed out after 5s', 'transient'),
+    # the platform's database gave up on the insert, not on the item (q876)
+    ('ERROR', "Failed to insert: {'message': 'canceling statement due to statement timeout', 'code': '57014', "
+              "'hint': None, 'details': None}", 'transient'),
     # oaiq-089: the platform's lexer timing out on small statements under load; a reset republished all nine
     ('FAILED', 'formal statement does not compile: could not lex the submitted code: Token scanner timed out after 10s',
      'transient'),

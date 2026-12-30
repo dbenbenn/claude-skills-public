@@ -60,6 +60,7 @@ TRANSIENT_CAP = 30       # transient failures before giving up for this run (col
 _TRANSIENT = re.compile(
     r"Failed to materialize the target's dependencies|Failed to resolve platform imports|"
     r"Internal error while publishing|DB error looking up import|ConnectionTerminated|"
+    r"canceling statement due to statement timeout|"
     r"Import parser timed out|Token scanner timed out|urlopen error|Connection(?:Reset|Refused)?Error|Temporary failure|"
     r"Network is unreachable|No route to host|Infrastructure fault|"
     # a refused post the platform answered with a server error (q151: "500 ... Verification service
