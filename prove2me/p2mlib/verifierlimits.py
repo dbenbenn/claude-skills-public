@@ -281,7 +281,7 @@ def metrics(plan, times):
         if ':' not in item:
             item = 'bundle:' + item
         m = out.setdefault(item, {})
-        for k in ('rss_mib', 'secs', 'closure_bytes'):
+        for k in ('rss_mib', 'secs', 'secs_core', 'closure_bytes'):
             if t.get(k):
                 m[k] = t[k]
     return out

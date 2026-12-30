@@ -26,6 +26,7 @@ if not (os.environ.get('P2M_LEAN') or os.environ.get('P2M_LIVE')):
 
 
 os.environ['P2M_REMOTE_LEAN'] = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'no-remote-lean.json')   # no second machine
+os.environ['P2M_TIMING_CORE'] = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'no-timing-core.json')   # no reserved core
 
 
 def fake_olean(path, payload=64):

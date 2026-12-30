@@ -728,6 +728,8 @@ by the same driver in native mode (`p2mlib/nativecarve.py`).
   first `time_scale`, add their private `keep` entries to `promote_private` (`config_set`) and re-plan once.
 - **Compiles on a second machine**: with `~/.config/p2m/remote-lean.json`, clearly fast compiles go to another box
   over ssh; failures and slow items are redone here. `python3 p2mlib/remotelean.py status` says what it did.
+- **Slow readings are timed twice**: with `~/.config/p2m/timing-core.json` (bosgame), carve_measure times an item over
+  80 s once more on a reserved core, free of the machine's load, and counts that times 1.2 (`p2mlib/timingcore.py`).
 - **One wild reading is the machine, not the piece** (q138: 1,595 s for a piece that takes 2.2 s alone). By hand,
   re-time a lone outlier with `lean -j1` and the carve's `olean/` ahead of LEAN_PATH (the toolchain's `lean`
   directly: `lake env` resets LEAN_PATH).

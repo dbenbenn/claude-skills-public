@@ -75,6 +75,9 @@ measured again. --jobs N measures the items of each wave N
 at a time (nothing imports a piece; the lean-cap wrapper queues the Lean runs); everything else stays in order,
 but for the bundles and statements whose imports --take-oleans supplied.
 
+A reading over 80 s is taken once more on a reserved core where the machine has one (p2mlib/timingcore.py,
+~/.config/p2m/timing-core.json): `secs` is then the lower, scaled figure, `secs_first` and `secs_core` the two readings.
+
 --take-oleans OLEANS SOURCES (once, with no measure running) takes .olean files compiled elsewhere with the same
 toolchain and Mathlib (OLEANS/Definitions, OLEANS/Theorems; another machine's error sweep) from the sources in
 SOURCES/Definitions, SOURCES/Theorems: each bundle and statement whose text there, with everything it imports, is the
@@ -103,7 +106,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(HERE))
-from p2mlib import carve as C, edgecheck as EC, leaninfo, localcheck as L, repair as RP  # noqa: E402
+from p2mlib import carve as C, edgecheck as EC, leaninfo, localcheck as L, repair as RP, timingcore  # noqa: E402
 
 _spec = importlib.util.spec_from_file_location('carve_cli', os.path.join(HERE, 'carve.py'))
 CLI = importlib.util.module_from_spec(_spec)
@@ -671,6 +674,7 @@ class Measure:
             r, out = self.run(path, mod or self.chk_module(n), env)
             r['key'] = k
             if r['ok']:
+                self.retime(item, path, mod or self.chk_module(n), env, r)
                 break
             alt = None if mod else self.statement_module_check(n, path, r, out, env)
             if alt:
@@ -691,6 +695,22 @@ class Measure:
                 open(src, 'w', encoding='utf-8').write(sol_new)
             self.record(src, cut)
         return r
+
+    def retime(self, item, path, module, env, r):
+        """A slow reading is taken once more on the reserved core, where there is one (p2mlib.timingcore): `secs` becomes
+        the core's seconds times the configured scale if that is less; both raw readings stay in the record."""
+        cfg = timingcore.config()
+        if not cfg or r['secs'] <= cfg['over'] or item in self.live_items():
+            return
+        with tempfile.TemporaryDirectory(prefix='retime-') as d, self.unlocked():      # the measured .olean stays as it is
+            core = timingcore.seconds(cfg, ['lean', '-j1', *L.VERIFIER_FLAGS, '-R', self.stage, '-o', os.path.join(d, 'x.olean'),
+                                            '-i', os.path.join(d, 'x.ilean'), os.path.join(self.stage, *module.split('.')) + '.lean'],
+                                      self.lean_ws, env, item, r['secs'])
+        if core is not None:
+            r['secs_first'], r['secs_core'] = r['secs'], round(core, 1)
+            r['secs'] = min(r['secs'], round(core * cfg['scale'], 1))
+            print('  %s: %.1f s here, %.1f s on the reserved core; counted as %.1f s' % (
+                item, r['secs_first'], r['secs_core'], r['secs']), flush=True)
 
     def unhide(self, n, text, out, env):
         """(text, cuts) for a piece whose `attribute [-instance]`/`[-simp]` lines name constants its imports no longer
