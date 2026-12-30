@@ -149,6 +149,8 @@ it. Each line names a defect that a mission of ours actually shipped or nearly s
   conjunctive theorem; a step the paper states with two hypotheses has both; a trailing "in
   particular" clause is not dropped. (*The variant trap*, below.)
 - Quantifier dependence taken from the result the proof cites, not only from the sentence.
+- Every structure and bundled hypothesis has a compiled non-trivial example (*Expansion 4*), and the audits
+  caught every planted error (*Auditing*).
 - The sentence does not *outrun* what it cites: when the paper says "by X and Y we conclude",
   read X and Y and check they reach the conclusion under the hypotheses actually stated.
   (*When the sentence outruns its citation*, below.)
@@ -614,6 +616,19 @@ independent `v` is too loose; `Type (max u v)` keeps "every `X`" and always cont
 `ULift G`. Siblings sharing a bundle quantify at one universe: q271's `theorem_2_3` at `{F : Type}`
 could not be called from its `Type*` siblings, so the edge 2.10 ← 2.3 cannot exist. And **re-run every local check file whenever a definition changes**: the universe
 check written for exactly this had been failing silently since the edit that broke it.
+
+**Every structure and every bundled hypothesis gets a non-trivial example, compiled, before a
+statement uses it** (dbenbenn, 2026-12-30, after Anthropic's "Tools for a golden library"). A structure
+nothing satisfies makes every theorem that assumes it true and empty, and neither Lean nor a read-back
+says so. Build one instance that a reader of the source would recognize, at parameters where the theorem has
+content. A degenerate example does not count: the empty set, dimension 0, the zero object, the trivial
+group, an endpoint of the parameter range. `QFS.WhitneyBallData` had an instance at $\kappa = 1$, where the
+ball is its own Whitney family; for $\kappa > 1$, the only case the paper needs, it had none, because its
+field `dyda` quantified over non-measurable functions too, for which `lintegral` is a lower integral. It
+passed two human audits and was disproved only in December 2026. If an example is too hard to build now, publish
+"an instance exists" as its own Open statement, say in the prose that the results depend on it, and try to
+*disprove* it before relying on it. For a definition that is a predicate, compile one object that has the
+property and one near-miss that does not.
 
 When Lean needs a structure the paper takes for granted (a quotient known abelian, a rank),
 build it so the instance exists by construction and say in the natural-language statement that
@@ -1602,6 +1617,17 @@ errors (a shift by $x$ written into a set-builder; a quantifier inverted). The r
 definition bodies as mandatory input, a ban on unverifiable counterfactuals ("this hypothesis is
 essential", every one false), a structural lint that every field of a structure-valued hypothesis
 is accounted for, a second error-only pass, then publish.
+
+**Plant errors to test the audit** (dbenbenn, 2026-12-30, same source). A clean verdict means little until
+the audit has been seen to catch something. For each mission, hand the auditors a few copies of its own
+definitions and statements with one deliberate defect each, mixed with the real ones and not announced:
+a dropped or swapped clause, `∀` for `∃`, a missing measurability or monotonicity hypothesis, `≤` for
+`<`, `ContDiff ℝ ⊤` (analytic) for `ContDiff ℝ ∞` (smooth), an infimum over a condition that can fail (a
+real `⨅` over an empty type is 0), an unmeetable field. Keep the planted copies outside the mission's
+own files, with a list of what was planted, and never upload one. Every planted defect must be caught by an
+audit, or by a compiled example or near-miss. One that is missed means the check is fixed and the
+real items are audited again, not that the plant is discounted. The last four on that list are
+defects found in published prove2.me statements.
 
 **Accretion.** Each correctness round finds an imprecision, the cheapest repair is a qualifying
 sentence, and after five rounds the passage is true and unreadable; the tell is corrective voice
