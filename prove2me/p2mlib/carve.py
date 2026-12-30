@@ -112,6 +112,16 @@ def generating_entries(c):
     return [a for a in c.attrs or () if a.split() and a.split()[0] in GENERATING_ATTRIBUTES]
 
 
+def _wrapped_attribute(info, c):
+    """The text offset (bytes) of the attribute command under `set_option … in` or `open private … in` heads, or None: a
+    command of kind `in` that declares nothing and whose last part is `attribute [...]`."""
+    if c.short_kind != 'in' or c.decl_kind or c.names:
+        return None
+    a = max((h['end'] for h in c.heads or ()), default=c.start.byte)
+    a = _skip_ws(info.text_bytes, a)
+    return a if re.match(rb'attribute\s*\[', info.text_bytes[a:c.end.byte]) else None
+
+
 def attribute_targets(c):
     """The constants Lean resolved the names of attribute command c to, less those it declares."""
     return {x[2] for x in c.resolved or () if x[2] and not (len(x) > 3 and x[3] == 'b')}
@@ -762,6 +772,7 @@ class Graph:
         # local instances a kept declaration used that a carved file could not put back in force
         # (they name a declaration the file lacks): (module, instance line, declaration line)
         self.lost_instances = []
+        self.left_out = self.unreached = None    # sets while `generate` writes a file: (module, line, name)
         # identifier tokens read from text because Lean recorded nothing for them, that the
         # text-based reading took for project constants: (module, line, token)
         self.fallbacks = []
@@ -5280,6 +5291,37 @@ class Carver:
         return [i for i in c.idents or [] if i['role'] == 'ref'
                 and self._gone(i['name'], c, m, have, opens, bound, idn=i)]
 
+    def _left_out(self, m, c, idents):
+        """Note the names a wrapped attribute line lost here (`generate` returns them with the file's name)."""
+        if getattr(self.g, 'left_out', None) is not None:
+            self.g.left_out |= {(m, c.start.line, i['name']) for i in idents}
+
+    def _note_unreached(self, info, c, m, have, opens, text):
+        """Note the names in the written text of c, a kept command that declares nothing or the heads of one that
+        does, that need a project declaration this file does not have: Lean will not find them."""
+        if getattr(self.g, 'unreached', None) is None:
+            return
+        spans = [(h['start'], h['end']) for h in c.heads or ()] if _is_decl_command(c) else [(c.start.byte, c.end.byte)]
+        code = None
+        for i in c.idents or ():
+            if i['role'] not in ('ref', 'attr') or not any(a <= i['start'] < b for a, b in spans):
+                continue
+            r = self.g.reading(info, c, i)
+            if r is None or not self._gone(i['name'], c, m, have, opens, idn=i):
+                continue
+            code = strip(text) if code is None else code
+            if re.search(r"(?<![\w.'])" + re.escape(i['name']) + r"(?![\w'])", code):
+                self.g.unreached.add((m, c.start.line, i['name']))
+
+    def _wrapped_refs(self, info, c, m, have):
+        """(targets, those of them not in the file): the identifiers after the attribute list of a wrapped attribute
+        command. The names and the module of an `open private … from M in` head are no targets."""
+        a = _wrapped_attribute(info, c)
+        end = _attribute_list_end(info.text_bytes, a, c.end.byte)
+        opens = self.g.scope_opens(info, c, m)
+        refs = [i for i in c.idents or [] if i['role'] == 'ref' and i['start'] >= end]
+        return refs, [i for i in refs if self._gone(i['name'], c, m, have, opens, idn=i)]
+
     def _drops(self, m, kept, have):
         g, info = self.g, self.g.infos[m]
         drop, copies = set(), getattr(g, 'copies', {})
@@ -5295,12 +5337,21 @@ class Carver:
         for c in info.commands:
             if c.index in drop or (m, c.index) in copies:
                 continue
+            if _wrapped_attribute(info, c) is not None and not generating_entries(c):
+                # `set_option … in attribute [local irreducible] X` with X carved elsewhere: "Unknown constant"
+                # (q685 first compile, 2026-12-30, 109 of 1,494 files); it goes with its targets, as the bare line does
+                refs, gone = self._wrapped_refs(info, c, m, have)
+                if refs and len(gone) == len(refs):
+                    self._left_out(m, c, gone)
+                    drop.add(c.index)
+                continue
             if c.short_kind == 'in' and generating_entries(c):
                 # `set_option … in attribute [reassoc] x`: applied once, by the file declaring x, as the bare line is; and
                 # `… in attribute [to_additive self] x._proof_1` goes with x
-                refs = [i for i in c.idents or [] if i['role'] == 'ref']
+                refs, gone = self._wrapped_refs(info, c, m, have) if _wrapped_attribute(info, c) is not None else (
+                    [i for i in c.idents or [] if i['role'] == 'ref'], self.gone_refs(m, c, have))
                 own = {g.owner[t] for t in attribute_targets(c) if t in g.owner and g.consts[t]['m'] == m}
-                if refs and len(self.gone_refs(m, c, have)) == len(refs) or own and not own & set(self.keep):
+                if refs and len(gone) == len(refs) or own and not own & set(self.keep):
                     drop.add(c.index)
                 continue
             if c.short_kind in NOTATION or c.short_kind == 'attribute':
@@ -5360,12 +5411,16 @@ class Carver:
             # a local instance counts even when dropped: the file may re-emit it for a kept
             # declaration in its scope (Erdős 3 v2: `local instance … : NeZero Ncrt` came back,
             # `local notation "Ncrt"` had gone)
-            # by Lean's record (the command's syntax contains the notation's kind) or by its text
+            # by Lean's record (the command's syntax contains the notation's kind) or by its text: with all its
+            # tokens, since a use writes every one (`"bt(" x ", " u ")"` counted as used wherever a `)` stood, and
+            # held `variable (B : … BootedPinStart …)` in a file without BootedPinStart: q685, 2026-12-30)
+            # (a separator, `(xs ", "* => …)`, is not in every use)
+            toks = toks - {x.strip() for x in re.findall(r'"((?:[^"\\]|\\.)*)"\s*\*', txt)} or toks
             kinds = set(c.declares_kinds or ())
             used = any((c2.index not in drop or _local_instance(info, c2)[0]) and
                        _in_scope(info, c.index, c2) and
                        (bool(kinds & set(c2.kinds_used or ())) or
-                        any(_uses_token(strip(info.slice(*info.command_span(c2.index))), tk) for tk in toks))
+                        all(_uses_token(strip(info.slice(*info.command_span(c2.index))), tk) for tk in toks))
                        for c2 in info.commands[c.index + 1:])
             if not used:
                 drop.add(c.index)
@@ -5458,6 +5513,7 @@ class Carver:
                     if c.index in drop and c.short_kind in NOTATION and (m, c.index) not in self.carried}
         inst_names = getattr(g, 'instance_names', None) or {}
         reactivated, local_attrs = set(), set()
+        heads = {}                 # kept declaration -> its heads as written here
         for c in info.commands:
             if c.short_kind == 'openPrivate' and c.index in drop:
                 alias = self._private_aliases(leanedit.text(info, c.index), have)
@@ -5504,6 +5560,20 @@ class Carver:
                                   for i in c.idents or [] if i['role'] == 'attr']
                 if ren_edits:
                     reps[c.index] = _cmd_text(info, c, ren_edits)
+                continue
+            if _wrapped_attribute(info, c) is not None:
+                # the targets this file lacks go, the others and the options stay. An `open private … from
+                # Solutions.F.M in` head names a port module ("unknown module", q685: 177 files) and goes: what it
+                # opened is public in the carved files (`deprivatize`), or stands in this one
+                refs, gone = self._wrapped_refs(info, c, m, have)
+                self._left_out(m, c, gone)
+                cut = [(h['start'], h['end']) for h in c.heads or () if _head_kind(h) == 'openPrivate' and
+                       any(w in g.infos for w in t[h['start']:h['end']].decode('utf-8').split())]
+                cut += [(i['start'], _skip_ws(t, i['end'])) for i in gone]
+                edits = [(a, b, '') for a, b in cut] + [e for e in self._rename_edits(info, c, m, opens, rename)
+                                                        if not any(a <= e[0] < b for a, b in cut)]
+                if edits:
+                    reps[c.index] = _cmd_text(info, c, edits)
                 continue
             if k == 'attribute':
                 txt = leanedit.text(info, c.index)
@@ -5612,6 +5682,7 @@ class Carver:
                                  'macro or syntax commands' % (m, k, c.start.line))
             pre = ''
             if c.index in kept:
+                heads[c.index] = ''
                 edits += self._decl_edits(info, c, m, have, alive, opens, dropped_vars,
                                           deprivatize and g.cmd_node.get((m, c.index)) not in self.keep_private,
                                           c.index in sorry, rename)
@@ -5627,6 +5698,10 @@ class Carver:
                     # (a private one under its collision rename: deprivatized in a bundle, two
                     # modules' `private instance : Countable O` share one public name)
                     edits.append((at, at, ' ' + rename.get(key, pubname(key).rsplit('.', 1)[-1])))
+                if c.heads:
+                    a, b = min(h['start'] for h in c.heads), max(h['end'] for h in c.heads)
+                    parts, cur = _apply(t, a, [e for e in edits if a <= e[0] and e[1] <= b])
+                    heads[c.index] = (b''.join(parts) + t[cur:b]).decode('utf-8')
                 pre = self._reactivate(info, c, m, drop, reactivated, inst_names, have, c.index in sorry)
                 pre += self._local_attrs(info, c, m, drop, local_attrs, have, c.index in sorry)
             elif c.short_kind in NOTATION:
@@ -5636,6 +5711,11 @@ class Carver:
                 reps[c.index] = pre + _cmd_text(info, c, edits)
         ends = shared_ends(info, drop)
         reps.update(ends)
+        for c in info.commands:
+            if c.index not in drop and c.short_kind not in OPENERS and c.short_kind not in ('end', 'open', 'export'):
+                txt = reps[c.index] if c.index in reps else leanedit.text(info, c.index)
+                txt = heads.get(c.index, txt)    # a declaration's heads only: what itself names is its closure
+                self._note_unreached(info, c, m, have, g.scope_opens(info, c, m), txt)
         first = info.commands[0].start.byte if info.commands else 0
         body = leanedit.remove_commands(info, set(drop) - set(ends), a=first, reps=reps)
         closers = []
@@ -6404,6 +6484,17 @@ class Carver:
                 else:
                     cut.append(span)
                 held.append(span)
+            elif hk == 'attribute':
+                # `attribute [local irreducible] X in <decl>` with X not in the file ("Unknown constant"): the
+                # head loses X, or goes when it names nothing else; the declaration and its other heads stay
+                a = _attribute_list_end(t, span[0], span[1])
+                refs = [i for i in ids if i['role'] == 'ref' and i['start'] >= a]
+                bad = [i for i in refs if self._gone(i['name'], c, m, have, opens, idn=i)]
+                self._left_out(m, c, bad)
+                if refs and len(bad) == len(refs):
+                    cut.append(span)
+                else:
+                    edits += [(i['start'], _skip_ws(t, i['end']), '') for i in bad]
         edits = [e for e in edits if not any(a <= e[0] < b for a, b in cut)]
         edits += [(a, b, '') for a, b in cut]
         if deprivatize and c.private:
@@ -7224,7 +7315,11 @@ def generate(g, plan, out, what=('bundles', 'stubs', 'pieces'), names=None, exte
              monomorphic=(), target_stubs=None, noncomputable=False, keep_private_theorems=False):
     """Write out/lib/Def_<bundle>.lean, out/lib/Thm_<slug>.lean (not for `external` nodes,
     published by someone else) and out/solutions/Sol_<slug>.lean. Returns {'files', 'sizes',
-    'over_cap'} (files over prove2.me's 1 MiB cap), 'patches_unused'}.
+    'over_cap'} (files over prove2.me's 1 MiB cap), 'patches_unused', 'left_out', 'unreached'}.
+
+    'left_out': [(file, module, line, name)], the targets that a wrapped attribute line (`set_option … in
+    attribute [local irreducible] X`) lost in a file without them. 'unreached': the same for the names a file's
+    kept commands still give although it lacks what they need (Lean stops there).
 
     `patches`: [{'literal_old', 'literal_new'}] text replacements applied to every generated file.
     Proof fixes (a port's leftover `sorry`, a slow proof) go here, never into the port's source: the
@@ -7263,11 +7358,20 @@ def generate(g, plan, out, what=('bundles', 'stubs', 'pieces'), names=None, exte
     os.makedirs(os.path.join(out, 'lib'), exist_ok=True)
     os.makedirs(os.path.join(out, 'solutions'), exist_ok=True)
     files = []
+    left_out, unreached = [], []
 
     used = set()
 
+    def fresh(txt_of, *a, **k):
+        """The text of one file, with what its carving notes in g.left_out and g.unreached started anew."""
+        g.left_out, g.unreached = set(), set()
+        return txt_of(*a, **k)
+
     def put(path, txt, published=None):
         base = os.path.basename(path)
+        if published is None:
+            left_out.extend((base,) + x for x in sorted(g.left_out))
+            unreached.extend((base,) + x for x in sorted(g.unreached))
         if published is None and getattr(g, 'library_hider', None):
             txt = g.library_hider(txt)
         for pt in patches:
@@ -7327,7 +7431,7 @@ def generate(g, plan, out, what=('bundles', 'stubs', 'pieces'), names=None, exte
         name = b['name']
         path = os.path.join(out, 'lib', 'Def_%s.lean' % name)
         if 'bundles' in what and (names is None or name in names):
-            txt = put(path, gen_bundle(g, plan, name, collapse_mathlib, keep_private_theorems),
+            txt = put(path, fresh(gen_bundle, g, plan, name, collapse_mathlib, keep_private_theorems),
                       frozen_text.get(name))
         elif name in frozen_text:
             txt = frozen_text[name]
@@ -7356,7 +7460,7 @@ def generate(g, plan, out, what=('bundles', 'stubs', 'pieces'), names=None, exte
         external = set(external) | set(plan.get('external', ()))
         if 'stubs' in what and n not in external:
             fn = 'Thm_%s.lean' % slug(statement_name(plan, n))
-            txt = gen_stub(g, plan, n, collapse_mathlib)
+            txt = fresh(gen_stub, g, plan, n, collapse_mathlib)
             nd0 = len(drift)
             put(os.path.join(out, 'lib', fn), monomorphize(txt) if n in monomorphic else txt,
                 frozen_stubs.get(fn))
@@ -7369,10 +7473,11 @@ def generate(g, plan, out, what=('bundles', 'stubs', 'pieces'), names=None, exte
                                  '`Type` (config statement_suffixes + monomorphic, q151) or fold it' % n)
         if 'pieces' in what and n in plan['pieces']:   # a stated leaf has no piece
             put(os.path.join(out, 'solutions', 'Sol_%s.lean' % slug(statement_name(plan, n))),
-                gen_piece(g, plan, n, collapse_mathlib, mono=n in monomorphic,
+                fresh(gen_piece, g, plan, n, collapse_mathlib, mono=n in monomorphic,
                           target_stub=(target_stubs or {}).get(n)))
+    g.left_out = g.unreached = None
     sizes = {f: os.path.getsize(f) for f in files}
-    return {'files': files, 'sizes': sizes, 'over_cap': [f for f, s in sizes.items() if s > SIZE_CAP],
+    return {'left_out': left_out, 'unreached': unreached, 'files': files, 'sizes': sizes, 'over_cap': [f for f, s in sizes.items() if s > SIZE_CAP],
             'patches_unused': [pt['literal_old'] for pt in patches
                                if pt['literal_old'] not in used and all(pt['literal_old'] != o for o, _ in frozen_hits)],
             'patches_frozen': [(o, f) for o, f in frozen_hits if o not in used],

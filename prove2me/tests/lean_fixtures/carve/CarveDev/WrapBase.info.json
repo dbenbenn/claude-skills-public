@@ -1,0 +1,786 @@
+{
+ "commands": [
+  {
+   "attrs": [],
+   "context": [
+    {
+     "cmds": [],
+     "opener": null
+    }
+   ],
+   "declares": [],
+   "declares_kinds": [],
+   "end": {
+    "byte": 102,
+    "col": 102,
+    "line": 1
+   },
+   "heads": [],
+   "idents": [],
+   "ids": [],
+   "inst_keys": [],
+   "insts": [],
+   "kind": "Lean.Parser.Command.moduleDoc",
+   "kinds_used": [],
+   "names": [],
+   "namespace": "",
+   "opens": [],
+   "resolved": [],
+   "sig_insts": [],
+   "sig_used_keys": [],
+   "start": {
+    "byte": 0,
+    "col": 0,
+    "line": 1
+   },
+   "used_keys": []
+  },
+  {
+   "attrs": [],
+   "context": [
+    {
+     "cmds": [],
+     "opener": null
+    }
+   ],
+   "declares": [],
+   "declares_kinds": [],
+   "end": {
+    "byte": 121,
+    "col": 17,
+    "line": 3
+   },
+   "heads": [],
+   "idents": [
+    {
+     "end": 121,
+     "name": "CD.Wrap",
+     "role": "scope",
+     "start": 114
+    }
+   ],
+   "ids": [],
+   "inst_keys": [],
+   "insts": [],
+   "kind": "Lean.Parser.Command.namespace",
+   "kinds_used": [],
+   "names": [],
+   "namespace": "",
+   "opens": [],
+   "resolved": [],
+   "sig_insts": [],
+   "sig_used_keys": [],
+   "start": {
+    "byte": 104,
+    "col": 0,
+    "line": 3
+   },
+   "used_keys": []
+  },
+  {
+   "attrs": [],
+   "context": [
+    {
+     "cmds": [],
+     "opener": null
+    },
+    {
+     "cmds": [],
+     "opener": 1
+    }
+   ],
+   "decl_kind": "Lean.Parser.Command.definition",
+   "declares": [
+    [
+     "CD.Wrap.one",
+     "",
+     []
+    ]
+   ],
+   "declares_kinds": [],
+   "end": {
+    "byte": 141,
+    "col": 18,
+    "line": 5
+   },
+   "heads": [],
+   "idents": [
+    {
+     "end": 130,
+     "name": "one",
+     "role": "decl",
+     "start": 127
+    },
+    {
+     "end": 136,
+     "name": "Nat",
+     "role": "ref",
+     "start": 133
+    }
+   ],
+   "ids": [
+    {
+     "end": {
+      "byte": 130,
+      "col": 7,
+      "line": 5
+     },
+     "start": {
+      "byte": 127,
+      "col": 4,
+      "line": 5
+     }
+    }
+   ],
+   "inst_keys": [
+    "OfNat Nat"
+   ],
+   "insts": [],
+   "kind": "Lean.Parser.Command.declaration",
+   "kinds_used": [],
+   "names": [
+    "CD.Wrap.one"
+   ],
+   "namespace": "CD.Wrap",
+   "opens": [],
+   "resolved": [
+    [
+     127,
+     130,
+     "",
+     "b"
+    ],
+    [
+     127,
+     130,
+     "CD.Wrap.one",
+     "b"
+    ],
+    [
+     133,
+     136,
+     "Nat"
+    ]
+   ],
+   "sig_insts": [],
+   "sig_used_keys": [],
+   "start": {
+    "byte": 123,
+    "col": 0,
+    "line": 5
+   },
+   "used_keys": [],
+   "value_start": {
+    "byte": 137,
+    "col": 14,
+    "line": 5
+   }
+  },
+  {
+   "attrs": [],
+   "context": [
+    {
+     "cmds": [],
+     "opener": null
+    },
+    {
+     "cmds": [],
+     "opener": 1
+    }
+   ],
+   "decl_kind": "Lean.Parser.Command.definition",
+   "declares": [
+    [
+     "CD.Wrap.two",
+     "",
+     []
+    ]
+   ],
+   "declares_kinds": [],
+   "end": {
+    "byte": 161,
+    "col": 18,
+    "line": 7
+   },
+   "heads": [],
+   "idents": [
+    {
+     "end": 150,
+     "name": "two",
+     "role": "decl",
+     "start": 147
+    },
+    {
+     "end": 156,
+     "name": "Nat",
+     "role": "ref",
+     "start": 153
+    }
+   ],
+   "ids": [
+    {
+     "end": {
+      "byte": 150,
+      "col": 7,
+      "line": 7
+     },
+     "start": {
+      "byte": 147,
+      "col": 4,
+      "line": 7
+     }
+    }
+   ],
+   "inst_keys": [
+    "OfNat Nat"
+   ],
+   "insts": [],
+   "kind": "Lean.Parser.Command.declaration",
+   "kinds_used": [],
+   "names": [
+    "CD.Wrap.two"
+   ],
+   "namespace": "CD.Wrap",
+   "opens": [],
+   "resolved": [
+    [
+     147,
+     150,
+     "",
+     "b"
+    ],
+    [
+     147,
+     150,
+     "CD.Wrap.two",
+     "b"
+    ],
+    [
+     153,
+     156,
+     "Nat"
+    ]
+   ],
+   "sig_insts": [],
+   "sig_used_keys": [],
+   "start": {
+    "byte": 143,
+    "col": 0,
+    "line": 7
+   },
+   "used_keys": [],
+   "value_start": {
+    "byte": 157,
+    "col": 14,
+    "line": 7
+   }
+  },
+  {
+   "attrs": [],
+   "context": [
+    {
+     "cmds": [],
+     "opener": null
+    },
+    {
+     "cmds": [],
+     "opener": 1
+    }
+   ],
+   "decl_kind": "Lean.Parser.Command.definition",
+   "declares": [
+    [
+     "CD.Wrap.three",
+     "",
+     []
+    ]
+   ],
+   "declares_kinds": [],
+   "end": {
+    "byte": 183,
+    "col": 20,
+    "line": 9
+   },
+   "heads": [],
+   "idents": [
+    {
+     "end": 172,
+     "name": "three",
+     "role": "decl",
+     "start": 167
+    },
+    {
+     "end": 178,
+     "name": "Nat",
+     "role": "ref",
+     "start": 175
+    }
+   ],
+   "ids": [
+    {
+     "end": {
+      "byte": 172,
+      "col": 9,
+      "line": 9
+     },
+     "start": {
+      "byte": 167,
+      "col": 4,
+      "line": 9
+     }
+    }
+   ],
+   "inst_keys": [
+    "OfNat Nat"
+   ],
+   "insts": [],
+   "kind": "Lean.Parser.Command.declaration",
+   "kinds_used": [],
+   "names": [
+    "CD.Wrap.three"
+   ],
+   "namespace": "CD.Wrap",
+   "opens": [],
+   "resolved": [
+    [
+     167,
+     172,
+     "",
+     "b"
+    ],
+    [
+     167,
+     172,
+     "CD.Wrap.three",
+     "b"
+    ],
+    [
+     175,
+     178,
+     "Nat"
+    ]
+   ],
+   "sig_insts": [],
+   "sig_used_keys": [],
+   "start": {
+    "byte": 163,
+    "col": 0,
+    "line": 9
+   },
+   "used_keys": [],
+   "value_start": {
+    "byte": 179,
+    "col": 16,
+    "line": 9
+   }
+  },
+  {
+   "attrs": [],
+   "context": [
+    {
+     "cmds": [],
+     "opener": null
+    },
+    {
+     "cmds": [],
+     "opener": 1
+    }
+   ],
+   "decl_kind": "Lean.Parser.Command.definition",
+   "declares": [
+    [
+     "_private.CarveDev.WrapBase.0.CD.Wrap.hidden",
+     "",
+     []
+    ]
+   ],
+   "declares_kinds": [],
+   "end": {
+    "byte": 249,
+    "col": 60,
+    "line": 11
+   },
+   "heads": [],
+   "idents": [
+    {
+     "end": 203,
+     "name": "hidden",
+     "role": "decl",
+     "start": 197
+    },
+    {
+     "end": 206,
+     "name": "n",
+     "role": "binder",
+     "start": 205
+    },
+    {
+     "end": 212,
+     "name": "Nat",
+     "role": "ref",
+     "start": 209
+    },
+    {
+     "end": 219,
+     "name": "Fin",
+     "role": "ref",
+     "start": 216
+    },
+    {
+     "end": 221,
+     "name": "[anonymous]",
+     "role": "ref",
+     "start": 221
+    },
+    {
+     "end": 222,
+     "name": "n",
+     "role": "ref",
+     "start": 221
+    },
+    {
+     "end": 236,
+     "name": "n",
+     "role": "ref",
+     "start": 235
+    }
+   ],
+   "ids": [
+    {
+     "end": {
+      "byte": 203,
+      "col": 18,
+      "line": 11
+     },
+     "start": {
+      "byte": 197,
+      "col": 12,
+      "line": 11
+     }
+    }
+   ],
+   "inst_keys": [
+    "Add Nat",
+    "Decidable LT.lt",
+    "HAdd",
+    "HAdd Nat Nat Nat",
+    "LT Nat",
+    "OfNat Nat"
+   ],
+   "insts": [],
+   "kind": "Lean.Parser.Command.declaration",
+   "kinds_used": [],
+   "names": [
+    "CD.Wrap.hidden"
+   ],
+   "namespace": "CD.Wrap",
+   "opens": [],
+   "private": {
+    "end": 192,
+    "start": 185
+   },
+   "resolved": [
+    [
+     197,
+     203,
+     "_private.CarveDev.WrapBase.0.CD.Wrap.hidden",
+     "b"
+    ],
+    [
+     197,
+     203,
+     "",
+     "b"
+    ],
+    [
+     205,
+     206,
+     "",
+     "b"
+    ],
+    [
+     209,
+     212,
+     "Nat"
+    ],
+    [
+     216,
+     219,
+     "Fin"
+    ],
+    [
+     221,
+     222,
+     ""
+    ],
+    [
+     235,
+     236,
+     ""
+    ]
+   ],
+   "sig_insts": [],
+   "sig_used_keys": [],
+   "start": {
+    "byte": 185,
+    "col": 0,
+    "line": 11
+   },
+   "used_keys": [],
+   "value_start": {
+    "byte": 229,
+    "col": 44,
+    "line": 11
+   }
+  },
+  {
+   "attrs": [],
+   "context": [
+    {
+     "cmds": [],
+     "opener": null
+    },
+    {
+     "cmds": [],
+     "opener": 1
+    }
+   ],
+   "decl_kind": "Lean.Parser.Command.definition",
+   "declares": [
+    [
+     "CD.Wrap.hiddenUser",
+     "",
+     []
+    ]
+   ],
+   "declares_kinds": [],
+   "end": {
+    "byte": 299,
+    "col": 48,
+    "line": 13
+   },
+   "heads": [],
+   "idents": [
+    {
+     "end": 265,
+     "name": "hiddenUser",
+     "role": "decl",
+     "start": 255
+    },
+    {
+     "end": 268,
+     "name": "n",
+     "role": "binder",
+     "start": 267
+    },
+    {
+     "end": 274,
+     "name": "Nat",
+     "role": "ref",
+     "start": 271
+    },
+    {
+     "end": 281,
+     "name": "Nat",
+     "role": "ref",
+     "start": 278
+    },
+    {
+     "end": 286,
+     "name": "[anonymous]",
+     "role": "ref",
+     "start": 286
+    },
+    {
+     "end": 292,
+     "name": "hidden",
+     "role": "ref",
+     "start": 286
+    },
+    {
+     "end": 294,
+     "name": "n",
+     "role": "ref",
+     "start": 293
+    },
+    {
+     "end": 299,
+     "name": "val",
+     "role": "ref",
+     "start": 296
+    }
+   ],
+   "ids": [
+    {
+     "end": {
+      "byte": 265,
+      "col": 14,
+      "line": 13
+     },
+     "start": {
+      "byte": 255,
+      "col": 4,
+      "line": 13
+     }
+    }
+   ],
+   "inst_keys": [
+    "Add Nat",
+    "HAdd",
+    "HAdd Nat Nat Nat",
+    "OfNat Nat"
+   ],
+   "insts": [],
+   "kind": "Lean.Parser.Command.declaration",
+   "kinds_used": [],
+   "names": [
+    "CD.Wrap.hiddenUser"
+   ],
+   "namespace": "CD.Wrap",
+   "opens": [],
+   "resolved": [
+    [
+     255,
+     265,
+     "CD.Wrap.hiddenUser",
+     "b"
+    ],
+    [
+     255,
+     265,
+     "",
+     "b"
+    ],
+    [
+     267,
+     268,
+     "",
+     "b"
+    ],
+    [
+     271,
+     274,
+     "Nat"
+    ],
+    [
+     278,
+     281,
+     "Nat"
+    ],
+    [
+     286,
+     292,
+     "_private.CarveDev.WrapBase.0.CD.Wrap.hidden"
+    ],
+    [
+     293,
+     294,
+     ""
+    ],
+    [
+     296,
+     299,
+     "Fin.val"
+    ]
+   ],
+   "sig_insts": [],
+   "sig_used_keys": [],
+   "start": {
+    "byte": 251,
+    "col": 0,
+    "line": 13
+   },
+   "used_keys": [],
+   "value_start": {
+    "byte": 282,
+    "col": 31,
+    "line": 13
+   }
+  },
+  {
+   "attrs": [],
+   "context": [
+    {
+     "cmds": [],
+     "opener": null
+    },
+    {
+     "cmds": [],
+     "opener": 1
+    }
+   ],
+   "declares": [],
+   "declares_kinds": [],
+   "end": {
+    "byte": 312,
+    "col": 11,
+    "line": 15
+   },
+   "heads": [],
+   "idents": [
+    {
+     "end": 312,
+     "name": "CD.Wrap",
+     "role": "scope",
+     "start": 305
+    }
+   ],
+   "ids": [],
+   "inst_keys": [],
+   "insts": [],
+   "kind": "Lean.Parser.Command.end",
+   "kinds_used": [],
+   "names": [],
+   "namespace": "CD.Wrap",
+   "opens": [],
+   "resolved": [],
+   "sig_insts": [],
+   "sig_used_keys": [],
+   "start": {
+    "byte": 301,
+    "col": 0,
+    "line": 15
+   },
+   "used_keys": []
+  },
+  {
+   "attrs": [],
+   "context": [
+    {
+     "cmds": [],
+     "opener": null
+    }
+   ],
+   "declares": [],
+   "declares_kinds": [],
+   "end": {
+    "byte": 313,
+    "col": 0,
+    "line": 16
+   },
+   "heads": [],
+   "idents": [],
+   "ids": [],
+   "inst_keys": [],
+   "insts": [],
+   "kind": "Lean.Parser.Command.eoi",
+   "kinds_used": [],
+   "names": [],
+   "namespace": "",
+   "opens": [],
+   "resolved": [],
+   "sig_insts": [],
+   "sig_used_keys": [],
+   "start": {
+    "byte": 313,
+    "col": 0,
+    "line": 16
+   },
+   "used_keys": []
+  }
+ ],
+ "decls": [],
+ "file": "CarveDev/WrapBase.lean",
+ "messages": [],
+ "mode": "elaborate"
+}
