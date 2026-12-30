@@ -124,7 +124,8 @@ source, a mission's repo, stale live text and the paper's own Lean sit with thei
   a corrected statement, and a comment on each associated mission (its `/missions` list can be empty; read the
   item's source line too), "so no one thinks that like Schoenberg's theorem is disproved" (dbenbenn 2026-12-30). The disproof
   comes first; the flag and comment after it need no approval. A faulty statement that we cannot disprove gets
-  no flag until dbenbenn has agreed to it;
+  no flag until dbenbenn has agreed to it. A flag can never be edited or withdrawn, so run
+  `scripts/check_flag.py` on every flag and comment text first (a draft called an author "his", 2026-12-30);
 - submit any proof we have, including another route to a proved theorem (2026-10-02; Expansion 10's
   meaningfully-different rule still applies), on other captains' missions as on ours, a reduction of
   their statement to ours included (dbenbenn 2026-12-16, Schanuel: "standing permission also applies
@@ -1728,6 +1729,7 @@ script prints its usage when run with no arguments.
 | `caveat_audit.py` | Audit the prose that explains a source-audit gap: does the natural-language statement's note account for each gap accurately, and does it claim anything the Lean or a citation does not back? |
 | `check_complete.py` | Is a mission's development complete? |
 | `check_description.py` | Run the prove2me skill's description checklist mechanically. |
+| `check_flag.py` | Check the text of a flag or a mission comment before it is posted. |
 | `check_pronouns.py` | Find gendered pronouns used for an author, in local mission prose or in live platform prose. |
 | `check_server_shape.py` | Compile every statement of a mission in server shape: its preamble + formal_statement, alone. |
 | `decisions.py` | The gap review: every source-audit finding on the goal and the milestones, decided by the human. *(library; used by `draft.py`, `source_audit.py`)* |
