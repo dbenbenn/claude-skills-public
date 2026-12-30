@@ -705,6 +705,7 @@ def _merge_gen(rs, patches):
     out = {k: [x for r in rs for x in r[k]] for k in
            ('files', 'over_cap', 'patches_frozen', 'stale_repairs', 'frozen_drift', 'long_lines_left')}
     out.update({k: [x for r in rs for x in r.get(k, ())] for k in ('left_out', 'unreached')})
+    out['renamed'] = sorted({tuple(x) for r in rs for x in r.get('renamed', ())})
     out['sizes'] = {f: n for r in rs for f, n in r['sizes'].items()}
     olds = [pt['literal_old'] for pt in patches]
     idle = [set(r['patches_unused']) | {o for o, _ in r['patches_frozen']} for r in rs]
@@ -886,7 +887,11 @@ def gen_key(cfg, P, kinds, names, *texts):
 
 def report_names(r, out, names=None, limit=30):
     """`generate`'s 'left_out' and 'unreached': the counts, the first of the second, and (a full gen) both whole in
-    OUT/left_out.tsv and OUT/unreached.tsv (file, module, line, name)."""
+    OUT/left_out.tsv and OUT/unreached.tsv (file, module, line, name); a full gen also writes OUT/renamed.tsv
+    (name in the port, public name in the files: a clash of private names, a hidden one, a copy)."""
+    if names is None:
+        with open(os.path.join(out, 'renamed.tsv'), 'w', encoding='utf-8') as f:
+            f.writelines('%s\t%s\n' % tuple(x) for x in r.get('renamed', ()))
     for k, what in (('left_out', 'names dropped from wrapped attribute lines in files that lack them'),
                     ('unreached', 'NAMES OUT OF REACH: a kept command names what its file lacks; Lean will stop there')):
         rows = sorted(set(map(tuple, r.get(k, ()))))

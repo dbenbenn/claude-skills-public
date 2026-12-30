@@ -201,7 +201,7 @@ def test_private_names_are_per_module(g):
     assert a in g.nodes['CD.double_succ'].deps and b not in g.nodes['CD.double_succ'].deps
     assert b in g.nodes['CD.main'].deps
     assert {k: v for k, v in C.collision_renames(g).items()
-            if '.IC.' not in k and '_dup' not in k and '.PrivKeep.' not in k} == {a: 'helper_p0', b: 'helper_p1'}
+            if '.IC.' not in k and '_dup' not in k and '.PrivKeep.' not in k and '.WrapClash.' not in k} == {a: 'helper_p0', b: 'helper_p1'}
 
 
 def test_attributed_theorem_is_an_extra_root(g):
@@ -2535,6 +2535,20 @@ def test_a_case_name_read_from_text_is_not_written_in_full(g_text):
     finally:
         g_text.lean_hits, leaf['role'] = real, role
     assert not [e for e in edits if e[0] == leaf['start']], edits
+
+
+def test_a_bracketed_fun_before_with_does_not_make_the_cases_patterns():
+    # q685 2026-12-30: `cases h : table e (fun i => (t i).head) with | two => …` was taken for alternatives of the `fun`, and
+    # became `| _root_.….TapeChoice.two =>` ("Invalid alternative name")
+    from types import SimpleNamespace as S
+    def head(text):
+        b = text.encode()
+        return C._match_pattern_head(S(text_bytes=b), {'start': b.index(b'two'), 'end': b.index(b'two') + 3})
+    assert not head('  cases h : table e (fun i => (t i).head) with\n  | one => a\n  | two => b\n')
+    assert not head('  cases h : f ⟨fun i => t i, [fun j => j]⟩ with\n  | two => b\n')
+    assert head('  match h : table e (fun i => (t i).head) with\n  | one => a\n  | two => b\n')
+    assert head('  exact (f fun i => match i with\n    | one => a\n    | two => b)\n')
+    assert head('  cases h : g (fun i => match i with | one => a | two => b)\n')
 
 
 def test_the_text_reading_remains_the_logged_fallback(g, g_text):
@@ -6527,6 +6541,76 @@ def test_a_name_opened_from_another_namespace_is_written_in_full(g):
     assert 'attribute [simp] CD.WrapFar._far._proof_1' in t
 
 
+def _clash(name, m):
+    return '_private.CarveDev.%s.0.CD.WrapClash.%s' % (m, name)
+
+
+def renamed(g, k, dep):
+    return C.Carver(g).carve({k}, g.have_names({k, dep}), rename=g.collision_renames(), deprivatize=True)
+
+
+def test_a_variable_names_a_renamed_declaration_by_its_new_name(g):
+    # q685 2026-12-30: `variable (cell : (G e p).Site → C)` kept `G` where the private `G` had become `G_p2`
+    ren = g.collision_renames()
+    big = _clash('Big', 'WrapUse')
+    t = _wrap(renamed(g, 'CD.WrapClash.usesBig', big))
+    assert 'variable (n : Nat) (z : %s n)' % ren[big] in t and '(z : Big n)' not in t
+    t = _wrap(carve(g, {'CD.WrapClash.usesBig'}, {big}))
+    assert 'variable (n : Nat) (z : Big n)' in t
+
+
+def test_an_opened_private_is_the_copy_of_its_module(g):
+    # q685 2026-12-30: `open _root_.… (tile_room_p1)` in a file that has only another module's `tile_room_p0`, and
+    # `local notation "room" => tile_room` after the right one
+    ren = g.collision_renames()
+    its, other = _clash('room', 'WrapBase'), _clash('room', 'WrapUse')
+    assert ren[its] != ren[other]
+    t = _wrap(renamed(g, 'CD.WrapClash.usesItsRoom', its))
+    assert 'open _root_.CD.WrapClash (%s)' % ren[its] in t and '=> %s x' % ren[its] in t
+    t = _wrap(renamed(g, 'CD.WrapClash.usesItsRoom', other))
+    assert 'open _root_' not in t
+    t = _wrap(renamed(g, 'CD.WrapClash.usesOwnRoom', other))
+    assert '=> %s x' % ren[other] in t
+
+
+def test_a_renamed_private_is_written_in_full_where_a_nearer_one_would_be_read(g):
+    # q685 2026-12-30: `_zero_value`, opened from one module in namespace Packing.Inherited.Views, read the private
+    # Packing.Inherited.zero_value of another, public in the bundle below ("Function expected")
+    its, inner = _clash('deep', 'WrapBase'), '_private.CarveDev.WrapUse.0.CD.WrapClash.Inner.deep'
+    keep, ren = {'CD.WrapClash.Inner.Views.usesItsDeep'}, {its: '_deep', inner: '_deep'}
+    cv = lambda have, rename: _wrap(C.Carver(g).carve(keep, have, rename=rename, deprivatize=True))
+    old, g._collision_renames = g.collision_renames(), dict(g.collision_renames(), **ren)
+    try:
+        t = cv(g.have_names(keep | {its, inner}), g.collision_renames())
+        assert 'using _root_.CD.WrapClash._deep n' in t
+        assert 'using _deep n' in cv(g.have_names(keep | {its}), g.collision_renames())       # nothing nearer: as it was
+    finally:
+        g._collision_renames = old
+    # the same with the plain names, both public now
+    t = cv(g.have_names(keep | {its, inner}), {})
+    assert 'using _root_.CD.WrapClash.deep n' in t
+    assert 'using deep n' in cv(g.have_names(keep | {its}), {})
+
+
+def test_a_variable_goes_when_only_another_modules_private_of_its_name_is_here(g):
+    # q685 2026-12-30: `variable (cell : (G_p5 …).Site → C)` stayed in a file that had other modules' `G`, not that one
+    big, other = _clash('Big', 'WrapUse'), _clash('Big', 'WrapBase')
+    ren = g.collision_renames()
+    keep = {'CD.WrapClash.usesOwnRoom'}
+    have = g.have_names(keep | {_clash('room', 'WrapUse')})
+    t = _wrap(C.Carver(g).carve(keep, have | g.have_names({other}), rename=ren, deprivatize=True))
+    assert ren[big] not in t and 'variable (n : Nat)' in t
+    assert 'variable (n : Nat) (z : %s n)' % ren[big] in _wrap(
+        C.Carver(g).carve(keep, have | g.have_names({big}), rename=ren, deprivatize=True))
+
+
+def test_a_private_theorem_that_stays_private_gets_no_alias(g, monkeypatch):
+    # q685 2026-12-30: `open _root_.… (passed_counters)` in a file that imports the bundle keeping it private
+    its = _clash('room', 'WrapBase')
+    monkeypatch.setattr(g, 'kept_private', {its}, raising=False)
+    assert 'open _root_' not in _wrap(renamed(g, 'CD.WrapClash.usesItsRoom', its))
+
+
 def test_a_local_notation_is_used_only_where_all_its_tokens_stand(g):
     # `"bt(" x ", " u ")"` counted as used wherever a `)` stood, and held `variable (… BootedPinStart …)` in a file
     # without BootedPinStart
@@ -6549,6 +6633,7 @@ def test_generate_reports_names_left_out_and_out_of_reach(g, tmp_path, monkeypat
     p = C.make_plan(g, ['CD.Wrap.usesOne'], cost=C.size_costs(g), bundle_prefix='WR')
     r = C.generate(g, p, str(tmp_path / 'a'))
     assert r['unreached'] == [] and g.left_out is None and g.unreached is None
+    assert (_clash('room', 'WrapUse'), 'CD.WrapClash.room_p1') in r['renamed']
     assert {(m, n) for _, m, _, n in r['left_out']} == {('CarveDev.Wrap', n) for n in ('two', 'three', 'hidden._proof_1', 'far._proof_1')}
     assert {f for f, *_ in r['left_out']} <= {os.path.basename(x) for x in r['files']}
     # the check does not lean on the edits: with them switched off it finds what they would have cut
@@ -6560,7 +6645,8 @@ def test_generate_reports_names_left_out_and_out_of_reach(g, tmp_path, monkeypat
 @pytest.mark.lean
 def test_wrapped_attribute_lines_compile(g, tmp_path):
     for i, t in enumerate(['CD.Wrap.usesOne', 'CD.Wrap.headed', 'CD.Wrap.usesHidden', 'CD.Wrap.usesFar', 'CD.Wrap.plain', 'CD.Wrap.noted',
-                           'CD.Wrap.bounded', 'CD.Wrap.written']):
+                           'CD.Wrap.bounded', 'CD.Wrap.written', 'CD.WrapClash.usesBig', 'CD.WrapClash.usesOwnRoom',
+                           'CD.WrapClash.usesItsRoom', 'CD.WrapClash.Inner.Views.usesItsDeep']):
         (tmp_path / str(i)).mkdir()
         _compile_in_publish_order(g, C.make_plan(g, [t], cost=C.size_costs(g), bundle_prefix='WR%d' % i), tmp_path / str(i))
 
@@ -6573,10 +6659,11 @@ def test_gen_writes_the_names_left_out_and_out_of_reach(tmp_path, capsys):
     spec.loader.exec_module(cli)
     part = {k: [] for k in ('files', 'over_cap', 'patches_frozen', 'stale_repairs', 'frozen_drift', 'long_lines_left', 'patches_unused')}
     a = dict(part, sizes={}, left_out=[('Def_A.lean', 'M', 3, 'x')], unreached=[])
-    b = dict(part, sizes={}, left_out=[], unreached=[('Def_B.lean', 'M', 4, 'y')])
+    b = dict(part, sizes={}, left_out=[], unreached=[('Def_B.lean', 'M', 4, 'y')], renamed=[['_private.M.0.N.x', 'N.x_p0']])
     r = cli._merge_gen([a, b, dict(part, sizes={})], ())          # the last from a journal written before
     cli.report_names(r, str(tmp_path))
     assert (tmp_path / 'left_out.tsv').read_text() == 'Def_A.lean\tM\t3\tx\n'
+    assert (tmp_path / 'renamed.tsv').read_text() == '_private.M.0.N.x\tN.x_p0\n'
     assert (tmp_path / 'unreached.tsv').read_text() == 'Def_B.lean\tM\t4\ty\n'
     out = capsys.readouterr().out
     assert '1 names dropped' in out and 'Def_B.lean: M:4 y' in out

@@ -1165,9 +1165,1023 @@
    "declares": [],
    "declares_kinds": [],
    "end": {
-    "byte": 458,
+    "byte": 481,
+    "col": 22,
+    "line": 25
+   },
+   "heads": [],
+   "idents": [
+    {
+     "end": 481,
+     "name": "CD.WrapClash",
+     "role": "scope",
+     "start": 469
+    }
+   ],
+   "ids": [],
+   "inst_keys": [],
+   "insts": [],
+   "kind": "Lean.Parser.Command.namespace",
+   "kinds_used": [],
+   "names": [],
+   "namespace": "",
+   "opens": [],
+   "resolved": [],
+   "sig_insts": [],
+   "sig_used_keys": [],
+   "start": {
+    "byte": 459,
     "col": 0,
-    "line": 24
+    "line": 25
+   },
+   "used_keys": []
+  },
+  {
+   "attrs": [],
+   "context": [
+    {
+     "cmds": [],
+     "opener": null
+    },
+    {
+     "cmds": [],
+     "opener": 12
+    }
+   ],
+   "decl_kind": "Lean.Parser.Command.theorem",
+   "declares": [
+    [
+     "_private.CarveDev.WrapBase.0.CD.WrapClash.room",
+     "",
+     []
+    ]
+   ],
+   "declares_kinds": [],
+   "end": {
+    "byte": 538,
+    "col": 55,
+    "line": 27
+   },
+   "heads": [],
+   "idents": [
+    {
+     "end": 503,
+     "name": "room",
+     "role": "decl",
+     "start": 499
+    },
+    {
+     "end": 506,
+     "name": "n",
+     "role": "binder",
+     "start": 505
+    },
+    {
+     "end": 512,
+     "name": "Nat",
+     "role": "ref",
+     "start": 509
+    },
+    {
+     "end": 517,
+     "name": "n",
+     "role": "ref",
+     "start": 516
+    },
+    {
+     "end": 521,
+     "name": "n",
+     "role": "ref",
+     "start": 520
+    }
+   ],
+   "ids": [
+    {
+     "end": {
+      "byte": 503,
+      "col": 20,
+      "line": 27
+     },
+     "start": {
+      "byte": 499,
+      "col": 16,
+      "line": 27
+     }
+    }
+   ],
+   "inst_keys": [
+    "Add Nat",
+    "HAdd",
+    "HAdd Nat Nat Nat",
+    "LT Nat",
+    "OfNat Nat"
+   ],
+   "insts": [],
+   "kind": "Lean.Parser.Command.declaration",
+   "kinds_used": [],
+   "names": [
+    "CD.WrapClash.room"
+   ],
+   "namespace": "CD.WrapClash",
+   "opens": [],
+   "private": {
+    "end": 490,
+    "start": 483
+   },
+   "resolved": [
+    [
+     499,
+     503,
+     "_private.CarveDev.WrapBase.0.CD.WrapClash.room",
+     "b"
+    ],
+    [
+     499,
+     503,
+     "",
+     "b"
+    ],
+    [
+     505,
+     506,
+     "",
+     "b"
+    ],
+    [
+     509,
+     512,
+     "Nat"
+    ],
+    [
+     516,
+     517,
+     ""
+    ],
+    [
+     520,
+     521,
+     ""
+    ]
+   ],
+   "sig_insts": [],
+   "sig_used_keys": [],
+   "start": {
+    "byte": 483,
+    "col": 0,
+    "line": 27
+   },
+   "used_keys": [],
+   "value_start": {
+    "byte": 527,
+    "col": 44,
+    "line": 27
+   }
+  },
+  {
+   "attrs": [],
+   "context": [
+    {
+     "cmds": [],
+     "opener": null
+    },
+    {
+     "cmds": [],
+     "opener": 12
+    }
+   ],
+   "decl_kind": "Lean.Parser.Command.abbrev",
+   "declares": [
+    [
+     "_private.CarveDev.WrapBase.0.CD.WrapClash.Big",
+     "",
+     []
+    ]
+   ],
+   "declares_kinds": [],
+   "end": {
+    "byte": 584,
+    "col": 44,
+    "line": 29
+   },
+   "heads": [],
+   "idents": [
+    {
+     "end": 558,
+     "name": "Big",
+     "role": "decl",
+     "start": 555
+    },
+    {
+     "end": 561,
+     "name": "n",
+     "role": "binder",
+     "start": 560
+    },
+    {
+     "end": 567,
+     "name": "Nat",
+     "role": "ref",
+     "start": 564
+    },
+    {
+     "end": 575,
+     "name": "Fin",
+     "role": "ref",
+     "start": 572
+    },
+    {
+     "end": 577,
+     "name": "[anonymous]",
+     "role": "ref",
+     "start": 577
+    },
+    {
+     "end": 578,
+     "name": "n",
+     "role": "ref",
+     "start": 577
+    }
+   ],
+   "ids": [
+    {
+     "end": {
+      "byte": 558,
+      "col": 18,
+      "line": 29
+     },
+     "start": {
+      "byte": 555,
+      "col": 15,
+      "line": 29
+     }
+    }
+   ],
+   "inst_keys": [
+    "Add Nat",
+    "HAdd",
+    "HAdd Nat Nat Nat",
+    "OfNat Nat"
+   ],
+   "insts": [],
+   "kind": "Lean.Parser.Command.declaration",
+   "kinds_used": [],
+   "names": [
+    "CD.WrapClash.Big"
+   ],
+   "namespace": "CD.WrapClash",
+   "opens": [],
+   "private": {
+    "end": 547,
+    "start": 540
+   },
+   "resolved": [
+    [
+     555,
+     558,
+     "_private.CarveDev.WrapBase.0.CD.WrapClash.Big",
+     "b"
+    ],
+    [
+     555,
+     558,
+     "",
+     "b"
+    ],
+    [
+     560,
+     561,
+     "",
+     "b"
+    ],
+    [
+     564,
+     567,
+     "Nat"
+    ],
+    [
+     572,
+     575,
+     "Fin"
+    ],
+    [
+     577,
+     578,
+     ""
+    ]
+   ],
+   "sig_insts": [],
+   "sig_used_keys": [],
+   "start": {
+    "byte": 540,
+    "col": 0,
+    "line": 29
+   },
+   "used_keys": [],
+   "value_start": {
+    "byte": 569,
+    "col": 29,
+    "line": 29
+   }
+  },
+  {
+   "attrs": [],
+   "context": [
+    {
+     "cmds": [],
+     "opener": null
+    },
+    {
+     "cmds": [],
+     "opener": 12
+    }
+   ],
+   "decl_kind": "Lean.Parser.Command.definition",
+   "declares": [
+    [
+     "CD.WrapClash.bigUser",
+     "",
+     []
+    ]
+   ],
+   "declares_kinds": [],
+   "end": {
+    "byte": 634,
+    "col": 48,
+    "line": 31
+   },
+   "heads": [],
+   "idents": [
+    {
+     "end": 597,
+     "name": "bigUser",
+     "role": "decl",
+     "start": 590
+    },
+    {
+     "end": 600,
+     "name": "n",
+     "role": "binder",
+     "start": 599
+    },
+    {
+     "end": 606,
+     "name": "Nat",
+     "role": "ref",
+     "start": 603
+    },
+    {
+     "end": 610,
+     "name": "z",
+     "role": "binder",
+     "start": 609
+    },
+    {
+     "end": 616,
+     "name": "Big",
+     "role": "ref",
+     "start": 613
+    },
+    {
+     "end": 618,
+     "name": "n",
+     "role": "ref",
+     "start": 617
+    },
+    {
+     "end": 625,
+     "name": "Nat",
+     "role": "ref",
+     "start": 622
+    },
+    {
+     "end": 634,
+     "name": "z.val",
+     "role": "ref",
+     "start": 629
+    }
+   ],
+   "ids": [
+    {
+     "end": {
+      "byte": 597,
+      "col": 11,
+      "line": 31
+     },
+     "start": {
+      "byte": 590,
+      "col": 4,
+      "line": 31
+     }
+    }
+   ],
+   "inst_keys": [
+    "Add Nat",
+    "HAdd",
+    "HAdd Nat Nat Nat",
+    "OfNat Nat"
+   ],
+   "insts": [],
+   "kind": "Lean.Parser.Command.declaration",
+   "kinds_used": [],
+   "names": [
+    "CD.WrapClash.bigUser"
+   ],
+   "namespace": "CD.WrapClash",
+   "opens": [],
+   "resolved": [
+    [
+     590,
+     597,
+     "CD.WrapClash.bigUser",
+     "b"
+    ],
+    [
+     590,
+     597,
+     "",
+     "b"
+    ],
+    [
+     599,
+     600,
+     "",
+     "b"
+    ],
+    [
+     603,
+     606,
+     "Nat"
+    ],
+    [
+     609,
+     610,
+     "",
+     "b"
+    ],
+    [
+     613,
+     616,
+     "_private.CarveDev.WrapBase.0.CD.WrapClash.Big"
+    ],
+    [
+     617,
+     618,
+     ""
+    ],
+    [
+     622,
+     625,
+     "Nat"
+    ],
+    [
+     629,
+     630,
+     ""
+    ],
+    [
+     629,
+     634,
+     "Fin.val"
+    ],
+    [
+     631,
+     634,
+     "Fin.val"
+    ]
+   ],
+   "sig_insts": [],
+   "sig_used_keys": [],
+   "start": {
+    "byte": 586,
+    "col": 0,
+    "line": 31
+   },
+   "used_keys": [],
+   "value_start": {
+    "byte": 626,
+    "col": 40,
+    "line": 31
+   }
+  },
+  {
+   "attrs": [],
+   "context": [
+    {
+     "cmds": [],
+     "opener": null
+    },
+    {
+     "cmds": [],
+     "opener": 12
+    }
+   ],
+   "decl_kind": "Lean.Parser.Command.theorem",
+   "declares": [
+    [
+     "_private.CarveDev.WrapBase.0.CD.WrapClash.deep",
+     "",
+     []
+    ]
+   ],
+   "declares_kinds": [],
+   "end": {
+    "byte": 691,
+    "col": 55,
+    "line": 33
+   },
+   "heads": [],
+   "idents": [
+    {
+     "end": 656,
+     "name": "deep",
+     "role": "decl",
+     "start": 652
+    },
+    {
+     "end": 659,
+     "name": "n",
+     "role": "binder",
+     "start": 658
+    },
+    {
+     "end": 665,
+     "name": "Nat",
+     "role": "ref",
+     "start": 662
+    },
+    {
+     "end": 670,
+     "name": "n",
+     "role": "ref",
+     "start": 669
+    },
+    {
+     "end": 674,
+     "name": "n",
+     "role": "ref",
+     "start": 673
+    }
+   ],
+   "ids": [
+    {
+     "end": {
+      "byte": 656,
+      "col": 20,
+      "line": 33
+     },
+     "start": {
+      "byte": 652,
+      "col": 16,
+      "line": 33
+     }
+    }
+   ],
+   "inst_keys": [
+    "Add Nat",
+    "HAdd",
+    "HAdd Nat Nat Nat",
+    "LT Nat",
+    "OfNat Nat"
+   ],
+   "insts": [],
+   "kind": "Lean.Parser.Command.declaration",
+   "kinds_used": [],
+   "names": [
+    "CD.WrapClash.deep"
+   ],
+   "namespace": "CD.WrapClash",
+   "opens": [],
+   "private": {
+    "end": 643,
+    "start": 636
+   },
+   "resolved": [
+    [
+     652,
+     656,
+     "_private.CarveDev.WrapBase.0.CD.WrapClash.deep",
+     "b"
+    ],
+    [
+     652,
+     656,
+     "",
+     "b"
+    ],
+    [
+     658,
+     659,
+     "",
+     "b"
+    ],
+    [
+     662,
+     665,
+     "Nat"
+    ],
+    [
+     669,
+     670,
+     ""
+    ],
+    [
+     673,
+     674,
+     ""
+    ]
+   ],
+   "sig_insts": [],
+   "sig_used_keys": [],
+   "start": {
+    "byte": 636,
+    "col": 0,
+    "line": 33
+   },
+   "used_keys": [],
+   "value_start": {
+    "byte": 680,
+    "col": 44,
+    "line": 33
+   }
+  },
+  {
+   "attrs": [],
+   "context": [
+    {
+     "cmds": [],
+     "opener": null
+    },
+    {
+     "cmds": [],
+     "opener": 12
+    }
+   ],
+   "decl_kind": "Lean.Parser.Command.theorem",
+   "declares": [
+    [
+     "CD.WrapClash.deepUser",
+     "",
+     []
+    ]
+   ],
+   "declares_kinds": [],
+   "end": {
+    "byte": 742,
+    "col": 49,
+    "line": 35
+   },
+   "heads": [],
+   "idents": [
+    {
+     "end": 709,
+     "name": "deepUser",
+     "role": "decl",
+     "start": 701
+    },
+    {
+     "end": 712,
+     "name": "n",
+     "role": "binder",
+     "start": 711
+    },
+    {
+     "end": 718,
+     "name": "Nat",
+     "role": "ref",
+     "start": 715
+    },
+    {
+     "end": 723,
+     "name": "n",
+     "role": "ref",
+     "start": 722
+    },
+    {
+     "end": 727,
+     "name": "n",
+     "role": "ref",
+     "start": 726
+    },
+    {
+     "end": 740,
+     "name": "deep",
+     "role": "ref",
+     "start": 736
+    },
+    {
+     "end": 742,
+     "name": "n",
+     "role": "ref",
+     "start": 741
+    }
+   ],
+   "ids": [
+    {
+     "end": {
+      "byte": 709,
+      "col": 16,
+      "line": 35
+     },
+     "start": {
+      "byte": 701,
+      "col": 8,
+      "line": 35
+     }
+    }
+   ],
+   "inst_keys": [
+    "Add Nat",
+    "HAdd",
+    "HAdd Nat Nat Nat",
+    "LT Nat",
+    "OfNat Nat"
+   ],
+   "insts": [],
+   "kind": "Lean.Parser.Command.declaration",
+   "kinds_used": [],
+   "names": [
+    "CD.WrapClash.deepUser"
+   ],
+   "namespace": "CD.WrapClash",
+   "opens": [],
+   "resolved": [
+    [
+     701,
+     709,
+     "CD.WrapClash.deepUser",
+     "b"
+    ],
+    [
+     701,
+     709,
+     "",
+     "b"
+    ],
+    [
+     711,
+     712,
+     "",
+     "b"
+    ],
+    [
+     715,
+     718,
+     "Nat"
+    ],
+    [
+     722,
+     723,
+     ""
+    ],
+    [
+     726,
+     727,
+     ""
+    ],
+    [
+     736,
+     740,
+     "_private.CarveDev.WrapBase.0.CD.WrapClash.deep"
+    ],
+    [
+     741,
+     742,
+     ""
+    ]
+   ],
+   "sig_insts": [],
+   "sig_used_keys": [],
+   "start": {
+    "byte": 693,
+    "col": 0,
+    "line": 35
+   },
+   "used_keys": [],
+   "value_start": {
+    "byte": 733,
+    "col": 40,
+    "line": 35
+   }
+  },
+  {
+   "attrs": [],
+   "context": [
+    {
+     "cmds": [],
+     "opener": null
+    },
+    {
+     "cmds": [],
+     "opener": 12
+    }
+   ],
+   "decl_kind": "Lean.Parser.Command.theorem",
+   "declares": [
+    [
+     "CD.WrapClash.roomUser",
+     "",
+     []
+    ]
+   ],
+   "declares_kinds": [],
+   "end": {
+    "byte": 793,
+    "col": 49,
+    "line": 37
+   },
+   "heads": [],
+   "idents": [
+    {
+     "end": 760,
+     "name": "roomUser",
+     "role": "decl",
+     "start": 752
+    },
+    {
+     "end": 763,
+     "name": "n",
+     "role": "binder",
+     "start": 762
+    },
+    {
+     "end": 769,
+     "name": "Nat",
+     "role": "ref",
+     "start": 766
+    },
+    {
+     "end": 774,
+     "name": "n",
+     "role": "ref",
+     "start": 773
+    },
+    {
+     "end": 778,
+     "name": "n",
+     "role": "ref",
+     "start": 777
+    },
+    {
+     "end": 791,
+     "name": "room",
+     "role": "ref",
+     "start": 787
+    },
+    {
+     "end": 793,
+     "name": "n",
+     "role": "ref",
+     "start": 792
+    }
+   ],
+   "ids": [
+    {
+     "end": {
+      "byte": 760,
+      "col": 16,
+      "line": 37
+     },
+     "start": {
+      "byte": 752,
+      "col": 8,
+      "line": 37
+     }
+    }
+   ],
+   "inst_keys": [
+    "Add Nat",
+    "HAdd",
+    "HAdd Nat Nat Nat",
+    "LT Nat",
+    "OfNat Nat"
+   ],
+   "insts": [],
+   "kind": "Lean.Parser.Command.declaration",
+   "kinds_used": [],
+   "names": [
+    "CD.WrapClash.roomUser"
+   ],
+   "namespace": "CD.WrapClash",
+   "opens": [],
+   "resolved": [
+    [
+     752,
+     760,
+     "CD.WrapClash.roomUser",
+     "b"
+    ],
+    [
+     752,
+     760,
+     "",
+     "b"
+    ],
+    [
+     762,
+     763,
+     "",
+     "b"
+    ],
+    [
+     766,
+     769,
+     "Nat"
+    ],
+    [
+     773,
+     774,
+     ""
+    ],
+    [
+     777,
+     778,
+     ""
+    ],
+    [
+     787,
+     791,
+     "_private.CarveDev.WrapBase.0.CD.WrapClash.room"
+    ],
+    [
+     792,
+     793,
+     ""
+    ]
+   ],
+   "sig_insts": [],
+   "sig_used_keys": [],
+   "start": {
+    "byte": 744,
+    "col": 0,
+    "line": 37
+   },
+   "used_keys": [],
+   "value_start": {
+    "byte": 784,
+    "col": 40,
+    "line": 37
+   }
+  },
+  {
+   "attrs": [],
+   "context": [
+    {
+     "cmds": [],
+     "opener": null
+    },
+    {
+     "cmds": [],
+     "opener": 12
+    }
+   ],
+   "declares": [],
+   "declares_kinds": [],
+   "end": {
+    "byte": 811,
+    "col": 16,
+    "line": 39
+   },
+   "heads": [],
+   "idents": [
+    {
+     "end": 811,
+     "name": "CD.WrapClash",
+     "role": "scope",
+     "start": 799
+    }
+   ],
+   "ids": [],
+   "inst_keys": [],
+   "insts": [],
+   "kind": "Lean.Parser.Command.end",
+   "kinds_used": [],
+   "names": [],
+   "namespace": "CD.WrapClash",
+   "opens": [],
+   "resolved": [],
+   "sig_insts": [],
+   "sig_used_keys": [],
+   "start": {
+    "byte": 795,
+    "col": 0,
+    "line": 39
+   },
+   "used_keys": []
+  },
+  {
+   "attrs": [],
+   "context": [
+    {
+     "cmds": [],
+     "opener": null
+    }
+   ],
+   "declares": [],
+   "declares_kinds": [],
+   "end": {
+    "byte": 812,
+    "col": 0,
+    "line": 40
    },
    "heads": [],
    "idents": [],
@@ -1183,9 +2197,9 @@
    "sig_insts": [],
    "sig_used_keys": [],
    "start": {
-    "byte": 458,
+    "byte": 812,
     "col": 0,
-    "line": 24
+    "line": 40
    },
    "used_keys": []
   }

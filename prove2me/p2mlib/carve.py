@@ -662,7 +662,10 @@ def _match_pattern_head(info, idn):
     w = list(re.finditer(rb"(?<![\w.])with(?![\w.'])", head))
     if not w:
         return False
-    kws = _ALT_HEAD.findall(head[:w[-1].start()])
+    head, was = head[:w[-1].start()], None
+    while head != was:         # a `fun` in brackets opened nothing: `cases h : f (fun i => g i) with` (q685 2026-12-30, BP928)
+        head, was = re.sub(rb'\([^()]*\)|\[[^\[\]]*\]|\{[^{}]*\}|\xe2\x9f\xa8[^\xe2]*\xe2\x9f\xa9', b' ', head), head
+    kws = _ALT_HEAD.findall(head)
     return bool(kws) and kws[-1] in (b'match', b'fun')
 
 
@@ -1393,6 +1396,14 @@ class Graph:
         hits, _ = self.lean_hits(tok, ns, opens, lambda n: self.visible(n, m))
         return hits or self.resolve(tok, ns, opens, m)
 
+    def final_names(self):
+        """The names the generated files give the project's declarations (`collision_renames` applied)."""
+        ren = self.collision_renames()
+        got = self.__dict__.get('_final_names')
+        if got is None or got[0] is not ren:
+            got = self.__dict__['_final_names'] = (ren, {instance_ref(n, {}, ren) for n in self.consts})
+        return got[1]
+
     def lean_hits(self, tok, ns, opens, ok):
         """resolve_lean's search over the constants n with ok(n): (hits, fields stripped)."""
         for strip in range(3):
@@ -1967,6 +1978,15 @@ class Graph:
         if getattr(self, '_collision_renames', None) is None:
             self._collision_renames = collision_renames(self)
         return self._collision_renames
+
+    def module_privates(self, m):
+        """The private declarations of module m."""
+        if getattr(self, '_module_privates', None) is None:
+            self._module_privates = collections.defaultdict(list)
+            for n in sorted(self.owner):
+                if n == self.owner[n] and n.startswith('_private.'):
+                    self._module_privates[self.consts[n]['m']].append(n)
+        return self._module_privates.get(m, ())
 
     def have_names(self, keys):
         """The public names a set of nodes declares (what a file keeping or importing them has)."""
@@ -5278,13 +5298,15 @@ class Carver:
         if idn is not None:
             r = g.reading(g.infos[m], c, idn)
             if r is not None:
-                return any(x is not None and pubname(x) not in have for x in map(g.project_name, r.consts))
+                # a private name another module's private shares is here only under its own new name (q685 2026-12-30:
+                # `variable (cell : (G_p5 …).Site → C)` stayed in a file with other modules' `InheritedHook.G`)
+                return any(x is not None and not self._here(x, have) for x in map(g.project_name, r.consts))
         if tok.split('.')[0] in bound:
             return False
         hits = g.resolve_lean(tok, c.namespace, opens, m)
         if hits and idn is not None:
             g.note_fallback(g.infos[m], c, idn)
-        return bool(hits) and all(pubname(h) not in have for h in hits)
+        return bool(hits) and all(not self._here(h, have) for h in hits)
 
     def _external_ref(self, idn, c, m):
         """The name of the external (published bundle) declaration the identifier resolves to, or None."""
@@ -5476,20 +5498,63 @@ class Carver:
         return drop
 
     # ---------------------------------------------------------- one module
+    def _here(self, n, have):
+        """Does the carved file have declaration n itself? `have` holds public names, and two modules' `private theorem
+        tile_room` share one: then only its renamed name tells (q685 2026-12-30: `open _root_.… (tile_room_p1)` in a file
+        with `tile_room_p0`, "Unknown constant")."""
+        if pubname(n) not in have:
+            return False
+        k = getattr(self.g, 'owner', {}).get(n, n)
+        if k not in (getattr(self, 'rename', None) or {}):
+            return True
+        ren = self.g.collision_renames()       # the plan's own renames alone: `have` does not know those of one file (`x_oai`)
+        return k not in ren or instance_ref(k, {}, ren) in have
+
+    def _captured(self, text, target, ns, opens):
+        """Would `text`, written in namespace ns under these opens for the declaration the files call `target`, read another
+        declaration this file has, or be ambiguous? By the names the files use. Private declarations are where it happens:
+        in the port no module saw another's (q685 2026-12-30: `_zero_value` in Packing.Inherited.Views meant the opened
+        CellAddressCircuit's and read Packing.Inherited's, public in the bundle below)."""
+        have, final = getattr(self, '_have_now', None) or (), self.g.final_names()
+        for p in prefixes(ns)[:-1]:                       # the innermost namespace first, before any `open`
+            full = join(p, text)
+            if full == target:
+                return False
+            if full in have and full in final:
+                return True
+        return any(x != target and x in have and x in final for x in [text] + [join(o, text) for o in opens])
+
+    def _opened_privates(self, info, c, m):
+        """{name: declaration} of the `open private … from M` commands in force at command c."""
+        out = {}
+        for o in info.commands[:c.index]:
+            if o.short_kind != 'openPrivate' or not _in_scope(info, o.index, c):
+                continue
+            head = re.match(r'\s*open\s+private\s+(.*?)\s+from\s+(.*)', leanedit.text(info, o.index), re.S)
+            for mod in head.group(2).split() if head else ():
+                for n in self.g.module_privates(mod):
+                    for a in head.group(1).split():
+                        if pubname(n).endswith('.' + a):
+                            out[a] = n
+        return out
+
     def _private_aliases(self, text, have):
         """What a dropped `open private a b from M` gave: `open _root_.N (a)` for each name whose
         declaration `N.a` of M the carved file has (deprivatized there), else nothing."""
         head = re.match(r'\s*open\s+private\s+(.*?)\s+from\s+(.*)', text, re.S)
         if not head:
             return ''
+        kept = set(getattr(self, 'keep_private', None) or ()) | set(getattr(self.g, 'kept_private', None) or ())
         out = []
         for a in head.group(1).split():
             for mod in head.group(2).split():
                 pre = '_private.%s.0.' % mod
                 for n in sorted(self.g.consts):
                     full = pubname(n)
-                    if n.startswith(pre) and full.endswith('.' + a) and full in have and not (
-                            getattr(self, 'keep_private', None) and self.g.owner.get(n) in self.keep_private):
+                    # a theorem that stays private in its bundle, this one or another, has no public name to open (q685
+                    # 2026-12-30: `open _root_.… (passed_counters)`, "Unknown constant"); no other module's text here uses it
+                    if n.startswith(pre) and full.endswith('.' + a) and self._here(n, have) and \
+                            getattr(self.g, 'owner', {}).get(n, n) not in kept:
                         new = (getattr(self, 'rename', None) or {}).get(n)       # `open private helper'`: now `_helper'`
                         if new and '.' in a:
                             new = a.rsplit('.', 1)[0] + '.' + new
@@ -5518,6 +5583,7 @@ class Carver:
         return None
 
     def _module(self, m, kept, drop, have, alive, deprivatize, sorry, rename):
+        self._have_now = have
         g, info = self.g, self.g.infos[m]
         keep_names = self.keep_names
         t = info.text_bytes
@@ -5559,8 +5625,11 @@ class Carver:
             k = c.short_kind
             if k == 'variable':
                 toks = [v for vi, v in dead_tok.items() if _in_scope(info, vi, c)]
-                r = self._variable(info, c, m, have, opens, dropped_vars, protect.get(c.index, set()),
-                                   toks, self._pin_edits(info, c, m, have, opens, c.end.byte, set()))
+                # its binders name renamed declarations too (q685 2026-12-30: `variable (cell : (G e p).Site → C)` kept `G`
+                # where the private `G` had become `G_p2`: "Unknown identifier `G`")
+                names = self._rename_edits(info, c, m, opens, rename)
+                r = self._variable(info, c, m, have, opens, dropped_vars, protect.get(c.index, set()), toks,
+                                   names + self._pin_edits(info, c, m, have, opens, c.end.byte, {e[0] for e in names}))
                 if r is None:
                     drop.add(c.index)
                     continue
@@ -6358,7 +6427,15 @@ class Carver:
                     span = last_component(info.text_bytes, a, b)
                     if span not in done:
                         done.add(span)
-                        edits.append((span[0], span[1], rename[n]))
+                        full = instance_ref(n, {}, rename)
+                        # the name as it will stand here, from its first character
+                        text = info.text_bytes[i['start']:span[0]].decode('utf-8', 'replace') + rename[n]
+                        if i['role'] == 'ref' and not r.binder and a == i['start'] and n not in own.values() and text[0] not in '@.' and \
+                                not is_field(info, i) and ('.' + full).endswith('.' + text) and \
+                                self._captured(text, full, decl_ns(c), opens):
+                            edits.append((a, b, '_root_.' + full))
+                        else:
+                            edits.append((span[0], span[1], rename[n]))
         # the name an attribute entry gives what it makes (`to_additive C`): role `attr`, read as a declaration
         attr = {(i['start'], i['end']) for i in c.idents or [] if i['role'] == 'attr'}
         for x in c.resolved or [] if attr else ():
@@ -6411,6 +6488,7 @@ class Carver:
         k = g.cmd_node.get((m, c.index))
         own = set(g.nodes[k].names) | {k} if k else set()
         vs = c.value_start.byte if c.value_start else None
+        opened = self._opened_privates(info, c, m)
         # a section variable or a binder of the command shadows any declaration of its name
         bound = g.scope_vars(info, c) | {i['name'] for i in c.idents or [] if i['role'] == 'binder'}
         for i in idents:
@@ -6450,6 +6528,10 @@ class Carver:
                 continue
             if i['role'] != 'decl':
                 hits = [n for n in hits if n not in hidden]
+                # `open private tile_room from M` says which one is meant: `local notation "room" => tile_room G hV` after
+                # it kept the old name (q685 2026-12-30); a notation has no record
+                if opened.get(i['name']) in rename and not is_field(info, i):
+                    hits = [opened[i['name']]]
             if hits:
                 g.note_fallback(info, c, i)
                 parts = i['name'].split('.')
@@ -6624,7 +6706,6 @@ class Carver:
                 # read that text as some other project declaration (a library constant included:
                 # a project `CD.Finset.foo` in the file would capture `Finset.foo`)
                 if len(r.head) != 1 or r.field or r.binder or is_field(info, i) or \
-                        r.head[0].startswith('_private.') or \
                         r.head[0] in self.rename or \
                         (_alternative_name(info, i) and not _match_pattern_head(info, i)):
                     continue      # a field, a declared name, a case name (`| zero =>`): not a reference
@@ -6633,6 +6714,11 @@ class Carver:
                 if a < i['start'] or info.text_bytes[a:b].startswith(b'.'):
                     continue                       # a dot-identifier: resolved by its expected type
                 htxt = info.text_bytes[a:b].decode('utf-8')
+                if orig.startswith('_private.'):
+                    pub = pubname(orig)
+                    if orig not in own and pubname(orig) not in own and ('.' + pub).endswith('.' + htxt) and pub in have and self._captured(htxt, pub, ns, opens):
+                        out.append((a, b, '_root_.' + pub))
+                    continue
                 if orig and (orig == htxt or orig.endswith('.' + htxt)) and self._alias_captures(htxt, orig, ns, opens, m, have):
                     out.append((a, b, '_root_.' + pubname(orig)))
                     continue
@@ -6971,6 +7057,8 @@ def private_theorems_kept(g, plan, b):
 def hide_private(g, plan, frozen_text=None, on=True):
     """Make every file generated from graph g use the names of `hidden_renames` (`on`), or the plain ones."""
     g.hidden_names = hidden_renames(g, plan, frozen_text) if on else {}
+    frozen = set(plan.get('frozen') or ())
+    g.kept_private = {k for b in plan['bundles'] if b['name'] not in frozen for k in private_theorems_kept(g, plan, b)} if on else set()
     g._collision_renames = dict(collision_renames(g), **g.hidden_names)
 
 
@@ -7349,11 +7437,12 @@ def generate(g, plan, out, what=('bundles', 'stubs', 'pieces'), names=None, exte
              monomorphic=(), target_stubs=None, noncomputable=False, keep_private_theorems=False):
     """Write out/lib/Def_<bundle>.lean, out/lib/Thm_<slug>.lean (not for `external` nodes,
     published by someone else) and out/solutions/Sol_<slug>.lean. Returns {'files', 'sizes',
-    'over_cap'} (files over prove2.me's 1 MiB cap), 'patches_unused', 'left_out', 'unreached'}.
+    'over_cap'} (files over prove2.me's 1 MiB cap), 'patches_unused', 'left_out', 'unreached', 'renamed'}.
 
     'left_out': [(file, module, line, name)], the targets that a wrapped attribute line (`set_option … in
     attribute [local irreducible] X`) lost in a file without them. 'unreached': the same for the names a file's
-    kept commands still give although it lacks what they need (Lean stops there).
+    kept commands still give although it lacks what they need (Lean stops there). 'renamed': [(name in the port,
+    public name in the files)] of every declaration the files give another name.
 
     `patches`: [{'literal_old', 'literal_new'}] text replacements applied to every generated file.
     Proof fixes (a port's leftover `sorry`, a slow proof) go here, never into the port's source: the
@@ -7511,7 +7600,9 @@ def generate(g, plan, out, what=('bundles', 'stubs', 'pieces'), names=None, exte
                           target_stub=(target_stubs or {}).get(n)))
     g.left_out = g.unreached = None
     sizes = {f: os.path.getsize(f) for f in files}
-    return {'left_out': left_out, 'unreached': unreached, 'files': files, 'sizes': sizes, 'over_cap': [f for f, s in sizes.items() if s > SIZE_CAP],
+    ren = g.collision_renames()
+    return {'renamed': [(n, instance_ref(n, {}, ren)) for n in sorted(ren)],
+            'left_out': left_out, 'unreached': unreached, 'files': files, 'sizes': sizes, 'over_cap': [f for f, s in sizes.items() if s > SIZE_CAP],
             'patches_unused': [pt['literal_old'] for pt in patches
                                if pt['literal_old'] not in used and all(pt['literal_old'] != o for o, _ in frozen_hits)],
             'patches_frozen': [(o, f) for o, f in frozen_hits if o not in used],
