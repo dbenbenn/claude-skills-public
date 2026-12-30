@@ -724,7 +724,10 @@ over `Type*` and `solution` does too, nothing pins the universe and the verdict 
 "contains universe level metavariables". State the negation over `Type` and give the
 counterexample there: refuting one instance refutes the polymorphic statement, and the check then
 instantiates the target at universe 0. Check locally with `theorem _check : False := solution
-@Target` beside a sorried copy of the target. dbenbenn pre-approves disproofs of Open false
+@Target` beside a sorried copy of the target. **Never redeclare a name from
+the target's own preamble**: the verifier imports both files, the clash empties the environment, and the
+verdict is `WA` "Unknown identifier `False`". Put the copied definition in another namespace; it matches by
+unfolding (Schoenberg disproof, 2026-12-30). dbenbenn pre-approves disproofs of Open false
 statements; submit without asking.
 
 **A universe that occurs only under `max` can block an ordinary proof too.** The published
