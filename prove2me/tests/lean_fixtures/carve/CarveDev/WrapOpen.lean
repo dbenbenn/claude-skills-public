@@ -21,3 +21,15 @@ theorem usesItsDeep (n : Nat) : n < n + 47 := by
 end Inner.Views
 
 end CD.WrapClash
+
+namespace CD.WrapHeld
+
+variable (n : Nat)
+
+variable (up : ∀ (c : Nat), CD.WrapFar.farUser c = c) (upTwice : ∀ (c : Nat), up c = up c)
+
+local notation "sums" => fun c : Nat => c + n
+
+theorem usesSums : sums n = n + n := rfl
+
+end CD.WrapHeld

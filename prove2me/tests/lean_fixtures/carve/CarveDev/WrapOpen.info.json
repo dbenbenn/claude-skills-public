@@ -795,9 +795,589 @@
    "declares": [],
    "declares_kinds": [],
    "end": {
-    "byte": 536,
+    "byte": 558,
+    "col": 21,
+    "line": 25
+   },
+   "heads": [],
+   "idents": [
+    {
+     "end": 558,
+     "name": "CD.WrapHeld",
+     "role": "scope",
+     "start": 547
+    }
+   ],
+   "ids": [],
+   "inst_keys": [],
+   "insts": [],
+   "kind": "Lean.Parser.Command.namespace",
+   "kinds_used": [],
+   "names": [],
+   "namespace": "",
+   "opens": [],
+   "resolved": [],
+   "sig_insts": [],
+   "sig_used_keys": [],
+   "start": {
+    "byte": 537,
     "col": 0,
-    "line": 24
+    "line": 25
+   },
+   "used_keys": []
+  },
+  {
+   "attrs": [],
+   "binders": [
+    {
+     "end": 578,
+     "names": [
+      "n"
+     ],
+     "start": 569
+    }
+   ],
+   "context": [
+    {
+     "cmds": [],
+     "opener": null
+    },
+    {
+     "cmds": [],
+     "opener": 10
+    }
+   ],
+   "declares": [],
+   "declares_kinds": [],
+   "end": {
+    "byte": 578,
+    "col": 18,
+    "line": 27
+   },
+   "heads": [],
+   "idents": [
+    {
+     "end": 571,
+     "name": "n",
+     "role": "binder",
+     "start": 570
+    },
+    {
+     "end": 577,
+     "name": "Nat",
+     "role": "ref",
+     "start": 574
+    }
+   ],
+   "ids": [],
+   "inst_keys": [],
+   "insts": [],
+   "kind": "Lean.Parser.Command.variable",
+   "kinds_used": [],
+   "names": [],
+   "namespace": "CD.WrapHeld",
+   "opens": [],
+   "resolved": [
+    [
+     570,
+     571,
+     "",
+     "b"
+    ],
+    [
+     574,
+     577,
+     "Nat"
+    ]
+   ],
+   "sig_insts": [],
+   "sig_used_keys": [],
+   "start": {
+    "byte": 560,
+    "col": 0,
+    "line": 27
+   },
+   "used_keys": []
+  },
+  {
+   "attrs": [],
+   "binders": [
+    {
+     "end": 635,
+     "names": [
+      "up",
+      "c"
+     ],
+     "start": 589
+    },
+    {
+     "end": 674,
+     "names": [
+      "upTwice",
+      "c"
+     ],
+     "start": 636
+    }
+   ],
+   "context": [
+    {
+     "cmds": [],
+     "opener": null
+    },
+    {
+     "cmds": [
+      11
+     ],
+     "opener": 10
+    }
+   ],
+   "declares": [],
+   "declares_kinds": [],
+   "end": {
+    "byte": 674,
+    "col": 90,
+    "line": 29
+   },
+   "heads": [],
+   "idents": [
+    {
+     "end": 592,
+     "name": "up",
+     "role": "binder",
+     "start": 590
+    },
+    {
+     "end": 601,
+     "name": "c",
+     "role": "binder",
+     "start": 600
+    },
+    {
+     "end": 607,
+     "name": "Nat",
+     "role": "ref",
+     "start": 604
+    },
+    {
+     "end": 628,
+     "name": "CD.WrapFar.farUser",
+     "role": "ref",
+     "start": 610
+    },
+    {
+     "end": 630,
+     "name": "c",
+     "role": "ref",
+     "start": 629
+    },
+    {
+     "end": 634,
+     "name": "c",
+     "role": "ref",
+     "start": 633
+    },
+    {
+     "end": 644,
+     "name": "upTwice",
+     "role": "binder",
+     "start": 637
+    },
+    {
+     "end": 653,
+     "name": "c",
+     "role": "binder",
+     "start": 652
+    },
+    {
+     "end": 659,
+     "name": "Nat",
+     "role": "ref",
+     "start": 656
+    },
+    {
+     "end": 664,
+     "name": "up",
+     "role": "ref",
+     "start": 662
+    },
+    {
+     "end": 666,
+     "name": "c",
+     "role": "ref",
+     "start": 665
+    },
+    {
+     "end": 671,
+     "name": "up",
+     "role": "ref",
+     "start": 669
+    },
+    {
+     "end": 673,
+     "name": "c",
+     "role": "ref",
+     "start": 672
+    }
+   ],
+   "ids": [],
+   "inst_keys": [],
+   "insts": [],
+   "kind": "Lean.Parser.Command.variable",
+   "kinds_used": [],
+   "names": [],
+   "namespace": "CD.WrapHeld",
+   "opens": [],
+   "resolved": [
+    [
+     590,
+     592,
+     "",
+     "b"
+    ],
+    [
+     600,
+     601,
+     "",
+     "b"
+    ],
+    [
+     604,
+     607,
+     "Nat"
+    ],
+    [
+     610,
+     628,
+     "CD.WrapFar.farUser"
+    ],
+    [
+     629,
+     630,
+     ""
+    ],
+    [
+     633,
+     634,
+     ""
+    ],
+    [
+     637,
+     644,
+     "",
+     "b"
+    ],
+    [
+     652,
+     653,
+     "",
+     "b"
+    ],
+    [
+     656,
+     659,
+     "Nat"
+    ],
+    [
+     662,
+     664,
+     ""
+    ],
+    [
+     665,
+     666,
+     ""
+    ],
+    [
+     669,
+     671,
+     ""
+    ],
+    [
+     672,
+     673,
+     ""
+    ]
+   ],
+   "sig_insts": [],
+   "sig_used_keys": [],
+   "start": {
+    "byte": 580,
+    "col": 0,
+    "line": 29
+   },
+   "used_keys": []
+  },
+  {
+   "attrs": [],
+   "context": [
+    {
+     "cmds": [],
+     "opener": null
+    },
+    {
+     "cmds": [
+      11,
+      12
+     ],
+     "opener": 10
+    }
+   ],
+   "declares": [],
+   "declares_kinds": [
+    "_private.CarveDev.WrapOpen.0.CD.WrapHeld.termSums"
+   ],
+   "end": {
+    "byte": 721,
+    "col": 45,
+    "line": 31
+   },
+   "heads": [],
+   "idents": [
+    {
+     "end": 706,
+     "name": "c",
+     "role": "ref",
+     "start": 705
+    },
+    {
+     "end": 712,
+     "name": "Nat",
+     "role": "ref",
+     "start": 709
+    },
+    {
+     "end": 717,
+     "name": "c",
+     "role": "ref",
+     "start": 716
+    },
+    {
+     "end": 721,
+     "name": "n",
+     "role": "ref",
+     "start": 720
+    }
+   ],
+   "ids": [],
+   "inst_keys": [],
+   "insts": [],
+   "kind": "Lean.Parser.Command.notation",
+   "kinds_used": [],
+   "names": [],
+   "namespace": "CD.WrapHeld",
+   "opens": [],
+   "resolved": [],
+   "sig_insts": [],
+   "sig_used_keys": [],
+   "start": {
+    "byte": 676,
+    "col": 0,
+    "line": 31
+   },
+   "used_keys": []
+  },
+  {
+   "attrs": [],
+   "context": [
+    {
+     "cmds": [],
+     "opener": null
+    },
+    {
+     "cmds": [
+      11,
+      12
+     ],
+     "opener": 10
+    }
+   ],
+   "decl_kind": "Lean.Parser.Command.theorem",
+   "declares": [
+    [
+     "CD.WrapHeld.usesSums",
+     "",
+     []
+    ]
+   ],
+   "declares_kinds": [],
+   "end": {
+    "byte": 763,
+    "col": 40,
+    "line": 33
+   },
+   "heads": [],
+   "idents": [
+    {
+     "end": 739,
+     "name": "usesSums",
+     "role": "decl",
+     "start": 731
+    },
+    {
+     "end": 748,
+     "name": "n",
+     "role": "ref",
+     "start": 747
+    },
+    {
+     "end": 752,
+     "name": "n",
+     "role": "ref",
+     "start": 751
+    },
+    {
+     "end": 756,
+     "name": "n",
+     "role": "ref",
+     "start": 755
+    },
+    {
+     "end": 763,
+     "name": "rfl",
+     "role": "ref",
+     "start": 760
+    }
+   ],
+   "ids": [
+    {
+     "end": {
+      "byte": 739,
+      "col": 16,
+      "line": 33
+     },
+     "start": {
+      "byte": 731,
+      "col": 8,
+      "line": 33
+     }
+    }
+   ],
+   "inst_keys": [
+    "Add Nat",
+    "HAdd",
+    "HAdd Nat Nat Nat"
+   ],
+   "insts": [],
+   "kind": "Lean.Parser.Command.declaration",
+   "kinds_used": [
+    "_private.CarveDev.WrapOpen.0.CD.WrapHeld.termSums"
+   ],
+   "names": [
+    "CD.WrapHeld.usesSums"
+   ],
+   "namespace": "CD.WrapHeld",
+   "opens": [],
+   "resolved": [
+    [
+     731,
+     739,
+     "CD.WrapHeld.usesSums",
+     "b"
+    ],
+    [
+     731,
+     739,
+     "",
+     "b"
+    ],
+    [
+     747,
+     748,
+     ""
+    ],
+    [
+     751,
+     752,
+     ""
+    ],
+    [
+     755,
+     756,
+     ""
+    ],
+    [
+     760,
+     763,
+     "rfl"
+    ]
+   ],
+   "sig_insts": [],
+   "sig_used_keys": [],
+   "start": {
+    "byte": 723,
+    "col": 0,
+    "line": 33
+   },
+   "used_keys": [],
+   "value_start": {
+    "byte": 757,
+    "col": 34,
+    "line": 33
+   }
+  },
+  {
+   "attrs": [],
+   "context": [
+    {
+     "cmds": [],
+     "opener": null
+    },
+    {
+     "cmds": [
+      11,
+      12
+     ],
+     "opener": 10
+    }
+   ],
+   "declares": [],
+   "declares_kinds": [],
+   "end": {
+    "byte": 780,
+    "col": 15,
+    "line": 35
+   },
+   "heads": [],
+   "idents": [
+    {
+     "end": 780,
+     "name": "CD.WrapHeld",
+     "role": "scope",
+     "start": 769
+    }
+   ],
+   "ids": [],
+   "inst_keys": [],
+   "insts": [],
+   "kind": "Lean.Parser.Command.end",
+   "kinds_used": [],
+   "names": [],
+   "namespace": "CD.WrapHeld",
+   "opens": [],
+   "resolved": [],
+   "sig_insts": [],
+   "sig_used_keys": [],
+   "start": {
+    "byte": 765,
+    "col": 0,
+    "line": 35
+   },
+   "used_keys": []
+  },
+  {
+   "attrs": [],
+   "context": [
+    {
+     "cmds": [],
+     "opener": null
+    }
+   ],
+   "declares": [],
+   "declares_kinds": [],
+   "end": {
+    "byte": 781,
+    "col": 0,
+    "line": 36
    },
    "heads": [],
    "idents": [],
@@ -813,9 +1393,9 @@
    "sig_insts": [],
    "sig_used_keys": [],
    "start": {
-    "byte": 536,
+    "byte": 781,
     "col": 0,
-    "line": 24
+    "line": 36
    },
    "used_keys": []
   }

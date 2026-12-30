@@ -5301,6 +5301,11 @@ class Carver:
                 # a private name another module's private shares is here only under its own new name (q685 2026-12-30:
                 # `variable (cell : (G_p5 …).Site → C)` stayed in a file with other modules' `InheritedHook.G`)
                 return any(x is not None and not self._here(x, have) for x in map(g.project_name, r.consts))
+            if is_field(g.infos[m], idn):
+                # `(compiled).machine.nativeCode` in a notation, which has no record: a field of an expression is never found
+                # by its text (q685 2026-12-30: read as some `….machine` not in the file, the notation went, and the next one,
+                # written with it, stayed: "Unknown identifier `code₁`")
+                return False
         if tok.split('.')[0] in bound:
             return False
         hits = g.resolve_lean(tok, c.namespace, opens, m)
@@ -6200,8 +6205,12 @@ class Carver:
             changed = False
             lost_all = {n for j in bad for n in groups[j]['names']} | dropped_vars
             for j, grp in enumerate(groups):
-                if j in bad or set(grp['names']) & protected:
+                if j in bad:
                     continue
+                # a kept notation uses a name of it: it stays, unless Lean recorded a declaration in it that the file lacks, or it
+                # is written with a group that goes. The names count the inner ones: `(builders : ∀ c a, (F c a).Builders …)`
+                # stayed for a notation `Σ c, …` of its own ("Invalid field `Builders`", q685 2026-12-30)
+                held = bool(set(grp['names']) & protected)
                 # a name an earlier kept group of this command binds again is that new variable,
                 # not the dropped one (KL invariance 2026-10-26: `{B : Type ub} [CommRing B]
                 # (e : A ≃ₐ[k] B)` after an earlier `{A B : Type ua}` whose B was dropped)
@@ -6210,8 +6219,10 @@ class Carver:
                 # it, never by its text
                 inside = [i for i in refs if grp['start'] <= i['start'] < grp['end'] and
                           (not is_field(info, i) or self.g.reading(info, c, i) is not None)]
+                if held:
+                    inside = [i for i in inside if self.g.reading(info, c, i) is not None]
                 gtxt = info.text_bytes[grp['start']:grp['end']].decode('utf-8')
-                if any(_uses_notation(gtxt, tks) for tks in dead_tokens) or any(i['name'].split('.')[0] in lost - set(grp['names']) or
+                if (not held and any(_uses_notation(gtxt, tks) for tks in dead_tokens)) or any(i['name'].split('.')[0] in lost - set(grp['names']) or
                        self._gone(i['name'], c, m, have, opens, bound - lost, idn=i) for i in inside):
                     bad.add(j)
                     changed = True

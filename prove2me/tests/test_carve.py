@@ -6604,6 +6604,28 @@ def test_a_variable_goes_when_only_another_modules_private_of_its_name_is_here(g
         C.Carver(g).carve(keep, have | g.have_names({big}), rename=ren, deprivatize=True))
 
 
+def test_a_variable_held_for_a_notation_goes_when_the_file_lacks_what_it_names(g):
+    # q685 2026-12-30: the notation's own `c` held `(builders : ∀ c a, (F c a).Builders …)` in a file without Builders
+    keep = {'CD.WrapHeld.usesSums'}
+    t = _wrap(carve(g, keep, {'CD.WrapFar.farUser'}))
+    assert 'farUser' in t and 'upTwice' in t and 'usesSums' in t
+    t = _wrap(carve(g, keep, set()))
+    assert 'farUser' not in t and 'upTwice' not in t and 'variable (n : Nat)' in t and '"sums"' in t
+
+
+def test_a_field_without_a_record_is_never_gone_by_its_text(monkeypatch):
+    # q685 2026-12-30: `local notation3 "code₁" => ((compiled).machine.nativeCode …)` went, since some `….machine` was not in the
+    # file, and `input₁`, written with it, stayed
+    from types import SimpleNamespace as S
+    text = b'local notation "code" => ((compiled).machine.nativeCode x)\nlocal notation "other" => machine.nativeCode x\n'
+    monkeypatch.setattr(C, '_included_variable', lambda *a: False)
+    info = S(text_bytes=text)
+    cv = C.Carver(S(infos={'M': info}, reading=lambda *a: None, resolve_lean=lambda *a: ['CD.Aux.machine'], note_fallback=lambda *a: None))
+    i, j = text.index(b'machine'), text.rindex(b'machine')
+    gone = lambda at: cv._gone('machine.nativeCode', S(namespace='CD'), 'M', set(), [], idn={'name': 'machine.nativeCode', 'start': at, 'end': at + 18})
+    assert not gone(i) and gone(j)
+
+
 def test_a_private_theorem_that_stays_private_gets_no_alias(g, monkeypatch):
     # q685 2026-12-30: `open _root_.… (passed_counters)` in a file that imports the bundle keeping it private
     its = _clash('room', 'WrapBase')
@@ -6646,7 +6668,7 @@ def test_generate_reports_names_left_out_and_out_of_reach(g, tmp_path, monkeypat
 def test_wrapped_attribute_lines_compile(g, tmp_path):
     for i, t in enumerate(['CD.Wrap.usesOne', 'CD.Wrap.headed', 'CD.Wrap.usesHidden', 'CD.Wrap.usesFar', 'CD.Wrap.plain', 'CD.Wrap.noted',
                            'CD.Wrap.bounded', 'CD.Wrap.written', 'CD.WrapClash.usesBig', 'CD.WrapClash.usesOwnRoom',
-                           'CD.WrapClash.usesItsRoom', 'CD.WrapClash.Inner.Views.usesItsDeep']):
+                           'CD.WrapClash.usesItsRoom', 'CD.WrapClash.Inner.Views.usesItsDeep', 'CD.WrapHeld.usesSums']):
         (tmp_path / str(i)).mkdir()
         _compile_in_publish_order(g, C.make_plan(g, [t], cost=C.size_costs(g), bundle_prefix='WR%d' % i), tmp_path / str(i))
 

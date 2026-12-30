@@ -394,6 +394,8 @@
 {"i":false,"k":"def","m":"CarveDev.WrapOpen","n":"_private.CarveDev.WrapOpen.0.CD.WrapClash._aux_CarveDev_WrapOpen___unexpand__private_CarveDev_WrapBase_0_CD_WrapClash_room_1","p":false,"r":[10,0,10,41],"s":false,"t":[],"u":[],"v":[]}
 {"i":false,"k":"def","m":"CarveDev.WrapOpen","n":"_private.CarveDev.WrapOpen.0.CD.WrapClash.«_aux_CarveDev_WrapOpen___macroRules__private_CarveDev_WrapOpen_0_CD_WrapClash_termItsRoom(_)_1»","p":false,"r":[10,0,10,41],"s":false,"t":[],"u":[],"v":[]}
 {"i":false,"k":"def","m":"CarveDev.WrapOpen","n":"_private.CarveDev.WrapOpen.0.CD.WrapClash.«termItsRoom(_)»","p":false,"r":[10,0,10,41],"s":false,"t":[],"u":[],"v":[]}
+{"i":false,"k":"def","m":"CarveDev.WrapOpen","n":"_private.CarveDev.WrapOpen.0.CD.WrapHeld._aux_CarveDev_WrapOpen___macroRules__private_CarveDev_WrapOpen_0_CD_WrapHeld_termSums_1","p":false,"r":[31,0,31,45],"s":false,"t":[],"u":[],"v":[]}
+{"i":false,"k":"def","m":"CarveDev.WrapOpen","n":"_private.CarveDev.WrapOpen.0.CD.WrapHeld.termSums","p":false,"r":[31,0,31,45],"s":false,"t":[],"u":[],"v":[]}
 {"i":false,"k":"def","m":"CarveDev.WrapUse","n":"_private.CarveDev.WrapUse.0.CD.WrapClash.Big","p":false,"r":[9,0,9,44],"s":false,"t":[],"u":[],"v":[]}
 {"i":false,"k":"def","m":"CarveDev.WrapUse","n":"_private.CarveDev.WrapUse.0.CD.WrapClash._aux_CarveDev_WrapUse___unexpand__private_CarveDev_WrapUse_0_CD_WrapClash_room_1","p":false,"r":[17,0,17,41],"s":false,"t":[],"u":[],"v":[]}
 {"i":false,"k":"def","m":"CarveDev.WrapUse","n":"_private.CarveDev.WrapUse.0.CD.WrapClash.«_aux_CarveDev_WrapUse___macroRules__private_CarveDev_WrapUse_0_CD_WrapClash_termOwnRoom(_)_1»","p":false,"r":[17,0,17,41],"s":false,"t":[],"u":[],"v":[]}
@@ -715,6 +717,7 @@
 {"i":false,"k":"theorem","m":"CarveDev.WrapBase","n":"_private.CarveDev.WrapBase.0.CD.WrapFar.far._proof_2","p":true,"r":null,"s":false,"t":[],"u":[],"v":["_private.CarveDev.WrapBase.0.CD.WrapFar.far._proof_1"]}
 {"i":false,"k":"theorem","m":"CarveDev.WrapOpen","n":"CD.WrapClash.Inner.Views.usesItsDeep","p":true,"r":[18,0,19,33],"s":false,"t":[],"u":[],"v":["_private.CarveDev.WrapBase.0.CD.WrapClash.deep"]}
 {"i":false,"k":"theorem","m":"CarveDev.WrapOpen","n":"CD.WrapClash.usesItsRoom","p":true,"r":[12,0,12,56],"s":false,"t":[],"u":[],"v":["_private.CarveDev.WrapBase.0.CD.WrapClash.room"]}
+{"i":false,"k":"theorem","m":"CarveDev.WrapOpen","n":"CD.WrapHeld.usesSums","p":true,"r":[33,0,33,40],"s":false,"t":[],"u":[],"v":[]}
 {"i":false,"k":"theorem","m":"CarveDev.WrapUse","n":"CD.WrapClash.Inner.usesInnerDeep","p":true,"r":[27,0,27,54],"s":false,"t":[],"u":[],"v":["_private.CarveDev.WrapUse.0.CD.WrapClash.Inner.deep"]}
 {"i":false,"k":"theorem","m":"CarveDev.WrapUse","n":"CD.WrapClash.usesBig","p":true,"r":[13,0,13,42],"s":false,"t":["_private.CarveDev.WrapUse.0.CD.WrapClash.Big"],"u":[],"v":["_private.CarveDev.WrapUse.0.CD.WrapClash.Big"]}
 {"i":false,"k":"theorem","m":"CarveDev.WrapUse","n":"CD.WrapClash.usesOwnRoom","p":true,"r":[19,0,19,46],"s":false,"t":[],"u":[],"v":["_private.CarveDev.WrapUse.0.CD.WrapClash.room"]}
