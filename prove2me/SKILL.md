@@ -1626,8 +1626,9 @@ a dropped or swapped clause, `∀` for `∃`, a missing measurability or monoton
 real `⨅` over an empty type is 0), an unmeetable field. Keep the planted copies outside the mission's
 own files, with a list of what was planted, and never upload one. Every planted defect must be caught by an
 audit, or by a compiled example or near-miss. One that is missed means the check is fixed and the
-real items are audited again, not that the plant is discounted. The last four on that list are
-defects found in published prove2.me statements.
+real items are audited again, not that the plant is discounted. Missing measurability and
+monotonicity, analytic for smooth, the guarded infimum and the unmeetable field were all found in
+published prove2.me items.
 
 **Accretion.** Each correctness round finds an imprecision, the cheapest repair is a qualifying
 sentence, and after five rounds the passage is true and unreadable; the tell is corrective voice
