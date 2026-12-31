@@ -331,6 +331,16 @@ def test_guard_problems_find_a_name_glued_to_a_string():
     assert [(n, tok) for n, tok, _ in L.guard_problems(text)] == [(2, 'x"'), (4, 's!"')]
 
 
+def test_guard_problems_find_macro_as_a_name_component():
+    # q904 (2026-12-29): the platform refused a bundle defining the ordinary function `Region.macro` ("`macro` --
+    # custom syntax/elaborator registration"); 755 bundles imported it. `Region.macro_lo` passed.
+    from p2mlib import leantext as L
+    text = ('-- macro in a comment\ndef Region.macro (r : Nat) : Nat := r\ndef Region.macro_lo : Nat := 0\n'
+            'theorem a : Region.macro 1 = 1 := rfl\ndef macroBox : Nat := 0\n')
+    got = [(n, tok) for n, tok, _ in L.guard_problems(text)]
+    assert got == [(2, 'macro'), (4, 'macro')]
+
+
 def test_guard_problems_find_run_tac():
     # q227 (2026-11): OpenAI's BoundaryBridge proved four goals `by run_tac do ...`; the platform refused the bundle
     # at publish ("`run_tac` -- arbitrary elaboration-time code execution") after the local measure passed

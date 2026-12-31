@@ -563,6 +563,9 @@ GUARD_TOKENS['modifyEnv'] = 'mutates the elaboration environment'   # q151, with
 # q227 (2026-11): OpenAI's BoundaryBridge closed four goals `by run_tac do ...` (a tactic, not a command at the
 # start of a line); refused at publish after the local measure passed
 GUARD_TOKENS['run_tac'] = 'arbitrary elaboration-time code execution'
+# q904 (2026-12-29): the ordinary function `Region.macro` was refused as "custom syntax/elaborator registration";
+# the server reads the bare word also as a name component (`Region.macro_lo` passed). Only `macro` has been seen.
+GUARD_TOKENS['macro'] = 'custom syntax/elaborator registration (refused even as a name component)'
 _TOKEN = r"(?<![\w'!?₀-ₜ])%s(?![\w'!?₀-ₜ])"
 
 
@@ -595,7 +598,7 @@ def guard_problems(text):
         if m:
             out.append((k, m.group(1), 'metaprogramming is not supported in submissions'))
         for tok, why in GUARD_TOKENS.items():
-            if re.search(_TOKEN % re.escape(tok), l):
+            if re.search(_TOKEN % re.escape(tok), l) and not (m and m.group(1) == tok):
                 out.append((k, tok, why))
     return out
 
