@@ -121,7 +121,8 @@ source, a mission's repo, stale live text and the paper's own Lean sit with thei
   comments on any mission's discussion (dbenbenn 2026-12-03: "Disproofs are always allowed; not
   'destructive' in any sense. And sure you can always post a comment too.") **When the disproof rests on a bug in
   the statement, always add both**: a flag on the item saying that the named theorem is not refuted, with a link to
-  a corrected statement, and a comment on each associated mission (its `/missions` list can be empty; read the
+  a corrected statement, and a comment on each associated mission (its `/missions` list also names missions that only reach the theorem through a proof graph, live or not: check
+  `GET /missions/:id/milestones?limit=100` before calling it a mission's statement; the list can also be empty; read the
   item's source line too), "so no one thinks that like Schoenberg's theorem is disproved" (dbenbenn 2026-12-30). The disproof
   comes first; the flag and comment after it need no approval. A faulty statement that we cannot disprove gets
   no flag until dbenbenn has agreed to it. A flag can never be edited or withdrawn, so run
