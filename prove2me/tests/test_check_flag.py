@@ -31,3 +31,9 @@ def test_online(monkeypatch):
     assert check_flag.problems(link % 'foo' + ', which is Open.' + END) == []
     assert len(check_flag.problems(link % 'foo' + ', is Proved.' + END)) == 1
     assert len(check_flag.problems(link % 'bar' + ' is new.' + END)) == 1
+
+
+def test_mission_link_by_id():
+    base = 'See [the mission](https://prove2.me/missions/%s).' + END
+    assert any('by title' in x for x in p(base % U))
+    assert p(base % 'Treatment_Locality_in_A%2FB_Testing') == []

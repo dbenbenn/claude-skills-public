@@ -9,7 +9,8 @@ usage: check_flag.py [--offline] FILE.md [FILE.md ...]
   A file that starts with SKIP is a note to the poster and is passed over.
 
 Checks: gendered pronouns (check_pronouns.py), the ending, British spellings, em dashes, leftover
-@[Name] or p2m: links, bare theorem ids, and, unless --offline, that each theorem link resolves,
+@[Name] or p2m: links, bare theorem ids, mission links by id (they do not open; link by
+title), and, unless --offline, that each theorem link resolves,
 that its label is the theorem's name, and that a status stated right after it ("is Proved") is the
 live one. Exit 1 on any hit.  Import `problems(text, comment=False, online=True)` in a poster.
 """
@@ -45,6 +46,8 @@ def problems(text, comment=False, online=True):
         out.append('leftover @[Name] or p2m: link')
     for m in re.finditer(UUID, LINK.sub('', re.sub(r'https?://\S+', '', text))):
         out.append('bare id ' + m[0])
+    for m in re.finditer(r'prove2\.me/missions/(' + UUID + ')', text):
+        out.append('mission link by id (link by title): ' + m[1])
     if online:
         from p2m import call
         for m in LINK.finditer(text):
