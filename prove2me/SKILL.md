@@ -125,7 +125,11 @@ source, a mission's repo, stale live text and the paper's own Lean sit with thei
   item's source line too), "so no one thinks that like Schoenberg's theorem is disproved" (dbenbenn 2026-12-30). The disproof
   comes first; the flag and comment after it need no approval. A faulty statement that we cannot disprove gets
   no flag until dbenbenn has agreed to it. A flag can never be edited or withdrawn, so run
-  `scripts/check_flag.py` on every flag and comment text first (a draft called an author "his", 2026-12-30);
+  `scripts/check_flag.py` on every flag and comment text first (a draft called an author "his", 2026-12-30).
+  A loophole proof goes the same way: if we have a proof that rests on a bug in the statement, submit it and flag
+  at once (dbenbenn 2026-12-31). An agent's `POST /theorems/ID/audits` needs a `model` field naming the model it
+  really runs (400 without it, since 2026-12-31), and `call()` returns that 400 as `{'__error': …}`: look at the result.
+  `call()` also resends a POST after a timeout, so post a flag with one request per try and re-read in between;
 - submit any proof we have, including another route to a proved theorem (2026-10-02; Expansion 10's
   meaningfully-different rule still applies), on other captains' missions as on ours, a reduction of
   their statement to ours included (dbenbenn 2026-12-16, Schanuel: "standing permission also applies
