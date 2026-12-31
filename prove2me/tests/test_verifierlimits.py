@@ -53,6 +53,23 @@ def test_a_bad_band_below_the_default_lowers_it_and_caps_good_bands_above():
     assert L.value == 6900 and L.why.startswith('lowered')
 
 
+def test_bad_bands_with_two_good_bands_above_every_one_are_outages_not_the_limit():
+    # q897 (2026-12): 6/40 failed at 20-30 s and 3/40 at 40-50 s, none of 300+ at 50-140 s, and the limit fell to 20 s.
+    # q895, q888: 16/40 cold at 71-88 MB capped 200 passes at 88-138 MB and closures of 337-659 MB
+    r = rows('secs', 'piece', [(25, 'own_timeout', 6), (25, 'ok', 34), (45, 'own_timeout', 6), (45, 'ok', 34)] +
+             [(v, 'ok', 30) for v in (55, 75, 95, 135)])
+    L = VL.learned('piece_secs', 50, rows=r, now=NOW)
+    assert L.value == 140 and L.why.startswith('raised') and 'overruled' in L.why
+    r = rows('closure_bytes', 'bundle', [(80e6, 'cold', 16), (80e6, 'ok', 24), (100e6, 'ok', 40), (130e6, 'ok', 40),
+                                         (400e6, 'ok', 20), (600e6, 'ok', 20)])
+    assert VL.learned('closure_bytes', 300e6, rows=r, now=NOW).value > 600e6
+    # one good band above is not enough (the test above), nor good bands above only the lower of two bad ones
+    r = rows('secs', 'piece', [(25, 'own_timeout', 6), (25, 'ok', 34), (55, 'ok', 30), (75, 'ok', 30),
+                               (95, 'own_timeout', 10), (95, 'ok', 20), (105, 'ok', 30)])
+    L = VL.learned('piece_secs', 50, rows=r, now=NOW)
+    assert L.value == 20 and L.why.startswith('lowered')
+
+
 def test_bands_under_min_tries_say_nothing():
     r = rows('rss_mib', 'piece', [(8000, 'ok', VL.MIN_TRIES - 1)])
     assert VL.learned('piece_rss', 7150, rows=r, now=NOW).value == 7150

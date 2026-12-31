@@ -18,7 +18,8 @@ summed local seconds (`closure_secs`, carvepipeline.closure_sums). splitrun reco
 memory and time, geometric for closures), and each band keeps its PER_BAND most recent tries. A band with at
 least MIN_TRIES is good when its failure share is at most the limit's `max_fail`, else bad. The limit is the
 default, raised to the top of the highest good band that lies below every bad band, and lowered to the bottom
-of the lowest bad band. A band's failure share weights each try by its age (HALF_LIFE_DAYS) and keeps at most
+of the lowest bad band. Bad bands with OVERRULE good bands above every one of them are ignored: when
+everything larger passes, size was not the cause. A band's failure share weights each try by its age (HALF_LIFE_DAYS) and keeps at most
 PER_ITEM tries of one item. So passes above the default raise it, a run of failures below it (a bad server day)
 lowers it by itself, and with no data it is the default. A person's setting (pipeline.json) always wins.
 
@@ -44,6 +45,7 @@ PER_ITEM = 3            # most recent tries of one item kept per band: q250's `t
 HALF_LIFE_DAYS = 7      # a try's weight halves every this many days, so a new regime outweighs an old one (GRHLean
                         # 2026-11-28 against q250 2026-11-11) while a bad day today counts in full
 MIN_TRIES = 8           # tries a band needs before it says anything
+OVERRULE = 2            # good bands (MIN_TRIES each) above every bad band that make the bad ones outages, not the limit
 PROBES_PER_HOUR = 3     # probes per limit per hour, all carves together (P2M_PROBES_PER_HOUR overrides; tests: 0)
 
 OUTCOMES = ('ok', 'cold', 'dep_oom', 'memory', 'own_timeout')
@@ -206,6 +208,13 @@ def learned(name, default, rows=None, now=None):
     bs = bands(name, rows, now)
     judged = [(lo, hi, n, f, share <= s.max_fail) for lo, hi, n, f, share in bs if n >= MIN_TRIES]
     bad = [b for b in judged if not b[4]]
+    # q895, q897, q888 (2026-12): failures in low bands while everything larger passes are outages, not the limit (one
+    # cold morning cut closure_bytes from 659 MB to 71 MB for every carve). OVERRULE good bands above every bad one say so
+    over = ''
+    if bad and len([g for g in judged if g[0] >= bad[-1][1]]) >= OVERRULE:
+        over = '; overruled: %d/%d tries failed in %s-%s, larger ones pass' % (
+            sum(x[3] for x in bad), sum(x[2] for x in bad), fmt(name, bad[0][0]), fmt(name, bad[-1][1]))
+        bad = []
     low_bad = bad[0][0] if bad else None
     good = [b for b in judged if b[4] and (low_bad is None or b[1] <= low_bad)]
     value, why = default, 'no band with %d+ tries in %d days' % (MIN_TRIES, WINDOW_DAYS) if not judged else 'the log agrees'
@@ -216,7 +225,7 @@ def learned(name, default, rows=None, now=None):
         b = bad[0]
         value = low_bad
         why = 'lowered: %d/%d tries failed in %s-%s' % (b[3], b[2], fmt(name, b[0]), fmt(name, b[1]))
-    return Limit(name, value, default, why, bs)
+    return Limit(name, value, default, why + over, bs)
 
 
 def value(name, default, override=None):
