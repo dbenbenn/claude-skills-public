@@ -24,8 +24,8 @@ function tileHtml({label, value, sub, href, level, spark, title}){
     <span class="gh"><span class="gl">${esc(label)}</span><span class="gv">${value}</span><span class="gs">${esc(sub || '')}</span></span>${spark || ''}</a>`;
 }
 
-function chartTile(id, label, cls){
-  return `<div class="gt gc ${cls || ''}" id="gt-${id}"><div class="gh"><a class="gl" href="/page/system.html#t-sys" title="The detailed charts, with any range, on the System page">${esc(label)} ›</a>
+function chartTile(id, label, cls, href){
+  return `<div class="gt gc ${cls || ''}" id="gt-${id}"><div class="gh"><a class="gl" href="/page/system.html#${href || 't-sys'}" title="The detailed charts, with any range, on the System page">${esc(label)} ›</a>
     <span class="gv" id="gv-${id}"></span><span class="gs" id="gs-${id}"></span></div>
     <div class="gkey" id="gk-${id}"></div><div class="gplot" id="gc-${id}"></div></div>`;
 }
@@ -102,9 +102,10 @@ function drawGlance(){
   if (key !== gKey) {
     for (const u of Object.values(gCharts)) u.destroy();
     gCharts = {}; gKey = key;
+    el.classList.toggle('g4', has('quota')); el.classList.toggle('g3', !has('quota'));   // as many columns as tiles
     // one row of three (2026-12-08, dbenbenn: load, disk and stalls dropped for space, swap as a dashed line on
     // memory): memory, CPU and the 7-day quota; the electricity row below (energy.js) matches it
-    el.innerHTML = chartTile('mem', 'Memory', 'third') + chartTile('cpu', 'CPU', 'third') + (!has('quota') ? '' :
+    el.innerHTML = chartTile('mem', 'Memory', 'third') + chartTile('cpu', 'CPU', 'third') + chartTile('net', 'Network ping', 'third', 't-net') + (!has('quota') ? '' :
       '<div class="gt gc gq third" id="gt-quota"><div class="gh"><span class="gl">Quota, 7 days</span>' +
       '<span class="gv" id="gv-quota"></span><span class="gs" id="gs-quota"></span></div><div class="gkey" id="gk-quota"></div><div class="gplot" id="gc-quota"></div></div>');
   }
@@ -121,6 +122,16 @@ function drawGlance(){
   setTile('cpu', {value: cpu == null ? '—' : `${cpu.toFixed(1)}<small> / ${cores} cores</small>`, sub: `load ${r.load1.toFixed(2)}`});
   // scaled to what is visible, so a core or two of use is not lost against all of them
   gStacked('cpu', 128, recent, x => x.cpu, 'cores', (u, mn, mx) => [0, Math.min(cores, Math.max(1, Math.ceil((mx || 0) * 1.15)))]);
+  // network: median ping to the router and the internet; amber when the last 5 min to the router were slow or lossy
+  const net = r.net || {}, mean = f => { const v = recent.slice(-10).map(x => x.net && x.net.router && f(x.net.router)).filter(v => v != null);
+    return v.length ? v.reduce((a, b) => a + b, 0) / v.length : 0; };
+  setTile('net', {value: net.router ? (net.router.ms == null ? 'no reply' : `${net.router.ms.toFixed(0)}<small> ms</small>`) : '—',
+    sub: net.signal != null ? `${net.signal} dBm, ${net.freq < 3000 ? '2.4' : net.freq < 5925 ? '5' : '6'} GHz` : net.dev ? 'wired' : '',
+    level: mean(p => p.loss) >= 50 ? 'alarm' : mean(p => p.loss) >= 5 || mean(p => p.ms) >= 80 ? 'warn' : ''});
+  gLines('net', 128, recent.map(x => x.t), [
+    {label: 'router', color: '--series-1', ys: recent.map(x => (x.net && x.net.router && x.net.router.ms) ?? null)},
+    {label: 'internet', color: '--series-2', ys: recent.map(x => (x.net && x.net.inet && x.net.inet.ms) ?? null)}],
+    'ms', (u, mn, mx) => [0, Math.max(50, Math.ceil((mx || 0) * 1.15))], v => v.toFixed(0));
   if (!has('quota')) return;
   const q = last.quota ? last.quota.series : [], qn = [...q].reverse().find(x => x[3] != null);
   setTile('quota', {value: qn ? `${qn[3].toFixed(0)}<small> %</small>` : '—', sub: qn && qn[4] ? `resets ${fmtAt(qn[4])}` : '',

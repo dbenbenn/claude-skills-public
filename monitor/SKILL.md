@@ -440,6 +440,17 @@ last one (`gpu_take`). Machine rows gain `gpu: {busy, busy_max, mem, mem_total}`
 GTT, the system RAM mapped for the GPU, so it overlaps the Memory chart). The System page has two charts, "GPU busy"
 (mean and 1 s peak, 0-100%) and "GPU memory in use". No GPU = no field, no thread.
 
+## Network (2026-12-31)
+
+dbenbenn asked for a network-health graph after bosgame's Wi-Fi dropped to 8.6 Mbit/s and nothing on record said since
+when. `net.py`: a thread pings the default gateway and 1.1.1.1 every 5 s; each 30 s sample (`net.take`) adds `net` to the
+machine row: `{dev, router, inet: {ms (median), max, loss %}, rx, tx (Mbit/s used), signal (dBm), freq, rx_link, tx_link
+(Mbit/s)}`; the Wi-Fi fields only when the default interface is Wi-Fi (`iw dev X link`). Router slow = our Wi-Fi or LAN;
+router fine but internet slow = the provider. No speed test, which would load the link. Main page: a fourth glance tile,
+"Network ping" (four columns, `.glance.g4`; two below 1100 px; three on a machine without the quota tile), amber when the
+last 5 min to the router averaged 80 ms or 5% loss, red at 50% loss. System page: ping, traffic, Wi-Fi signal, link speed
+(the last two hidden when wired). It never fires the top banner.
+
 ## Electricity (2026-12-08)
 
 dbenbenn: "the quarter-hour electricity price" and "our electricity usage" (Enphase solar and batteries, new).

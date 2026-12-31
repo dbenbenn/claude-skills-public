@@ -154,6 +154,29 @@ function drawSystem(sy){
     $id('s-gpu').textContent = lg && lg.busy != null ? `now ${lg.busy.toFixed(0)}% (peak ${lg.busy_max}% in the last 30 s) · history starts 20 Dec` : 'no GPU reading';
     $id('s-gpumem').textContent = lg && lg.mem != null ? `now ${lg.mem.toFixed(1)} of ${gtot} GiB the GPU can map (VRAM carve-out + GTT in system RAM; scale fits the visible range)` : 'no GPU reading';
   }
+  // network (net.py, since 2026-12-31): pings every 5 s, traffic of the default interface, Wi-Fi signal and rates
+  if ($id('c-ping')){
+    const nr = M.map(r => r.net || {}), ln = (lastRow && lastRow.net) || {}, col = f => nr.map(n => f(n) ?? null);
+    const up = floor => (u, mn, mx) => [0, Math.max(floor, Math.ceil((mx || 0) * 1.15))];
+    const put = (id, defs, fmt, unit, range) => { const c = lines($id(id), H, x, defs, fmt, unit, range); c.key = key; upsert(id, c); };
+    const ms = p => !p ? '—' : p.ms == null ? 'no reply' : `${p.ms.toFixed(0)} ms${p.loss ? ` (${p.loss}% lost)` : ''}`;
+    put('c-ping', [{label: 'router', color: '--series-1', ys: col(n => n.router && n.router.ms)},
+      {label: 'internet', color: '--series-2', ys: col(n => n.inet && n.inet.ms)},
+      {label: 'router, worst', color: '--series-3', ys: col(n => n.router && n.router.max)}], v => v.toFixed(0), ' ms', up(50));
+    $id('s-ping').textContent = `now router ${ms(ln.router)}, internet ${ms(ln.inet)} · median of a ping every 5 s · router slow: our Wi-Fi or network; only the internet slow: the provider`;
+    put('c-net', [{label: 'received', color: '--series-1', ys: col(n => n.rx)}, {label: 'sent', color: '--series-2', ys: col(n => n.tx)}],
+      v => v.toFixed(1), ' Mbit/s', up(5));
+    $id('s-net').textContent = ln.rx == null ? 'no reading yet' : `now ${ln.rx.toFixed(1)} Mbit/s received, ${ln.tx.toFixed(1)} sent on ${ln.dev} (what is used, not what is possible)`;
+    const wifi = nr.some(n => n.signal != null);
+    document.querySelectorAll('.wifi').forEach(e => { e.hidden = !wifi; });
+    if (wifi) {
+      put('c-signal', [{label: 'signal', color: '--series-1', ys: col(n => n.signal)}], v => v.toFixed(0), ' dBm', [-90, -30]);
+      $id('s-signal').textContent = ln.signal == null ? 'not on Wi-Fi now' : `now ${ln.signal} dBm at ${ln.freq < 3000 ? '2.4' : ln.freq < 5925 ? '5' : '6'} GHz · higher is better; below about −75 the link gets slow`;
+      put('c-link', [{label: 'receive', color: '--series-1', ys: col(n => n.rx_link)}, {label: 'send', color: '--series-2', ys: col(n => n.tx_link)}],
+        v => v.toFixed(0), ' Mbit/s', up(50));
+      $id('s-link').textContent = ln.rx_link == null ? 'no reading' : `now ${ln.rx_link} Mbit/s receive, ${ln.tx_link ?? '—'} send · the radio's negotiated rate; real downloads are well below it`;
+    }
+  }
   const P = sy.psi || [], lp = P.length ? P[P.length-1] : null;
   b = lines(document.getElementById('c-psi'), H, P.map(r => r[0]), [
         {label: 'memory (full)', color: '--series-4', ys: P.map(r => r[3])},

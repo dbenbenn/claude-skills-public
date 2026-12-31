@@ -24,6 +24,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import agents as AG
 import energy as EN
 import jobs as JOBS
+import net as NET
 import section as S
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -846,6 +847,9 @@ def step(home, now=None):
     g = gpu_take(State.gpu_dev)
     if g:
         row['gpu'] = g
+    n = NET.take()
+    if n:
+        row['net'] = n
     res['machine'] = [fold_row(r) for r in res.get('machine', []) if r['t'] >= now - KEEP] + [row]
     psi = read_psi()
     if psi:
@@ -1250,6 +1254,7 @@ def main():
     State.gpu_dev = gpu_dev()
     if State.gpu_dev:
         threading.Thread(target=gpu_loop, args=(State.gpu_dev,), daemon=True).start()
+    threading.Thread(target=NET.ping_loop, daemon=True).start()
     has = features(home)
     if has['quota']:
         threading.Thread(target=usage_loop, args=(home,), daemon=True).start()
