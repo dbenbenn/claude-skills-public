@@ -149,7 +149,7 @@ it is), the pieces bundles or held statements wait for first. Without --publish 
 same and nothing is posted. With --publish, measure streams too (dbenbenn 2026-11-07, "we could catch problems
 earlier"): the bundles and statements are measured in batches in publish order; once STREAM_SAMPLE bundles are
 measured, publish_prep, prose and check_text run (they read only the generated files), and after each batch every
-bundle and statement measured within the limits (calibration's; the import limit unless accept_heavy_imports)
+bundle and statement measured within the limits (calibration's; the import limit only with accept_heavy_imports: false)
 whose own bundles and statements went before it is frozen as it goes (published/plan.json holds only those;
 config `frozen`) and released (publish/release.json `items`) to a streaming publisher, split_run.py
 publish/run_stream.json --go, which holds every bundle and statement not listed. A systematic overrun while

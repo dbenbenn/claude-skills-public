@@ -905,7 +905,7 @@ def _deep_carve(env, monkeypatch, n=15, secs=75, mb=350, cost=55, **pipeline):
 
 
 def test_a_heavy_cold_closure_over_the_ceiling_stops_calibrate_before_anything_is_published(env, monkeypatch):
-    _deep_carve(env, monkeypatch, accept_heavy_imports=True)
+    _deep_carve(env, monkeypatch, accept_heavy_imports=True, closure_stop='heavy')
     r = run(env, '--stop-after', 'calibrate')
     assert r.returncode == 1 and "step 'calibrate'" in r.stderr, r.stdout + r.stderr
     assert 'cold import closure over 1000 s' in r.stderr and 'bundle:B14 (1125 s, 350 MB)' in r.stderr
@@ -940,7 +940,7 @@ def test_a_light_closure_over_the_ceiling_only_warns(env, monkeypatch):
 
 def test_once_publishing_began_the_closure_ceiling_only_warns(env, monkeypatch):
     # carves past their first publish when this check arrived: the shape is frozen, a stop would only strand them
-    _deep_carve(env, monkeypatch, accept_heavy_imports=True)
+    _deep_carve(env, monkeypatch, accept_heavy_imports=True, closure_stop='heavy')
     (env.dir / 'publish').mkdir(exist_ok=True)
     (env.dir / 'publish' / 'run_state.json').write_text('{}')
     r = run(env, '--stop-after', 'calibrate')
@@ -949,7 +949,7 @@ def test_once_publishing_began_the_closure_ceiling_only_warns(env, monkeypatch):
 
 
 def test_a_streaming_measure_releases_nothing_while_a_heavy_closure_is_estimated_over_the_ceiling(env, monkeypatch):
-    _deep_carve(env, monkeypatch, cost=75, accept_heavy_imports=True)
+    _deep_carve(env, monkeypatch, cost=75, accept_heavy_imports=True, closure_stop='heavy')
     r = run(env, '--publish', '--stop-after', 'measure')
     assert r.returncode == 0, r.stdout + r.stderr
     assert any('closure ceiling' in l and 'none released' in l for l in _stream_lines(r)), r.stdout
@@ -1969,7 +1969,10 @@ def test_a_bundle_importing_too_much_is_not_streamed(env, monkeypatch):
     times['bundle:B1'] = dict(times['bundle:B1'], closure_bytes=600e6)
     (env.dir / 'carve_work' / 'times.orig.json').write_text(json.dumps(times))
     (env.dir / 'carve_work' / 'times.json').write_text(json.dumps(times))
-    r = run(env, *ARGS_NEW, '--publish')
+    assert run(env, *ARGS_NEW, '--stop-after', 'config').returncode == 0
+    p = json.load(open(env.dir / 'pipeline.json'))
+    (env.dir / 'pipeline.json').write_text(json.dumps(dict(p, accept_heavy_imports=False)))   # on request only since 2026-12-31
+    r = run(env, '--publish')
     assert r.returncode == 1 and "step 'calibrate'" in r.stderr and 'bundle:B1 (600 MB)' in r.stderr
     rel = json.load(open(env.dir / 'publish' / 'release.json'))
     assert 'bundle:B1' not in rel['items'] and 'bundle:B0' in rel['items']
@@ -2038,12 +2041,22 @@ def test_a_bundle_importing_too_much_stops_before_publishing(env, monkeypatch):
     times['bundle:B1'] = dict(times['bundle:B1'], closure_bytes=600e6)
     (env.dir / 'carve_work' / 'times.orig.json').write_text(json.dumps(times))
     (env.dir / 'carve_work' / 'times.json').write_text(json.dumps(times))
-    r = run(env, *ARGS_NEW, '--no-stream-bundles', '--publish')
+    # a gate only on request since 2026-12-31: the verifier caches compiled bundles, and the outcome log shows no limit
+    assert run(env, *ARGS_NEW, '--no-stream-bundles', '--stop-after', 'config').returncode == 0
+    p = json.load(open(env.dir / 'pipeline.json'))
+    (env.dir / 'pipeline.json').write_text(json.dumps(dict(p, accept_heavy_imports=False)))
+    r = run(env, '--publish')
     assert r.returncode == 1 and "step 'calibrate'" in r.stderr and 'bundle:B1 (600 MB)' in r.stderr
     assert 'chunker' in r.stderr and not any(l.startswith('systemd-run') for l in _raw(env))
-    p = json.load(open(env.dir / 'pipeline.json'))
-    (env.dir / 'pipeline.json').write_text(json.dumps(dict(p, accept_heavy_imports=True)))
+    (env.dir / 'pipeline.json').write_text(json.dumps(p))
     r = run(env, '--publish')
+    assert r.returncode == 0, r.stdout + r.stderr
+
+
+def test_by_default_neither_closure_limit_stops_a_carve(env, monkeypatch):
+    # dbenbenn 2026-12-31: clean at 14,694-35,873 s and to 3.14 GB in the outcome log; cold timeouts are resent
+    _deep_carve(env, monkeypatch)
+    r = run(env, '--stop-after', 'calibrate')
     assert r.returncode == 0, r.stdout + r.stderr
 
 

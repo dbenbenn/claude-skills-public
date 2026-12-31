@@ -863,14 +863,13 @@ Profile before forcing or splitting anything.
   lemma. `promote_shared` promotes a theorem
   whose extra copies, cost × (pieces keeping it − 1), reach one piece budget: use it when pieces sum to
   several times the build time. Never `kernel_lemmas_in_bundles` ("Bundle shape").
-- **Closure chains and closure bytes.** `plan`, `check` and `calibrate` warn on items with a long or heavy import
-  closure, and before the first publish stop on one over both learned closure limits (pipeline.json
-  `closure_stop`, `closure_limit`). In October and early November such closures timed out on cold workers (q152,
-  q257, q149). Since then the GRHLean star carve (2026-11-28) published all 380 bundles, the deepest importing
-  372 of them (9,356 s measured, 1.82 GB of .olean), so the verifier evidently no longer builds the whole closure
-  inside an item's 300 s. dbenbenn agreed (2026-11-29) to make `closure_stop` "off" the default once one more
-  large carve agrees. If bundle publishes do slow down or time out, re-plan the unpublished part with its lemmas as
-  statements (the live bundles `frozen`) instead of pushing it through.
+- **Closure chains and closure bytes** gate nothing by default since 2026-12-31 (dbenbenn): the verifier caches
+  compiled bundles, and the outcome log shows no limit (clean at 14,694-35,873 s and to 3.14 GB; `verifier_limits.py
+  show --bands`). "Module compilation timed out" on a bundle whose imports were just published is the server still
+  compiling them: it is resent unchanged and passes (q888: 3-13 tries). `plan`, `check` and `calibrate` still warn;
+  pipeline.json `closure_stop`: "heavy" and `accept_heavy_imports`: false bring the old stop and hold back for one
+  carve. If publishes do start failing by size, re-plan the unpublished part with its lemmas as statements (the live
+  bundles `frozen`) instead of pushing it through.
 - **The CoeT WA: "failed to synthesize CoeT … timeout at `typeclass` (20000)"** (opus-kadison, oaiq-039,
   q129). For some polymorphic statements the verifier's plain type comparison fails and its `CoeT`
   fallback times out on a heavy type. carve_measure's local check

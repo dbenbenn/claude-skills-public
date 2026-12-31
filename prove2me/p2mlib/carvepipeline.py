@@ -289,7 +289,12 @@ CLOSURE_LIMIT = 1000    # s: an item's closure sum (local -j1 secs of times.json
                         # live bundles froze the shape, so the goal needed a fresh carve. The sum alone does not stop:
                         # oaiq-031/-081/-091, q221 and oaiq-023/-068 had items summing 1,100-2,239 s accepted (none
                         # over the import limit), so `closure_stop` "all" is a person's choice, never the default
-CLOSURE_STOP = 'heavy'  # pipeline.json `closure_stop`: 'heavy' (over CLOSURE_LIMIT and IMPORT_LIMIT), 'all', 'off'
+# Neither closure limit gates anything by default since 2026-12-31 (dbenbenn): the verifier caches compiled bundles, and the
+# outcome log shows no limit (clean at 14,694-35,873 s and to 3.14 GB; 13-67% cold timeouts at 414-6,019 s, each resent
+# unchanged and passed). What times out is an import not compiled on the server yet (q888), not its size; one cold morning held
+# 325 of 360 statements for four hours. The log keeps recording both; pipeline.json restores a gate for one carve
+CLOSURE_STOP = 'off'    # pipeline.json `closure_stop`: 'off', 'heavy' (over CLOSURE_LIMIT and IMPORT_LIMIT), 'all'
+ACCEPT_HEAVY_IMPORTS = True   # pipeline.json `accept_heavy_imports`: false stops calibrate on, and holds, items over IMPORT_LIMIT
 STATEMENT_EST = 5.0     # s: an unmeasured statement module in a planned closure sum (q257: statements measured ~5 s)
 
 
@@ -2252,7 +2257,7 @@ class Pipeline:
         res = calibration(dict(plan, pieces={}), times, cfg.get('time_scale', 1.5), cfg.get('budget', 55), fz,
                           accepted=self.p.get('accept_over') or (), rss_limit=self.rss_limit(), piece_cap=self.piece_cap())
         bad = {k for k, _, _ in res['over']} | {k for k, _ in res['statements_over']}
-        if not self.p.get('accept_heavy_imports'):
+        if not self.p.get('accept_heavy_imports', ACCEPT_HEAVY_IMPORTS):
             bad |= {k for k, _ in heavy_imports(plan, times, fz, kinds=('bundle', 'statement'), limit=self.import_limit())}
         mem_over, mem_unknown = self.bundle_memory_held(plan, times, fz)
         bad |= {k for k, _ in mem_over} | set(mem_unknown)          # their importers wait with them; calibrate stops
@@ -2698,7 +2703,7 @@ class Pipeline:
 
     def closure_settings(self):
         """(limit s, mode) from pipeline.json `closure_limit` (default: CLOSURE_LIMIT as learned from the verifier
-        outcome log, verifierlimits 'closure_secs'; 0 turns the stop off) and `closure_stop` ('heavy' default, 'all',
+        outcome log, verifierlimits 'closure_secs'; 0 turns the stop off) and `closure_stop` ('off' default, 'heavy', 'all',
         'off')."""
         limit = self.p['closure_limit'] if 'closure_limit' in self.p else VL.value('closure_secs', CLOSURE_LIMIT)
         mode = self.p.get('closure_stop', CLOSURE_STOP)
@@ -2753,7 +2758,7 @@ class Pipeline:
         heavy), so calibrate can still re-plan the whole carve; without accept_heavy_imports a heavy item is held
         by the import limit already."""
         limit, mode = self.closure_settings()
-        if mode == 'heavy' and not self.p.get('accept_heavy_imports'):
+        if mode == 'heavy' and not self.p.get('accept_heavy_imports', ACCEPT_HEAVY_IMPORTS):
             return None
         stops = closure_stops(closure_sums(plan, times, fz, planned=True), times, limit, mode, unknown_heavy=True,
                               imports=self.import_limit())
@@ -2848,7 +2853,7 @@ class Pipeline:
         lines = self.calibrate_head(cfg, res, 'bundles and statements: ') + self.chain_warnings(plan, times, res, fz)
         log = os.path.join(self.d, 'logs', 'calibrate.log')
         heavy = heavy_imports(plan, times, fz, kinds=('bundle', 'statement'), limit=self.import_limit())
-        if heavy and not self.p.get('accept_heavy_imports'):
+        if heavy and not self.p.get('accept_heavy_imports', ACCEPT_HEAVY_IMPORTS):
             self.calibrate_log(lines + ['  imports over %.0f MB: %s %.0f MB' % (self.import_limit() / 1e6, x, mb) for x, mb in heavy])
             raise StepFailed(
                 "step 'calibrate': %d bundle(s)/statement(s) import more than %.0f MB of .olean, where the verifier's "
