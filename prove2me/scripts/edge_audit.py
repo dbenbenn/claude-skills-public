@@ -162,7 +162,7 @@ def local(d, ws):
 
 def live(prefixes, ws):
     byfull = published_by_full(ws)
-    missions = [m for m in paginate('/missions', 'missions', call=call) if any(m['id'].startswith(a) for a in prefixes)]
+    missions = [m for v in ('private', 'public') for m in paginate('/missions?visibility=' + v, 'missions', call=call) if any(m['id'].startswith(a) for a in prefixes)]
     if not missions:
         sys.exit('no mission matches %s' % prefixes)
     thms = {}

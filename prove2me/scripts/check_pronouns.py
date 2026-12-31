@@ -101,6 +101,7 @@ def scan_local(dirs):
 def scan_live(substr, mine):
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
     from p2m import call
+    from p2mlib.api import paginate  # noqa: E402
 
     me = None
     if mine:
@@ -112,14 +113,8 @@ def scan_live(substr, mine):
 
     # GET /missions pages at most 100 (missions.md); reading one page found none of mine among
     # 955 and reported "missions scanned: 0" (2026-09-30). Page through with offset.
-    allm, off = [], 0
-    while True:
-        m = call('GET', '/missions?limit=100&offset=%d' % off)
-        page = m.get('missions') or []
-        allm += page
-        off += len(page)
-        if not page or off >= (m.get('total') or 0):
-            break
+    # One list per visibility: without the filter the server's query runs into its statement timeout (2026-12-31).
+    allm = [x for v in ('private', 'public') for x in paginate('/missions?visibility=' + v, 'missions', call=call)]
     missions = []
     for x in allm:
         if mine:

@@ -1440,7 +1440,8 @@ patchable.
 
 **Metadata and edits on the live mission.** `PATCH /missions/:id` takes `name`, `description`,
 `mission_type`, `field_ids`, `main_statement`. After a live edit the proposal snapshot lies:
-read the live copy from `GET /missions?limit=…`, not from the proposal. `GET
+read the live copy from `GET /missions?limit=…&visibility=public` (or `private`; without the filter the listing
+runs into the server's statement timeout on a bad day, 2026-12-31), not from the proposal. `GET
 /missions/:id/milestones` truncates silently at 20; pass `?limit=100`. A defect found after
 launch is fixed by publishing a corrected statement and relinking with `PATCH /milestones/:id`
 and a `reason`, never by softening the description. `DELETE` on a milestone cascades its history

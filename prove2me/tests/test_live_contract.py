@@ -27,9 +27,9 @@ def call():
 
 
 def test_missions_list_is_paged(call):
-    first = call('GET', '/missions?limit=100&offset=0')['missions']
+    first = call('GET', '/missions?limit=100&offset=0&visibility=public')['missions']
     assert len(first) == 100        # paged() stops at a short page: a cap below 100 would truncate
-    second = call('GET', '/missions?limit=100&offset=%d' % len(first))['missions']
+    second = call('GET', '/missions?limit=100&offset=%d&visibility=public' % len(first))['missions']
     assert second and {m['id'] for m in first}.isdisjoint(m['id'] for m in second)
 
 
