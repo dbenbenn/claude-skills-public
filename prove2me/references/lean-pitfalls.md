@@ -412,6 +412,13 @@ entries).
   structurally with `zip`/`drop`/`take` rather than by index.
 - Kernel memory is per declaration: cut a long check into several theorems in one file (q862: 13 GB to
   4.4 GB; q864), but no finer than memory needs, since each recomputes a shared table (q865).
+- Before writing a certificate's emitter, check one generated block in the kernel, then 2 and 4 in one theorem, and
+  keep theorems where time is still linear (q905: ~n² in the list of blocks). A checker bundle importing only
+  `Nat.Notation`, `Int.Notation` and `Mathlib.Util.CompileInductive` starts a chunk near 0.9 GB instead of 6.4; state
+  each chunk as `check … = some v`, so the final proof only adds values (q882, q890).
+- `have h := Nat.le_of_ble_eq_true piece` first, then pass `h`: inline, the kernel evaluates both `Nat.ble` sums
+  again (q906: 50-250 s a use to 0.1 s). Branch with `cond`/`match`, not a bare `Bool.rec`, when the scrutinee
+  subtracts a large literal from a variable (`Nat.sub` unfolds once per unit: "(kernel) deep recursion", q894).
 - Encode a certificate as one `Nat` read with `%` and `/`, not a tree or list literal (q862: a 150 KB literal
   took 11 GB to elaborate). In a fold match pairs, `| (p, w) :: l => I p * w + …`: `I e.1` is a new cache key
   for every `w` (q877: 15.3 GB to 5.8 GB).

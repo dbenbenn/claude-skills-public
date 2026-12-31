@@ -1098,7 +1098,7 @@ resubmits a real rejection (dbenbenn, 2026-10-06). After `--replaces`, confirm t
 edges, or different mathematics (dbenbenn, 2026-10-04). `submit_solution.py` reads the live proofs
 at submission time, since a batch built hours earlier can find the theorem proved in between.
 - `submit_verify.post_verify` itself refuses a theorem with a live proof (accepted, sketch-accepted
-  or pending) unless given `also="<why ours differs or what it replaces>"` (CLI `--also`);
+  or pending) unless given `also="<why ours differs or what it replaces>"` (CLI `submit_verify.py --also`);
   `submit_solution.py` passes `checked=True` after its fuller check.
 - The same Lean source is a `DUPLICATE`, never submitted.
 - A proof with an edge that no live proof has goes in, and the log says what it adds. Our edges are
@@ -1165,11 +1165,15 @@ what sibling batches have proved since (q209), before accepting one. RESUME says
 and the next run treats it as open work. From 2026-11-03 to 11-12 over forty such verdicts fell, most on
 the first retry, many at 300–2,000 lines a stub where the record had estimated "thousands" or "weeks"
 (q293, q342, q350, q354, q357, q358):
-- **What does the proof use from it?** Find each use. A qualitative consequence (bounded, attained, an
+- **What does the proof use from it?** Find each use. Read the formal statement's own quantities and model first:
+  it may ask less than the print (q883: Σν(hᵢ), not ν(∏hᵢ)), bound only a restricted model (q880), or need an
+  object only to exist where the paper computes or constructs it (q884, q907: design the cheapest witness). A qualitative consequence (bounded, attained, an
   integer inequality), or one property of a cited conjunction, often has a short direct proof. q161: one
   symplectic plane instead of Williamson and John. q162: monotonicity of c_EHZ alone, by Clarke's dual
   principle, published standalone (54be58ac). q212: a 130-line count giving e ≥ v instead of
   Hanany–Puder's limit theorem.
+- **A reduction to another paper's statement can be circular**: read its `source` and open leaves first; a leaf
+  citing the paper you are proving is no progress (q693, q908).
 - **Search prove2.me for the prerequisite and for its textbook ingredients**, by their standard names,
   by a plain description of each with `fp "…"` (Expansion 2, *Local search*), and by any namespace whose
   hits look related. q188: Arveson and Wittstock were already Proved. q210: the
@@ -1255,7 +1259,8 @@ as real modules, then one stage module per stub group with each stub an `alias` 
 with `merge.py` (q188: 5,073 lines passed `prune_solution.py --check` first time;
 strong-convergence-mission `proofs/exists_linearization/final/`).
 
-A Blueprint may stack on another (q284): list the inner Blueprint's Parts on the command line too,
+A Blueprint may stack on another (q284): give the top Blueprint and every Part on the command line, but not the inner
+Blueprint (it is found through the imports; listed, it is taken for a Part: q881),
 and the inner one is assembled first with its stubs aliased to them. A Part namespaced outside
 `<Blueprint namespace>.Part<X>` is refused or warned about by name (q353).
 

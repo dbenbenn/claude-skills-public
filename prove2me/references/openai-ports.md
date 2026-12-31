@@ -85,6 +85,8 @@ and how to repair it.
   - After the first failure of a kind, `rg` the whole port for the pattern and patch every site before
     rebuilding (oaiq-089). Within a module read the first error: a failed `def` header drops its `variable`
     binders, so dozens of `Unknown identifier ι` after it are a cascade (q261).
+  - Ported and carved `.lean` files under `openai-ports/` are git-ignored: `rg` finds nothing there without
+    `--no-ignore` (q895, q900).
   - Batch compat changes before the first full build: a compat change rebuilds everything (oaiq-091).
   - Let the pipeline's `build` build the modules. An in-place build writes neither module times nor the
     LeanInfo cache, so `graph` elaborates every module itself (oaiq-092: about 6 h) and the plan is blind.
@@ -172,8 +174,9 @@ and how to repair it.
   clashes). An `import all` of OpenAI's own module needs nothing in a carve started since 2026-12-23
   (pipeline.json `module_privacy: on`: the port makes the names public, and prints `PATCH NEEDED` for one
   it cannot). An older carve keeps its port: drop `private` by port patch there.
-- **`X._proof_N` of the port's own X** may not exist in a merged bundle (Lean reuses an earlier identical
-  proof). `aux_proofs: on` (pipeline.json; the default for a carve started since 2026-12-24) writes
+- **`X._proof_N` of the port's own X** may not exist in a carved or merged bundle, or may be another proof there (Lean
+  reuses earlier identical ones and numbers by what was elaborated; the platform's compile can even number a
+  tactic proof's differently from ours, so a local ok comes back CE: q903). `aux_proofs: on` (pipeline.json; the default for a carve started since 2026-12-24) writes
   `inferInstance` where one is a bare argument and lists the proofs applied to arguments: patch those
   before the first build, as a theorem of its own (`openai-ports/q855-schanuel/tools-q857wrap/alias_aux.py`).
   Never `by infer_instance` in a huge term: 85 open tactic holes timed out a q844 module.
@@ -228,7 +231,9 @@ toolchain.
 
 ## Mathlib drift (d13f23b against ours)
 
-Fix each drift at its cause; none needs a macro.
+Fix each drift at its cause; none needs a macro. For a port of printed `@`-terms (de-meta'd), compare the type of
+every library name under both Mathlibs before the first build (`openai-ports/ZilberPink/tools/sigdump.lean`,
+`sigcmp.py`): missing names and permuted binders show at once, not one build round each (q895, q900).
 
 ### Rewritten by the port
 
@@ -254,6 +259,10 @@ lemmas missing here. Copy a sibling's repaired *file* only when its pristine is 
 carry over the edits (q876: a copy from an older release changed internal statements, compiled, and broke a
 later importer). Only patterns that recur go in the list below.
 
+- **Hidden definitions become transparent.** OpenAI's module system keeps a `def` without `@[expose]` opaque to
+  importers; the port does not. On `whnf`/`isDefEq`/`mkNoConfusion` timeouts or "invalid projection" in a port, try
+  `set_option backward.isDefEq.respectTransparency false`, then `attribute [local irreducible]` on the non-exposed
+  defs in the profiler trace (`openai-ports/ZilberPink/tools/hide.py`; q897: ~300 modules).
 - **Pi-form vs lambda-form (`to_fun`).** Our `HasDerivAt.mul/neg/sum/pow`, `DifferentiableAt.sum`
   conclude `c * d`, `-f`, `∑ i, f i` as functions, OpenAI's the lambda, so a `convert … using 1` leaves
   extra goals (a function equality, an instance diamond). Use the `fun_` variant (`fun_mul`, `fun_neg`,
@@ -526,7 +535,11 @@ These never show in the module build of the port (oaiq-085, -086, -087).
   `attribute [-instance]` lines change what `fun_prop` finds.
 - **"failed to synthesize" an instance in a bundle at `measure`**: read `work/repairs.json` first. A
   REPAIR that deleted an `omit`/`include`/`variable` line changes the signatures of everything after it in
-  that section, so the error shows in a later file (q139).
+  that section, so the error shows in a later file (q139). Else compare `trace.Meta.synthInstance` in the port's module: an
+  instance that unification filled leaves no record (config `extra_deps` {declaration: [instances]}); a module's
+  `local instance` the carve left out goes in as a repair (q895); and a search that is instant in the port but
+  fails at any heartbeat limit in the bundle may meet a library instance the module never imported (config
+  `hide_library_instances`, q902).
 - **Test a patch on the stage file** before another re-port and re-measure, and keep the port's module
   compiling too: `LEAN_PATH=<carve>/olean:$(lake env printenv LEAN_PATH) lean -j1 -DautoImplicit=false
   -DElab.async=false <stage file>` (measure's `VERIFIER_FLAGS`; without the last flag a heartbeat timeout at
@@ -738,8 +751,9 @@ by the same driver in native mode (`p2mlib/nativecarve.py`).
 
 On by default (`--no-overlap` opts out). With `--publish`, the bundles and statements are measured, calibrated
 and checked first, then published by a background unit `carve-pub-<hash>` (output `logs/publish_early.log`,
-progress `publish/PROGRESS.log`) while the driver measures the pieces and releases them in batches. Written prose
-for the forced *statements* is needed before the start, the explanations later.
+progress `publish/PROGRESS.log`) while the driver measures the pieces and releases them in batches. Write the forced
+statements' prose and the goal's and forced pieces' explanations before the start: the streaming `check_text`
+covers pieces too, one missing file releases nothing, and writing it later needs a driver restart (q888, q902).
 
 - **What is sent is frozen** (`DIR/published/`; config `frozen`, `forced` and `template_forced`, kept in
   `pipeline_state.json` `auto_config`): a step that would change a published file stops. A second publisher exits 3
@@ -799,8 +813,12 @@ Profile before forcing or splitting anything.
   two days (oaiq-050).
 - **Kernel time.** `lean -Dtrace.profiler=true -Dtrace.profiler.threshold=4000 FILE` prints `[Kernel]
   typechecking declarations [X]` lines (oaiq-092: single declarations at 23–474 s, which no bundle split
-  can fix). Rewrite the heavy declaration by patch (state the function up front instead of leaving the
-  kernel to unify it), else `cost_factors` + `accept_over`. Kernel pieces are load-sensitive: profile any
+  can fix). Rewrite the heavy declaration by patch, else `cost_factors` + `accept_over`. The usual cause is
+  one object in two spellings, or a local `let` under a projection or coercion: the kernel compares applications of
+  an ordinary `def` argument by argument but unfolds reducible ones and heavy types (cohomology, `TensorProduct`,
+  quotients) first. State the function up front; drop the `let`; prove the step over *variables* and apply it once;
+  or wrap the proposition in an ordinary `def` and ascribe (`have r : At args' := r0`) (q876: 20 pieces at
+  150-700 s; q904: 138 s, 16 GB to 3 s). Kernel pieces are load-sensitive: profile any
   kernel piece over ~30 s. In a kernel-heavy development, force the source's own block or merge lemmas at
   the first plan (oaiq-114).
   - A `decide` on `Finset.card` or Finset equality over a long `List.toFinset` is quadratic in the
@@ -813,6 +831,10 @@ Profile before forcing or splitting anything.
   re-evaluating a certificate term a cheap `simp` left behind: rewrite the cached-value lemmas in before
   any arithmetic `simp`. On a loaded machine bisect with `sorry` truncations under `timeout 300`, not the
   profiler.
+- **`first` alternatives**: `<;> (first | A0 | … | An)` over many goals elaborates every failing alternative on
+  every goal (q903: 79 s, 7.3 GB to 9.7 s once each goal got its own; q888), and in a printed proof alternatives of
+  hundreds of KB, or one large term repeated, pass in seconds locally and time out on the verifier (q901:
+  `missions/q901-oai-ellipticrh-goal-retry/tools/unfirst.py`; name the repeated term with a `let`).
 - **Kernel-bound in one or two terms**: a piece under the limit locally that times out on the verifier,
   elaboration a few seconds and the rest "type checking" (q131). Bisect with `sorry` truncations, two
   variants at a time; splitting cannot help. Try these in a scratch file with `trace.profiler` before
@@ -908,8 +930,7 @@ Profile before forcing or splitting anything.
   results** (dbenbenn 2026-10-24). The templates (from `DIR/oai_meta.json` and the plan) make no mathematical
   claim the Lean does not show. A rerun regenerates only unchanged templates and keeps written prose unless
   `--force`.
-- **Missing prose stops `check_text`** and the dry run, naming the files to write. In overlap mode write the forced
-  statements' prose before starting, and the goal's and forced pieces' explanations while the pieces measure.
+- **Missing prose stops `check_text`** and the dry run, naming the files to write. In overlap mode write all of it before starting ("Overlap mode").
 - **A patch `why` lands in the piece's explanation**: write Lean names in it in backticks, except a lemma our
   Mathlib lacks, which check-text looks up and stops on. Once publishing has started an edited patches file is
   refused, so fix the text by hand in the generated `publish/explanations/*.md`, which the template keeps.
@@ -966,13 +987,22 @@ Profile before forcing or splitting anything.
   `statement_suffix`).
   - **Clashing `Def_` bundles.** Each comparator file of a family carries its own copy of the shared
     declarations, so two goals importing different `Def_` bundles usually cannot share a frozen bundle (q228,
-    q236, q240, q245: hours lost each). `config` and `plan` stop on such a clash. Then carve fresh under a
+    q236, q240, q245: hours lost each). `config` and `plan` stop on such a clash, but only once the port
+    is built (q897: a day): compare the published sources before porting. Then carve fresh under a
     `statement_suffix`; or, when the new goal's solution uses only a few results of the old development (read
     its calls), publish a bridge statement mentioning neither bundle (definitions unfolded into Mathlib
     terms), prove it in the old bundle's world, and the goal from it (q245: minutes, not a 513-module
-    re-carve).
+    re-carve). If the comparator's proof calls one theorem that mentions neither bundle, that is the bridge, and a
+    second target of the first carve (q896).
   - `defs` must hold every `import Definitions.*` of the targets' stubs; the `Def_` bundles those
     import come along by themselves.
+- **Extending a carve that is still publishing** (q900): besides `frozen`, set `config_set.parents` =
+  `[{"plan": …, "state": run_state.json}]`, so the publisher waits for the parent's items and never sends them.
+  The parent's pipeline hashes its port folder: put new modules in a folder of your own that imports it, with
+  `prefix` = `"Solutions.NEW,Solutions.OLD"`.
+- **Two parents at once** (q902): `frozen` takes one plan, so merge theirs (`openai-ports/BSD/tools/merge_parents.py`),
+  refreshed with the bundle texts before every `gen`, and run `carve.import_closures` on the result: a stale entry
+  makes a cycle no file has (`calibrate` crashed after 2.5 h).
 - **Extending another carve's frozen plan** (oaiq-088): a private node name embeds the old port folder
   (`_private.Solutions.OAIQ038_FA…`): rewrite the frozen plan's folder name to the new one, or a spurious
   import cycle appears. `plan` leaves out `external_theorems` entries outside the new graph, with a note
@@ -1046,4 +1076,7 @@ Profile before forcing or splitting anything.
   versions, before recording "blocked: constant not comparable".
 - **OpenAI's stack-machine library is published**: `Realizes`, `RunsPoly`, `realizedMachine` in
   `Def_OAIQ241TT000`–`014`. A wrapper for another input encoding took one prover about 20 minutes (q339;
-  q276 had called machine statements blocked for want of it).
+  q276 had called machine statements blocked for want of it). For `TM2ComputableInPolyTime` goals the published
+  `Groundwork.PolyT` calculus (`Def_ToTuring_*`) proves `PolyT f` of an ordinary Lean function mostly by `fun_prop`;
+  `missions/q907-stoc7-round-optimal-statistic-retry/proofs/Bridge.lean` gets from it to TM2 (two earlier rounds
+  had called the goal a programming job). `fp` for a machine layer before building one.
