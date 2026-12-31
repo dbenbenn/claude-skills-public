@@ -157,6 +157,9 @@ Model: `poly1305-libsodium-aarch64/lib/Def_Poly1305Debian_Spec.lean`.
   caller (`strtoul` without overflow, `getauxval` only for present types) needs a `_v2` the first time
   another mission cares, and published bundles freeze. Check it against the standard's text and the C
   library's source (glibc and musl), and execute it against a real build where one runs.
+  `zig cc -target *-musl` is not musl for this: zig 0.16 links its own allocator and string functions
+  (`lib/zig/c/*.zig`; `iconv` and the multibyte functions are still musl's). Link a real `libc.a` and check
+  with `nm` that `__malloc_alloc_meta` is there (`arm64-semantics-p2m/LibcTests/pthread_malloc/run.sh`).
 - **Bound addresses where the code needs it: `UserSpace.Spec.within S`** (bundle `Def_UserSpace_Addr`
   in `arm64-libc`; dbenbenn 2026-11-29, after AES-GCM B's 2^63 disproof; scoped 2026-12-02: "use
   UserSpace if it's necessary to bound pointers … leave it out whenever it's not necessary"). The
