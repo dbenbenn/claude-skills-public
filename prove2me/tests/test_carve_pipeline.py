@@ -3306,7 +3306,7 @@ def test_a_streaming_release_of_pieces_starts_a_gated_publisher_even_with_statem
     (tmp_path / 'work' / 'plan.json').write_text('{}')
     plan = {'pieces': {'P': {}}, 'stubs': {'P': {}}}
     p.calibrate_inputs = lambda: ({'budget': 55}, plan, {'piece:P': _tm(5, 6900)}, None, None)
-    p.work_paths = lambda cfg: (None, str(tmp_path / 'work' / 'plan.json'))
+    p.work_paths = lambda cfg: (str(tmp_path / 'work'), str(tmp_path / 'work' / 'plan.json'))
     p.gen_out = lambda: str(tmp_path / 'out')
     p.publisher_running = lambda: False
     p.held_statements = lambda: ['S']
@@ -3318,6 +3318,36 @@ def test_a_streaming_release_of_pieces_starts_a_gated_publisher_even_with_statem
     started.clear()
     out = p.release_measured(['piece:P'], gated=False)            # an ungated publisher would send the held ones
     assert started == [] and 'no publisher yet' in out
+
+
+def test_a_streaming_release_withholds_pieces_with_a_false_theorem_import(tmp_path):
+    # q876 (2026-12): a piece whose edge check found a false theorem import failed its batch, yet was released at
+    # once; four went live with 33 false edges. A false definitions import is no graph edge and does not hold one
+    p = object.__new__(CP.Pipeline)
+    p.d, p.p, p.state = str(tmp_path), {'go': True}, {'auto_config': {'frozen': {'x': 1}}, 'steps': {}}
+    (tmp_path / 'publish').mkdir()
+    (tmp_path / 'publish' / 'plan.json').write_text('{}')
+    (tmp_path / 'work').mkdir()
+    (tmp_path / 'work' / 'plan.json').write_text('{}')
+    (tmp_path / 'work' / 'edges.json').write_text(json.dumps({
+        'piece:P': {'imports': {'Theorems.Thm_A': 'unused'}, 'false': ['Theorems.Thm_A']},
+        'piece:Q': {'imports': {'Defs.B': 'unused', 'Theorems.Thm_A': 'used'}, 'false': ['Defs.B']}}))
+    names = ['P', 'Q', 'R']
+    plan = {'pieces': {n: {} for n in names}, 'stubs': {n: {} for n in names}}
+    p.calibrate_inputs = lambda: ({'budget': 55}, plan, {'piece:' + n: _tm(5, 6900) for n in names}, None, None)
+    p.work_paths = lambda cfg: (str(tmp_path / 'work'), str(tmp_path / 'work' / 'plan.json'))
+    p.gen_out = lambda: str(tmp_path / 'out')
+    p.publisher_running = lambda: True
+    wrote = []
+    p.write_release = lambda sha, **kw: wrote.append(kw['pieces'])
+    out = p.release_measured(['piece:P', 'piece:Q', 'piece:R'], gated=True)
+    assert wrote == [['piece:Q', 'piece:R']]
+    assert 'released 2 piece(s)' in out and '1 withheld' in out and 'piece:P' in out and '--drop-false-edges' in out
+    wrote.clear()
+    assert 'withheld' in p.release_measured(['piece:P'], gated=True) and wrote == []    # nothing else to send: still said
+    p.p['measure_flags'] = ['--allow-false-edges']
+    p.release_measured(['piece:P'], gated=True)
+    assert wrote == [['piece:P']]
 
 
 def test_orphan_statements_a_person_accepted_go_on_when_each_has_its_own_piece(env, monkeypatch):

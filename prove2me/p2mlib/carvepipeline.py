@@ -2461,10 +2461,17 @@ class Pipeline:
         trying = {'piece:' + n for n in self.trying_pieces(times, plan)}
         fast = sorted(x for x in items if (times.get(x) or {}).get('ok') and (fits_memory(times[x], self.rss_limit()) or x in trying) and
                       ((times[x].get('secs') or 0) <= limit or (x in accepted and times[x]['secs'] <= ACCEPT_CAP)))
+        # q876 (2026-12): a piece with a false theorem import failed its batch and was released all the same; four went
+        # live with 33 false edges. The measure's edge records hold it back until the import is cut
+        false = set() if '--allow-false-edges' in (self.p.get('measure_flags') or []) else self.false_edge_items(cfg)
+        held = [x for x in fast if x in false]
+        note = '' if not held else '%d withheld for a false theorem import (%s%s): measure them with --drop-false-edges' % (
+            len(held), ', '.join(held[:5]), ', ...' if len(held) > 5 else '')
+        fast = [x for x in fast if x not in false]
         P = os.path.join(self.d, 'publish')
         pplan = os.path.join(P, 'plan.json')
         if not fast or not os.path.exists(pplan):
-            return ''
+            return note
         sha = hashlib.sha1(open(pplan, 'rb').read()).hexdigest()
         if sha != hashlib.sha1(open(self.work_paths(cfg)[1], 'rb').read()).hexdigest():
             return 'not released: publish/plan.json is not the measured plan (publish_prep runs again first)'
@@ -2497,7 +2504,14 @@ class Pipeline:
             # q153 2026-11-08: with the publisher stopped by hand, batches releasing 174-206 pieces each started none
             self.start_publisher(gated=gated)
             how = 'a background publisher was started'
-        return 'released %d piece(s) (%d in all; %s)' % (len(fast), len(pieces), how)
+        return 'released %d piece(s) (%d in all; %s)' % (len(fast), len(pieces), how) + ('; ' + note if note else '')
+
+    def false_edge_items(self, cfg):
+        """The items whose edge check (carve_measure, <work>/edges.json) found a false theorem import: a
+        theorem-graph edge the proof does not use. A false definitions import is no graph edge."""
+        edges = _load_json(os.path.join(self.work_paths(cfg)[0], 'edges.json')) or {}
+        return {i for i, e in edges.items()
+                if isinstance(e, dict) and any(m.startswith('Theorems.') for m in e.get('false') or [])}
 
     def close_release(self):
         """The streaming release is complete: `open` off, so the publisher ends once it has sent it."""
