@@ -4,6 +4,7 @@
 usage: build_solution.py TARGET MODULE OUT --root REPO --merge-dir DIR [--merge-dir DIR ...]
                          [--drop NAME ...] [--package PKG]   (default: first component of MODULE)
                          [--args "n hn0 hn F ι"]   (wrapper `exact TARGET ARGS`, not `apply … <;> assumption`)
+                         [--stub [FILE]]   (a Draft target: the statement is read from its workspace stub)
 
   TARGET     the published theorem, e.g. QFS.theoremOneFour_univ
   MODULE     the development file that proves it (relative to REPO)
@@ -12,6 +13,10 @@ usage: build_solution.py TARGET MODULE OUT --root REPO --merge-dir DIR [--merge-
              imports what is published and Proved (and not deprecated) and copies in the rest.
              Bundles come only from the modules' and the statement's own imports, never from a
              glob of the workspace's Definitions/
+  --stub     the target is not published yet (a Draft statement): take its statement from FILE, default
+             REPO/Theorems/Thm_<TARGET with . as _>.lean, instead of the platform. Five draft groups wrote
+             their own assembler for want of this (q734, q736, q742, q893, q898). The wrapper restates the
+             stub's text as it is now, so build again when the captain restates the target
   --drop     declarations to remove from the merge so that resolve_imports imports them instead:
              the mission's OTHER milestones once they are Proved, so the graph records the
              dependency rather than an inlined copy (a missing edge)
@@ -50,8 +55,25 @@ def published(name):
     r = [t for t in (call('GET', '/theorems?theorem_name=' + name).get('theorems') or [])
          if t.get('theorem_name') == name]
     if not r:
-        sys.exit('no published theorem named ' + name)
+        sys.exit('no published theorem named %s (a Draft target: --stub reads its workspace stub)' % name)
     return r[0]
+
+
+def stub_path(root, name):
+    return os.path.join(root, 'Theorems', 'Thm_' + name.replace('.', '_') + '.lean')
+
+
+def stub_statement(path):
+    """{'formal_statement', 'preamble'} of an unpublished target from its statement file, shaped as the platform's
+    record: the preamble is the file's import header, the statement everything after it (its `open` and
+    `namespace` lines included, as in a published formal_statement)."""
+    from p2mlib.leantext import header_end
+    try:
+        text = open(path, encoding='utf-8').read()
+    except OSError:
+        sys.exit('no statement file %s (--stub FILE names another)' % path)
+    k = header_end(text)
+    return {'formal_statement': text[k:].strip() + '\n', 'preamble': text[:k].strip() + '\n'}
 
 
 def namespaces_by_line(lines):
@@ -300,6 +322,8 @@ def main():
     ap.add_argument('--args', help='the wrapper proves `solution` by `exact TARGET ARGS` (e.g. "n hn0 hn F ι"); '
                     'default `apply TARGET <;> assumption`, which fails when an instance argument '
                     'depends on an explicit one (IsCyclotomicExtension {?n} ℚ F, Artin 2026-10-17)')
+    ap.add_argument('--stub', nargs='?', const='', metavar='FILE',
+                    help='a Draft target: read the statement from FILE (default REPO/Theorems/Thm_<TARGET>.lean), not the platform')
     a = ap.parse_args()
     a.package = a.package or package_of(a.module)
     need = missing_statements(a.root, a.drop)
@@ -340,17 +364,17 @@ def main():
     # 3. the solution wrapper, from the published statement; the theorem it applies is found first,
     # so a development without one stops here rather than inside resolve_imports
     dev = dev_theorem(text, a.target)
-    t = published(a.target)
+    t = published(a.target) if a.stub is None else stub_statement(a.stub or stub_path(a.root, a.target))
     fs = t['formal_statement']
     # a root-level `solution` (prune_solution and the verifier look for exactly that name); the
     # statement's own `namespace NS ... end NS` becomes `open NS`, so its bare names still resolve
     fs2 = rename_to_solution(fs, ns, short)
     if fs2 is None:
-        sys.exit('cannot find `theorem %s` in the published formal_statement' % short)
+        sys.exit('cannot find `theorem %s` in the formal_statement' % short)
     tactic = ('exact %s %s' % (dev, a.args)) if a.args else ('apply %s <;> assumption' % dev)
     fs2, n = re.subn(r':=\s*by\s+sorry\s*', lambda _: ':= by\n  %s\n' % tactic, fs2, count=1)
     if n != 1:
-        sys.exit('cannot find `:= by sorry` in the published formal_statement')
+        sys.exit('cannot find `:= by sorry` in the formal_statement')
     fs2 = drop_redeclared_universes(text, fs2)
     opens = [l for l in (t.get('preamble') or '').split('\n') if l.startswith('open')]
     text = (text.rstrip() + '\n\nsection\n' + '\n'.join(opens + ['open ' + ns]) + '\n\n'

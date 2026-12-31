@@ -246,3 +246,26 @@ def test_unmerged_bundles_follows_package_modules_outside_the_merge(tmp_path):
     (tmp_path / 'P' / 'Deep.lean').write_text('import Definitions.Def_Y_Core\n')
     main = str(tmp_path / 'P' / 'Main.lean')
     assert BS.unmerged_bundles(str(tmp_path), 'P', [main]) == ['Definitions.Def_X_Aux', 'Definitions.Def_Y_Core']
+
+
+def test_a_draft_target_is_read_from_its_workspace_stub(tmp_path):
+    # q734, q736, q742, q893, q898: build_solution looked the target up on the platform, so five draft groups wrote
+    # their own assembler (merge.py, a hand-copied `solution` wrapper, prune_solution)
+    assert BS.stub_path('/ws', 'TP.Sub.spike_bound') == '/ws/Theorems/Thm_TP_Sub_spike_bound.lean'
+    f = tmp_path / 'Thm_TP_spike.lean'
+    f.write_text('import Mathlib.Data.Real.Basic\n-- import the stub of nothing\nimport Definitions.Def_TP_Core\n\n'
+                 'open Real\n\nnamespace TP\n\n/-- doc -/\ntheorem spike (x : ℝ) : 0 ≤ x ^ 2 := by sorry\n\nend TP\n')
+    t = BS.stub_statement(str(f))
+    assert BS.import_names(t['preamble']) == ['Mathlib.Data.Real.Basic', 'Definitions.Def_TP_Core']
+    assert 'import' not in t['formal_statement'].replace('-- import', '')
+    fs = BS.rename_to_solution(t['formal_statement'], 'TP', 'spike')
+    assert 'theorem solution (x : ℝ) : 0 ≤ x ^ 2 := by sorry' in fs and 'namespace' not in fs and 'open Real' in fs
+    assert BS.solution_modules([], (), t['preamble']) == ['Mathlib.Data.Real.Basic', 'Definitions.Def_TP_Core']
+
+
+def test_a_missing_stub_names_the_flag(tmp_path):
+    import pytest
+    with pytest.raises(SystemExit) as e:
+        BS.stub_statement(str(tmp_path / 'Thm_X.lean'))
+    assert '--stub FILE' in str(e.value)
+
