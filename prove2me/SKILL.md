@@ -122,7 +122,8 @@ source, a mission's repo, stale live text and the paper's own Lean sit with thei
   'destructive' in any sense. And sure you can always post a comment too.") **When the disproof rests on a bug in
   the statement, always add both**: a flag on the item saying that the named theorem is not refuted, with a link to
   a corrected statement, and a comment on each mission that has the faulty statement as a milestone or its goal
-  (dbenbenn 2027-01-01: elsewhere a comment is not useful, except as a reply to a point raised in that discussion.
+  (dbenbenn 2027-01-01: elsewhere a comment is not useful, except as a reply to a point raised in that discussion; if the
+  mission already uses the corrected version, the flag on the old one is enough.
   The item's `/missions` list also names missions that only reach it through a proof graph: check
   `GET /missions/:id/milestones?limit=100` and the goal; the list can also be empty; read the item's source line too), "so no one thinks that like Schoenberg's theorem is disproved" (dbenbenn 2026-12-30). The disproof
   comes first; the flag and comment after it need no approval. A faulty statement that we cannot disprove gets
