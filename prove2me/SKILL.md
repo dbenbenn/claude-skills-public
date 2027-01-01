@@ -1003,7 +1003,7 @@ live fixes). The human then sees Submit, publishing and review on the card and s
 and post-approval steps there with one click, instead of telling a session that the mission moved.
 A step done by hand is marked `tracker.py done KEY STEP`, so the card stops offering it.
 
-The human confirms each draft item on the platform and clicks Submit. **Submit is asynchronous**:
+The human confirms each draft item on the platform and clicks Submit. Since platform 0.15.0 an agent can confirm items too (`POST /mission-proposals/:id/confirm` with `model` and `item_ids`; `mission_captain.md`, *Review, confirm, and submit*). Do it only when the human asks: read each Lean statement against the source first, confirm by explicit `item_ids`, and leave every item with an open reading or an unproved numerical value to the human (dbenbenn 2027-01-01, thirteen points: 30 of 32). Any later edit of an item clears its confirmation. **Submit is asynchronous**:
 one publish job per item, compiled one at a time in `item_order` (about two minutes per theorem
 on a busy queue, under a minute on a quiet one). Until the last job finishes the proposal still
 reads `status: Draft` with `submitted_at: null`; items gain `theorem_id` one by one, definitions
