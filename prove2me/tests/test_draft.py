@@ -327,3 +327,12 @@ def test_emphasis_across_display_flagged():
              'i': {'natural_language_statement': '1. **Distance** (1.6).\n$$x$$\nwhere.\n2. **Convex** set.'}}
     where = [w for w, _ in D.emphasis_across_display(items, {'m': ('T', '*x $$y$$ z*')}, '')]
     assert where == ['a', 'e', 'm milestone']
+
+
+def test_pronouns_flagged_except_for_a_named_character_item():
+    its = {'Mario': {'natural_language_statement': 'Mario keeps his speed.'},
+           'moore': {'natural_language_statement': 'We use his right translate; “he conjectured” is a quotation.'}}
+    mls = {'Mario': ('Mario', 'he jumps')}
+    assert len(D.author_pronouns(its, mls, '')) == 3
+    left = D.author_pronouns(its, mls, 'her theorem', {'Mario': 'the paper says "him"'})
+    assert sorted(w for w, _ in left) == ['description', 'moore']

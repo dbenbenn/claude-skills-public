@@ -30,6 +30,9 @@ data, not code: MISSION_DIR/mission.py defines
                `readback_model` overrides it, when only some read-backs were re-run on another model
   NOT_LEAN     optional set of backticked names in the prose that are not Lean (C identifiers, file
                names, an upstream name the republication changed); the dead-reference check skips them
+  CHARACTER_PRONOUNS optional {'<item name as verify prints it>': 'reason'}: items whose prose uses he/him/she/her for a
+               fictional character the source itself refers to that way (Mario), never for an author;
+               verify's pronoun check skips them, so read their prose once by eye
   WHOLE_MATHLIB optional {'<name>': 'reason'}: statements kept on `import Mathlib` on purpose (verify
                otherwise flags a Draft statement importing all of Mathlib; see narrow_imports.py)
   KEEP_REFS    optional {'<theorem_name>': 'reason'}: references kept on purpose although no statement
@@ -561,14 +564,15 @@ PRONOUN = re.compile(r'(?<![\w-])(he|him|his|she|her|hers)(?![\w-])', re.I)
 QUOTED = re.compile(r'“[^”]*”|"[^"\n]*"|`[^`]*`')
 
 
-def author_pronouns(its, mls, desc):
+def author_pronouns(its, mls, desc, character=()):
     """[(where, why)] for a pronoun in the published prose, outside quotations and code.
 
     Authors are *they* unless the source says otherwise. check_pronouns.py covers files, but was
     only as good as its arguments: handed file names it scanned nothing and reported 0 hits while a
     natural-language statement said "his right translate" of Moore (F-amenability, 2026-09-30).
     This runs on exactly what publishes. A quotation is the source's own wording (CFP's "he
-    conjectured" of Geoghegan) and is skipped."""
+    conjectured" of Geoghegan) and is skipped, and so is an item in `character` (mission.py
+    CHARACTER_PRONOUNS: a fictional character the source calls "him", Nintendo hardness, 2027-01-01)."""
     texts = [('description', desc)]
     for k, it in its.items():
         for f in ('natural_language_statement', 'theorem_title', 'definition_title'):
@@ -578,6 +582,8 @@ def author_pronouns(its, mls, desc):
         texts.append(('milestone ' + k, (t or '') + '\n' + (d or '')))
     out = []
     for where, t in texts:
+        if where.removeprefix('milestone ') in character:
+            continue
         hay = QUOTED.sub(lambda m: ' ' * len(m.group(0)), t)
         for m in PRONOUN.finditer(hay):
             a = max(0, m.start() - 50)
@@ -919,7 +925,8 @@ def main():
         bad += declared_name_mismatch(its)
         bad += title_mismatch(its, mls)
         bad += short_bundle_names(M, mdir)
-        bad += author_pronouns(its, mls, open(os.path.join(mdir, 'description.md'), encoding='utf-8').read())
+        bad += author_pronouns(its, mls, open(os.path.join(mdir, 'description.md'), encoding='utf-8').read(),
+                               getattr(M, 'CHARACTER_PRONOUNS', {}) or {})
         bad += dead_lean_refs(M, mdir, its, mls, open(os.path.join(mdir, 'description.md'), encoding='utf-8').read(), call)
         bad += bundle_relation_docstrings(M, mdir)
         bad += double_backslash(its, mls, open(os.path.join(mdir, 'description.md'), encoding='utf-8').read())
