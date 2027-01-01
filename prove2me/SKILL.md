@@ -804,7 +804,8 @@ settled them, anything unsettled, the name check, unused imported files.
 and 67 source-audit runs, about a third of a week's quota). First the bundle: its read-back, then
 its source audit, then one question asked of every definition: *can it make a milestone false or
 vacuous?* (an empty class giving ⊤, a junk value, a degenerate case such as a constant loop or a
-0-length polygon). The c_EHZ definition change came from asking that late, and it re-ran 13 read-backs
+0-length polygon; `Topology.CWComplex` without a separate `T2Space`: a space with no closed points then counts as a CW complex
+of 0-cells, and four CW-approximation statements were Proved that way, 2027-01-01). The c_EHZ definition change came from asking that late, and it re-ran 13 read-backs
 and their audits. Only then stage the statements. Collect every statement fix the audits ask
 for (renames, added conjuncts) and re-run once, not after each. Write the bundle's note and every
 milestone's quoted sentence before the bundle's source audit: its phase 2 reads them, and five of
