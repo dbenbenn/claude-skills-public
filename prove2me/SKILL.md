@@ -232,7 +232,7 @@ it. Each line names a defect that a mission of ours actually shipped or nearly s
 
 **Read-backs**
 - One per artifact, from the current Lean, with the imported bundles marked as context and not
-  rendered; no Lean identifiers, no `file:line`, no naming verdict in `readback.md`; the model
+  rendered; no Lean identifiers (except in a definition bundle, whose entries are headed by the declarations' Lean names so that a reader can find them, dbenbenn 2027-01-02), no `file:line`, no naming verdict in `readback.md`; the model
   attributed correctly; never edited by hand. The auditor's five-line reply is kept as
   `<name>.reply.md` beside it.
 - A source-side audit per statement, and every finding decided **by the human** in the gap review

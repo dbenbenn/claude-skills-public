@@ -181,3 +181,25 @@ def test_staging_records_the_artifact_hash(root):
     tmp, art, keep = root
     SA.stage('s6', art, [])
     assert open(os.path.join(SA.ROOT, 's6', 'ARTIFACT.sha256')).read().strip() == SA.stripped_sha(art)
+
+
+def test_bundle_readback_names_its_declarations(root, tmp_path, capsys):
+    """dbenbenn, 2027-01-02: a bundle's read-back never said which account was `memchrSpec`."""
+    art = tmp_path / 'Def_B.lean'
+    art.write_text('namespace N\nstructure Heap where\n  pool : Nat\n  size rank : Nat\n\nnamespace Heap\n'
+                   'noncomputable def block (n : Nat) : Nat := n\nend Heap\ninductive Stage | before | failed\n'
+                   '@[simp] theorem foo\' : True := trivial\nend N\n')
+    assert SA.bundle_names(art.read_text()) == (['Heap', 'block', 'Stage', "foo'"], {'pool', 'size', 'rank', 'before', 'failed'})
+    SA.stage('b1', str(art), [])
+    d = os.path.join(SA.ROOT, 'b1')
+    open(os.path.join(d, 'audit.md'), 'w').write('notes\n')
+    rb = os.path.join(d, 'readback.md')
+    good = "# x\n\n## `Heap`\n\nIt has `pool`, $p$.\n\n## `Heap.block`\n\n$n$\n\n## `Stage`, `foo'`\n\n`before` or `failed`.\n"
+    open(rb, 'w').write(good)
+    assert not SA.collect('b1', str(tmp_path / 'out'))
+    open(rb, 'w').write(good.replace('## `Heap.block`', '## The block') + '\nSee `Nat.succ`.\n')
+    capsys.readouterr()
+    assert SA.collect('b1', str(tmp_path / 'out'))
+    out = capsys.readouterr().out
+    assert 'FAIL declarations of the bundle not named (want 0): block: 1' in out
+    assert 'FAIL Lean identifiers (want 0; use $math$): 1' in out

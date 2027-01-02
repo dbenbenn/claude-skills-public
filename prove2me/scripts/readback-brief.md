@@ -75,7 +75,8 @@ Write as if yours is the only artifact, because to the person reading the publis
 is.
 
 - **Plain mathematical English and real math notation, in Markdown + KaTeX.** Write $P_i$, not
-  `P i`; $A^{m,n}$, not `A m n`. Avoid Lean syntax and Lean identifiers in this file, and use no backticks at all: a
+  `P i`; $A^{m,n}$, not `A m n`. Avoid Lean syntax and Lean identifiers in this file, and use no backticks at all,
+  except for the declaration names of a definition bundle (next section): a
   name that is data (a string, a program symbol such as "crc32_z") goes in plain quotes. Use
   display-math blocks and paragraph breaks for readability.
 - **Account for every binder and hypothesis** — every universally and existentially quantified
@@ -94,6 +95,27 @@ is.
   named or well designed, and do not defend it. Someone else compares your rendering against
   what the author intended; that comparison is theirs to make, and your assessment would get in
   its way.
+
+#### In a definition bundle, name each declaration
+
+The reader goes through the bundle's Lean with your file beside it, and must be able to find the
+account of any definition by searching for its name. So, in the read-back of a definition bundle:
+
+- **Give every declaration of the file its own entry, headed by its Lean name in backticks**, in
+  the order of the file: a heading such as "### `wordBall`: the ball of a given radius". Write the
+  name as the file declares it, without the file's outermost namespace but with any inner one
+  (`Heap.block`). Short related declarations may share a heading that names each of them. Helper
+  definitions get entries too; an unnamed instance is described where it matters. Notions that come
+  from the imported files go in an opening section of background, without their Lean names.
+- **Name the fields of a structure, and the constructors of an inductive type, the same way**, in
+  backticks beside the mathematical symbol you give them.
+- **When one account uses another declaration of the bundle, refer to it by its name in backticks**,
+  and repeat in a few words what it says, so that the entry can be read on its own. You may also
+  introduce a mathematical symbol for it.
+- **A name is a label, never evidence.** Describe what the definition says, in full, as if its name
+  were meaningless. Do not write "the usual" anything because of a name, and if the content is
+  narrower or wider than the name suggests, the account simply states the content.
+- Everything else above still holds: no other Lean identifiers, no Lean syntax, no code.
 
 ### 2. `audit.md` — your working notes, which do not get published
 

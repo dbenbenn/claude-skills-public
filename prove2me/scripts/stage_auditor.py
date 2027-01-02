@@ -71,6 +71,27 @@ def stripped_sha(path):
     return hashlib.sha256(strip(open(path, encoding='utf-8').read()).encode()).hexdigest()
 
 
+def bundle_names(text):
+    """(declared, members) of a definition bundle's stripped Lean: the short names of its declarations,
+    each of which its read-back must name (dbenbenn, 2027-01-02: the reader could not find `memchrSpec`),
+    and the structure fields and constructors, which it may name."""
+    decl = re.compile(r"^\s*(?:@\[[^\]]*\]\s*)*(?:(?:private|protected|noncomputable|public|partial|unsafe)\s+)*"
+                      r"(def|abbrev|structure|class|inductive|theorem|lemma|opaque)\s+([^\s:({\[⦃]+)")
+    declared, members, inside = [], set(), False
+    for line in text.split('\n'):
+        m = decl.match(line)
+        if m:
+            declared.append(m.group(2).split('.')[-1])
+            inside = m.group(1) in ('structure', 'class', 'inductive')
+        elif line[:1].strip():
+            inside = False
+        if inside:
+            f = re.match(r'\s+([^\s:({\[|]+(?:\s+[^\s:({\[|]+)*)\s*[:({\[]', line)
+            members.update(f.group(1).split() if f and not m else ())
+            members.update(re.findall(r'\|\s*([^\s:({\[|]+)', line))
+    return declared, {m for m in members if re.fullmatch(r"[A-Za-z_][\w'!?]*", m)}
+
+
 def conventions_section(audit_text):
     """The '## Conventions settled' section of an audit.md (heading included), or None."""
     m = re.search(r'^## Conventions settled\s*$.*?(?=^## |\Z)', audit_text, re.M | re.S)
@@ -169,6 +190,11 @@ def stage(slug, statement, extras, force=False, settled=None):
         # so every bundle auditor read the docstrings it was meant to reconstruct blind
         write_stripped(os.path.join(d, b), f)
         names.append(b)
+    if names[0].startswith('Def_'):
+        import json
+        declared, members = bundle_names(open(os.path.join(d, names[0]), encoding='utf-8').read())
+        with open(os.path.join(d, 'BUNDLE_NAMES.json'), 'w', encoding='utf-8') as f:
+            json.dump([declared, sorted(members)], f, ensure_ascii=False)
     # what this read-back is of, so a later statement read-back can trust its settled conventions
     # only while the bundle is unchanged (collect-all keeps it as readbacks/<key>.artifact.sha256)
     with open(os.path.join(d, 'ARTIFACT.sha256'), 'w') as f:
@@ -290,12 +316,21 @@ def collect(slug, dest):
             print('IMPORTS ' + l.strip()[:160])
     rb = out.get('readback.md')
     if rb:
-        t = open(rb).read()
+        t = whole = open(rb).read()
         # Naming the declaration in a heading is legitimate -- the testimony has to say what
         # it is about. Scan the body only, or the check cries wolf and stops being read.
         t = '\n'.join(l for l in t.splitlines() if not l.lstrip().startswith('#'))
+        ticked, missing = re.findall(r'`([^`]+)`', t), None
+        nf = os.path.join(d, 'BUNDLE_NAMES.json')
+        if os.path.exists(nf):      # a bundle's read-back names the bundle's own declarations, and only those
+            import json
+            declared, members = json.load(open(nf, encoding='utf-8'))
+            own = set(declared) | set(members)
+            ticked = [x for x in ticked if x.split('.')[-1] not in own]
+            named = {x.split('.')[-1] for x in re.findall(r'`([^`]+)`', whole)}
+            missing = [x for x in dict.fromkeys(declared) if x not in named]
         checks = [
-            ("Lean identifiers (want 0; use $math$)", len(re.findall(r'`[^`]+`', t))),
+            ("Lean identifiers (want 0; use $math$)", len(ticked)),
             ("absolute paths (want 0)", len(re.findall(r'/home/[a-z]+/', t))),
             ("naming verdicts (want 0; belongs in audit.md)",
              len(re.findall(r'(?i)name (?:check|is accurate|is an accurate)|accurate label', t))),
@@ -303,6 +338,9 @@ def collect(slug, dest):
              len(re.findall(r'\.lean:\d+', t))),
             ("KaTeX math spans (want > 0)", len(re.findall(r'\$[^$]+\$', t))),
         ]
+        if missing is not None:
+            checks.append(("declarations of the bundle not named (want 0)%s"
+                           % (': ' + ', '.join(missing) if missing else ''), len(missing)))
         print("\nreadback.md against mission_auditor.md:")
         for label, n in checks:
             want_zero = "want 0" in label
